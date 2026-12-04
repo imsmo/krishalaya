@@ -7,10 +7,11 @@ import { TxContext } from '../../../core/database/unit-of-work';
 import { NotificationEvent } from '../domain/notification-event.entity';
 import { NotifChannel, NotifPriority } from '../domain/communication.events';
 
-const COLS = `code, default_name, priority, default_channels, user_can_opt_out, batchable`;
+const COLS = `code, default_name, priority, default_channels, user_can_opt_out, batchable, sms_budget_class`;
 function toDomain(r: any): NotificationEvent {
   return NotificationEvent.rehydrate({ code: r.code, defaultName: r.default_name, priority: r.priority as NotifPriority,
-    defaultChannels: (r.default_channels ?? []) as NotifChannel[], userCanOptOut: r.user_can_opt_out, batchable: r.batchable });
+    defaultChannels: (r.default_channels ?? []) as NotifChannel[], userCanOptOut: r.user_can_opt_out, batchable: r.batchable,
+    smsBudgetClass: (r.sms_budget_class ?? 'notice') as 'notice' | 'security' | 'code' });
 }
 
 @Injectable()

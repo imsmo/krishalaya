@@ -26,6 +26,9 @@ export interface NotificationProps {
   deliveredAt?: Date | null; failedAt?: Date | null; failureReason?: FailureReason | string | null;
   suppressedReason?: SuppressedReason | string | null; heldUntil?: Date | null; releasedAt?: Date | null;
   fanoutKey?: string | null;
+  /** PC-56 NOTIFY-1b (0252): sends handed to the provider by the dispatch job, and when the next may go (NULL = settled). */
+  attempts?: number;
+  nextAttemptAt?: Date | null;
 }
 
 export class Notification {
@@ -52,14 +55,14 @@ export class Notification {
   /** Gateway accepted it (async delivery to follow). */
   markSent(providerMsgRef: string | null, costMinor: number | null): void {
     assertTransition(this.props.status, 'sent');
-    this.props.status = 'sent'; this.props.sentAt = new Date(); this.props.providerMsgRef = providerMsgRef; this.props.costMinor = costMinor;
+    this.props.status = 'sent'; this.props.sentAt = new Date(); this.props.providerMsgRef = providerMsgRef; this.props.costMinor = costMinor; this.props.nextAttemptAt = null;
     this.events.push({ type: CommEventType.NotificationSent, payload: { notificationId: this.props.id, channel: this.props.channel, costMinor } });
   }
   /** Not sent at the fan-out (or at release): no template, no address, the notifier refused. The REASON is a code
    *  (Law 6); the raw text, if it was a provider's, rides the outbox event only. */
   markFailed(reason: string): void {
     assertTransition(this.props.status, 'failed');
-    this.props.status = 'failed'; this.props.failedAt = new Date();
+    this.props.status = 'failed'; this.props.failedAt = new Date(); this.props.nextAttemptAt = null;
     this.props.failureReason = normaliseFailureReason(reason);
     this.events.push({ type: CommEventType.NotificationFailed, payload: { notificationId: this.props.id, channel: this.props.channel, reason: this.props.failureReason, detail: reason } });
   }
@@ -83,7 +86,7 @@ export class Notification {
   markSuppressed(reason: SuppressedReason, heldUntil: Date | null): void {
     assertTransition(this.props.status, 'suppressed');
     if (reason === 'quiet_hours' && !heldUntil) throw new IllegalNotificationTransitionError('queued', 'suppressed(quiet_hours without an end)');
-    this.props.status = 'suppressed'; this.props.suppressedReason = reason;
+    this.props.status = 'suppressed'; this.props.suppressedReason = reason; this.props.nextAttemptAt = null;
     this.props.heldUntil = reason === 'quiet_hours' ? heldUntil : null;
     this.events.push({ type: CommEventType.NotificationSuppressed, payload: { notificationId: this.props.id, channel: this.props.channel, reason, heldUntil: this.props.heldUntil?.toISOString() ?? null } });
   }
@@ -118,6 +121,37 @@ export class Notification {
   }
   /** Requeue a failed row for another dispatch attempt. */
   requeue(): void { assertTransition(this.props.status, 'queued'); this.props.status = 'queued'; }
+
+  /* ---- PC-56 NOTIFY-1b · the dispatch job's half (0252) ---------------------------------------------------------------- */
+  get attempts(): number { return this.props.attempts ?? 0; }
+  get nextAttemptAt(): Date | null { return this.props.nextAttemptAt ?? null; }
+  /** The fan-out hands a QUEUED row to a real provider: it stays queued and the dispatch job sends it at `at` — never inside the relay tx. */
+  scheduleDispatch(at: Date): void {
+    if (this.props.status !== 'queued') throw new IllegalNotificationTransitionError(this.props.status, 'queued(scheduleDispatch)');
+    this.props.nextAttemptAt = at;
+  }
+  /** The job takes the row for one send: a row on the ladder (`failed`) is requeued through the state machine (failed → queued); the last
+   *  failure's reason is cleared (the history rides the outbox events); the attempt is counted. */
+  beginAttempt(): void {
+    if (this.props.status === 'failed') this.requeue();
+    if (this.props.status !== 'queued') throw new IllegalNotificationTransitionError(this.props.status, 'queued(attempt)');
+    this.props.attempts = (this.props.attempts ?? 0) + 1;
+    this.props.nextAttemptAt = null; this.props.failureReason = null; this.props.failedAt = null;
+  }
+  /** While the provider call is in flight (outside any transaction) the row is LEASED: `next_attempt_at` = the lease's end, so no other
+   *  tick claims it; a process that dies mid-send leaves a row the next tick retries after the lease (the provider dedups on the id). */
+  lease(until: Date): void {
+    if (this.props.status !== 'queued') throw new IllegalNotificationTransitionError(this.props.status, 'queued(lease)');
+    this.props.nextAttemptAt = until;
+  }
+  /** A row the dispatch job settles WITHOUT a send (no address, no DLT id, unverified, suppressed address, over budget): a row on the
+   *  ladder is first requeued (failed → queued) so its terminal transition goes through the state machine like any other. */
+  reopenForDecision(): void { if (this.props.status === 'failed') this.requeue(); }
+  /** A transient failure with a rung left on the ladder (D-9): `failed` now, sent again at `at`. */
+  retryLater(reason: string, at: Date): void {
+    this.markFailed(reason);
+    this.props.nextAttemptAt = at;
+  }
   /** User opened the in-app item (or the notifier reported a read receipt). */
   markRead(): void {
     if (this.props.status === 'read') return;                  // idempotent

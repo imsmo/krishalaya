@@ -30,7 +30,8 @@ const run = APP_URL && ADMIN_URL ? describe : describe.skip;
 const phoneOf = () => `+9197${Math.floor(10_000_000 + Math.random() * 89_999_999)}`;
 /** The RLS gate after migrate + seeds at GOV-0 (1,993): 0240 drops one policy and recreates the same name — the count does not move. */
 // PC-56 NOTIFY-1a: + 3 — 0251's `shipment_code_sends` (read · insert_own · admin_realm), a new tenant table; nothing else moved.
-const RLS_POLICIES_AFTER_GOV2A = 700;
+// PC-56 NOTIFY-1b: + 1 — 0252's `platform_ops_notices_insert_platform` (kv_app may INSERT the three platform notice kinds, tenant NULL).
+const RLS_POLICIES_AFTER_GOV2A = 701;
 // PC-56 TEST-1: the pin counts policies on NON-PARTITION relations. It used to count every policy in the schema (1,993 on a fresh
 // build), which includes the policies cloned onto each monthly partition — so any earlier spec that ran `CALL ensure_partitions(n)`
 // (a dozen do) moved it (2,021 in a full pass) and this spec failed or passed by run order. A new or dropped policy on any real

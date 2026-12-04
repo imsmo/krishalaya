@@ -7,6 +7,8 @@
 //   suppressed → queued   [PC-56 TENANT-8b] ONLY a quiet-hours HOLD, released by the cadence job when the window ends
 //                         (the entity refuses any other suppression — an opt-out is never "released")
 //   sent → failed         [PC-56 TENANT-8b, F-10] the provider's delivery receipt said failed — WRITTEN now
+//   failed → queued       [PC-56 NOTIFY-1b] the dispatch job's retry ladder (D-9): a transient failure of a critical/important notice
+//                         waits on `next_attempt_at`, then is requeued and sent again (`Notification.beginAttempt`)
 import { IllegalNotificationTransitionError } from './communication.errors';
 
 export const NOTIF_STATUSES = ['queued', 'sent', 'delivered', 'failed', 'read', 'suppressed'] as const;

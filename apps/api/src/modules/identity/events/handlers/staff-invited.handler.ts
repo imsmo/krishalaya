@@ -14,6 +14,7 @@ import { TxContext, UnitOfWork } from '../../../../core/database/unit-of-work';
 import { SmsSender } from '../../../../core/auth/otp.service';
 import { UiMessageRepository } from '../../../../core/i18n/ui-message.repository';
 import { openEnvelope } from '../../../../core/secrets/secret-envelope';
+import { variablesInOrder } from '../../../../core/auth/msg91-flow';
 import { VerificationTeamRepository } from '../../repositories/verification-team.repository';
 import { INVITE_DAYS, inviteLink } from '../../domain/verification-team';
 import { STAFF_INVITED } from '../../services/team.service';
@@ -48,11 +49,13 @@ export class StaffInvitedHandler implements OutboxHandler {
       const tpl = words.get(key);
       const role = roleWords.get(`team.role.${inv.roleCode}`);
       if (!tpl) { await this.repo.markInviteSendFailedTx(tx, tenantId, inv.id, `template_missing: ${key}`); return 'failed'; }   // never an inline literal (Law 7)
-      const text = fill(tpl[lang] ?? tpl.en, {
-        org: await this.repo.tenantName(tenantId, tx), role: (role?.[lang] ?? role?.en) || inv.roleCode, link: link ?? '', code: token, days: String(INVITE_DAYS),
-      });
+      const wording = tpl[lang] ?? tpl.en;
+      const values = { org: await this.repo.tenantName(tenantId, tx), role: (role?.[lang] ?? role?.en) || inv.roleCode, link: link ?? '', code: token, days: String(INVITE_DAYS) };
+      const text = fill(wording, values);
       try {
-        await this.sms.send(inv.phone, text);
+        // PC-56 NOTIFY-1b (F-4): a DLT template + named variables under MSG91 (free text was refused, so every invite failed); the rendered
+        // words for free-text providers and the dev noop.
+        await this.sms.sendTemplated(inv.phone, { purpose: link ? 'staff_invite_link' : 'staff_invite_code', locale: lang, variables: variablesInOrder(wording, values) }, text);
       } catch (e) {
         await this.repo.markInviteSendFailedTx(tx, tenantId, inv.id, `sms_failed: ${(e as { code?: string })?.code ?? 'provider_error'}`);
         return 'failed';

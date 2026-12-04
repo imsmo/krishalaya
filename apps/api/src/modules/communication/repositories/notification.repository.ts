@@ -17,7 +17,7 @@ import { NotifStatus } from '../domain/notification.state';
 import { NotificationUpdateLostError } from '../domain/communication.errors';
 
 const COLS = `id, tenant_id, user_id, event_code, channel, template_id, template_version_id, language_code, payload, status, provider_msg_ref, cost_minor, batched_into, created_at, sent_at, read_at,
-  delivered_at, failed_at, failure_reason, suppressed_reason, held_until, released_at, fanout_key`;
+  delivered_at, failed_at, failure_reason, suppressed_reason, held_until, released_at, fanout_key, attempts, next_attempt_at`;
 /**
  * **A POINT LOOKUP ON `created_at` IS A ONE-MILLISECOND RANGE.** Postgres keeps microseconds; a JavaScript `Date` keeps
  * milliseconds, so a row read into the domain and written back with `created_at = $2` matched NOTHING whenever its
@@ -39,7 +39,8 @@ function toDomain(r: any): Notification {
     templateId: r.template_id, templateVersionId: r.template_version_id ?? null, languageCode: r.language_code, payload: r.payload ?? {}, status: r.status as NotifStatus, providerMsgRef: r.provider_msg_ref,
     costMinor: r.cost_minor, batchedInto: r.batched_into, createdAt: r.created_at, sentAt: r.sent_at, readAt: r.read_at,
     deliveredAt: r.delivered_at ?? null, failedAt: r.failed_at ?? null, failureReason: r.failure_reason ?? null, suppressedReason: r.suppressed_reason ?? null,
-    heldUntil: r.held_until ?? null, releasedAt: r.released_at ?? null, fanoutKey: r.fanout_key ?? null });
+    heldUntil: r.held_until ?? null, releasedAt: r.released_at ?? null, fanoutKey: r.fanout_key ?? null,
+    attempts: r.attempts == null ? 0 : Number(r.attempts), nextAttemptAt: r.next_attempt_at ?? null });
 }
 
 /** W204 / W431 · the inbox's filters — every one optional, every one a GET-form field. */
@@ -106,7 +107,16 @@ export interface DeliveryReport {
  * `languageCode` is `users.language_code` — NOT NULL with a default since migration 0003, and **read for the first
  * time by TENANT-6d-7**. See `NotificationService.fanout` for what that cost.
  */
-export interface RecipientProfile { languageCode: string; hasEmail: boolean; hasPhone: boolean; }
+export interface RecipientProfile {
+  languageCode: string; hasEmail: boolean; hasPhone: boolean;
+  /** PC-56 NOTIFY-1b (founder D-3): the email address was VERIFIED (`users.email_verified_at`). An unverified address is never mailed. */
+  emailVerified?: boolean;
+}
+/** PC-56 NOTIFY-1b · the dispatch job's look-back: a deferred row older than this is not scanned (Law 8 — the ladder's whole span is ~15 h). */
+export const DISPATCH_LOOKBACK_DAYS = 3;
+/** The dispatch job's lease: while a send is in flight the row's `next_attempt_at` sits this far ahead, so no other tick takes it. */
+export const DISPATCH_LEASE_MS = 5 * 60_000;
+export interface DispatchContact { phone: string | null; email: string | null; emailVerified: boolean }
 
 /**
  * THE ADDRESS RULE, ONCE. `contactableOn` (one recipient) and `profilesFor` (a whole village) must not disagree
@@ -172,13 +182,14 @@ export class NotificationRepository {
   async profilesFor(tx: TxContext, userIds: readonly string[]): Promise<Map<string, RecipientProfile>> {
     const out = new Map<string, RecipientProfile>();
     if (userIds.length === 0) return out;
-    const r = await tx.query<{ id: string; language_code: string; has_email: boolean; has_phone: boolean }>(
+    const r = await tx.query<{ id: string; language_code: string; has_email: boolean; has_phone: boolean; email_verified: boolean }>(
       `SELECT id, language_code,
               (email IS NOT NULL AND btrim(email) <> '') AS has_email,
-              (phone IS NOT NULL AND btrim(phone) <> '') AS has_phone
+              (phone IS NOT NULL AND btrim(phone) <> '') AS has_phone,
+              (email_verified_at IS NOT NULL) AS email_verified
          FROM users WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL`, [[...userIds]]);
     for (const row of r.rows) {
-      out.set(row.id, { languageCode: row.language_code, hasEmail: row.has_email, hasPhone: row.has_phone });
+      out.set(row.id, { languageCode: row.language_code, hasEmail: row.has_email, hasPhone: row.has_phone, emailVerified: row.email_verified === true });
     }
     return out;
   }
@@ -252,10 +263,10 @@ export class NotificationRepository {
     const p = n.toProps();
     await tx.query(
       `INSERT INTO notifications (id, tenant_id, user_id, event_code, channel, template_id, template_version_id, language_code, payload, status, provider_msg_ref, cost_minor, sent_at,
-                                  failed_at, failure_reason, suppressed_reason, held_until, fanout_key)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+                                  failed_at, failure_reason, suppressed_reason, held_until, fanout_key, attempts, next_attempt_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
       [p.id, p.tenantId, p.userId, p.eventCode, p.channel, p.templateId, p.templateVersionId ?? null, p.languageCode, JSON.stringify(p.payload), p.status, p.providerMsgRef, p.costMinor, p.sentAt,
-        p.failedAt ?? null, p.failureReason ?? null, p.suppressedReason ?? null, p.heldUntil ?? null, p.fanoutKey ?? null]);
+        p.failedAt ?? null, p.failureReason ?? null, p.suppressedReason ?? null, p.heldUntil ?? null, p.fanoutKey ?? null, p.attempts ?? 0, p.nextAttemptAt ?? null]);
   }
 
   /**
@@ -415,10 +426,79 @@ export class NotificationRepository {
     const p = n.toProps();
     await x.query(
       `UPDATE notifications SET status=$3, sent_at=$4, provider_msg_ref=$5, cost_minor=$6, failed_at=$7, failure_reason=$8,
-              suppressed_reason=$9, held_until=$10, released_at=$11, template_id=$12, template_version_id=$13, language_code=$14
+              suppressed_reason=$9, held_until=$10, released_at=$11, template_id=$12, template_version_id=$13, language_code=$14, next_attempt_at=$15
         WHERE id=$1 AND ${AT('$2')}`,
       [p.id, p.createdAt, p.status, p.sentAt, p.providerMsgRef, p.costMinor, p.failedAt ?? null, p.failureReason ?? null,
-        p.suppressedReason ?? null, p.heldUntil ?? null, p.releasedAt ?? null, p.templateId, p.templateVersionId ?? null, p.languageCode]);
+        p.suppressedReason ?? null, p.heldUntil ?? null, p.releasedAt ?? null, p.templateId, p.templateVersionId ?? null, p.languageCode, p.nextAttemptAt ?? null]);
+  }
+
+  /* ---------------------------------------------------------------------------------------------------------------------- */
+  /* PC-56 NOTIFY-1b · THE DISPATCH JOB'S READS AND WRITES (kv_relay pool; each row its own short transaction, never the relay's) */
+  /* ---------------------------------------------------------------------------------------------------------------------- */
+
+  /** Rows a real provider is waiting to carry: queued (first send) or failed on the ladder, whose `next_attempt_at` has come. Bounded on
+   *  `created_at` (DISPATCH_LOOKBACK_DAYS) and on the partial index `idx_notif_due` (0252). */
+  async dueForDispatch(x: SqlExecutor, now: Date, limit: number): Promise<Array<{ id: string; createdAt: Date; tenantId: string | null }>> {
+    const r = await x.query<{ id: string; created_at: Date; tenant_id: string | null }>(
+      `SELECT id, created_at, tenant_id FROM notifications
+        WHERE next_attempt_at IS NOT NULL AND next_attempt_at <= $1 AND status IN ('queued', 'failed')
+          AND created_at >= $1::timestamptz - make_interval(days => ${DISPATCH_LOOKBACK_DAYS}) AND created_at < ${NOT_FUTURE}
+        ORDER BY next_attempt_at, created_at LIMIT $2`, [now, limit]);
+    return r.rows.map((x) => ({ id: x.id, createdAt: x.created_at, tenantId: x.tenant_id }));
+  }
+
+  /** Claim one due row (SKIP LOCKED — a second pod moves on), re-checked inside the lock. */
+  async claimDue(x: SqlExecutor, id: string, createdAt: Date, now: Date): Promise<Notification | null> {
+    const r = await x.query(
+      `SELECT ${COLS} FROM notifications
+        WHERE id = $1 AND ${AT('$2')} AND next_attempt_at IS NOT NULL AND next_attempt_at <= $3 AND status IN ('queued', 'failed')
+        FOR UPDATE SKIP LOCKED`, [id, createdAt, now]);
+    return r.rows[0] ? toDomain(r.rows[0]) : null;
+  }
+
+  /** Re-read the row this tick leased, for the settling transaction (the lease is still ours: same attempt number). */
+  async lockLeased(x: SqlExecutor, id: string, createdAt: Date, attempts: number): Promise<Notification | null> {
+    const r = await x.query(
+      `SELECT ${COLS} FROM notifications WHERE id = $1 AND ${AT('$2')} AND status = 'queued' AND attempts = $3 FOR UPDATE`, [id, createdAt, attempts]);
+    return r.rows[0] ? toDomain(r.rows[0]) : null;
+  }
+
+  /** The dispatch job's write (kv_relay): the attempt's whole outcome in one statement. */
+  async updateDispatched(x: SqlExecutor, n: Notification): Promise<void> {
+    const p = n.toProps();
+    const res = await x.query(
+      `UPDATE notifications SET status=$3, sent_at=$4, provider_msg_ref=$5, cost_minor=$6, failed_at=$7, failure_reason=$8, attempts=$9, next_attempt_at=$10,
+              suppressed_reason=$11
+        WHERE id=$1 AND ${AT('$2')}`,
+      [p.id, p.createdAt, p.status, p.sentAt, p.providerMsgRef, p.costMinor, p.failedAt ?? null, p.failureReason ?? null, p.attempts ?? 0, p.nextAttemptAt ?? null,
+        p.suppressedReason ?? null]);
+    if (res.rowCount === 0) throw new NotificationUpdateLostError(p.id);
+  }
+
+  /** The recipient's address, read in the dispatching transaction only (never stored on the row, never logged). */
+  async contactFor(x: SqlExecutor, userId: string): Promise<DispatchContact | null> {
+    const r = await x.query<{ phone: string | null; email: string | null; email_verified: boolean }>(
+      `SELECT NULLIF(btrim(phone), '') AS phone, NULLIF(btrim(email), '') AS email, (email_verified_at IS NOT NULL) AS email_verified
+         FROM users WHERE id = $1 AND deleted_at IS NULL`, [userId]);
+    const row = r.rows[0];
+    return row ? { phone: row.phone, email: row.email, emailVerified: row.email_verified === true } : null;
+  }
+
+  /** D-2 · the tenant's display name for "<Tenant> via Krishalaya" (NULL for a platform notice). */
+  async tenantDisplayName(x: SqlExecutor, tenantId: string | null): Promise<string | null> {
+    if (!tenantId) return null;
+    const r = await x.query<{ display_name: string }>(`SELECT display_name FROM tenants WHERE id = $1`, [tenantId]);
+    return r.rows[0]?.display_name ?? null;
+  }
+
+  /** Does this delivery instance already hold a LIVE row on `channel` (sent, queued, failed, held, opted out — anything but the routine
+   *  rule's own `routine_collapsed` placeholder, which is exactly the SMS the fallback replaces)? The routine SMS fallback is ONE row. */
+  async hasSibling(x: SqlExecutor, userId: string, fanoutKey: string, channel: NotifChannel, around: Date): Promise<boolean> {
+    const r = await x.query(
+      `SELECT 1 FROM notifications WHERE user_id = $1 AND fanout_key = $2 AND channel = $3
+          AND suppressed_reason IS DISTINCT FROM 'routine_collapsed'
+          AND created_at >= $4::timestamptz - interval '1 day' AND created_at < ${NOT_FUTURE} LIMIT 1`, [userId, fanoutKey, channel, around]);
+    return (r.rowCount ?? r.rows.length) > 0;
   }
 
   /** Resolve a delivery row by the gateway's provider_msg_ref (the delivery-status webhook) — bounded (Law 8). */

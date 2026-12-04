@@ -21,6 +21,8 @@ import { TokenService, TOKEN_SERVICE } from './auth/token.service';
 import { OtpService, OTP_SERVICE, SMS_SENDER } from './auth/otp.service';
 import { RefreshTokenService } from './auth/refresh-token.service';
 import { smsSenderProvider } from './auth/sms-sender.provider';
+import { SmsBudgetService, SMS_BUDGET } from './notify/sms-budget';
+import { PlatformOpsNotices, OPS_NOTICES } from './notify/ops-notice';
 import { RoleCacheService, ROLE_CACHE_SERVICE } from './rbac/role-cache.service';
 
 import { OUTBOX_WRITER } from './outbox/outbox.writer';
@@ -141,6 +143,9 @@ import { PgPoolProvider } from './database/pg-pool.provider';
     // SMS provider chosen by config: msg91 (Indian DLT) / twilio (global) / noop (dev) — factory extracted to
     // sms-sender.provider.ts [DEV-31] so the config-driven driver selection is independently unit-testable.
     smsSenderProvider,
+    // PC-56 NOTIFY-1b (founder D-7/D-8): the platform's daily SMS budget — every SMS sender asks it first (codes are exempt, metered).
+    SmsBudgetService, { provide: SMS_BUDGET, useExisting: SmsBudgetService },
+    PlatformOpsNotices, { provide: OPS_NOTICES, useExisting: PlatformOpsNotices },
     // global error envelope + success envelope
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     { provide: APP_GUARD, useClass: CellGuard }, // PC-53: residency guard — strict no-op until a second cell exists
@@ -171,7 +176,7 @@ import { PgPoolProvider } from './database/pg-pool.provider';
     ImpersonationGate, ImpersonationReadOnlyGuard, ImpersonationInterceptor, TenantResolver, TenantSlugResolver, TenantContextMiddleware, RequestIdMiddleware, SecurityHeadersMiddleware,
     HttpLogMiddleware, ClientIpMiddleware,
     TokenService, TOKEN_SERVICE, OtpService, OTP_SERVICE, RefreshTokenService,
-    RoleCacheService, ROLE_CACHE_SERVICE, SMS_SENDER,
+    RoleCacheService, ROLE_CACHE_SERVICE, SMS_SENDER, SmsBudgetService, SMS_BUDGET, PlatformOpsNotices, OPS_NOTICES,
     SessionPostureService,
     ConfigModule, DatabaseModule, CacheModule, SearchModule, AuditModule, FeatureFlagsModule, I18nModule,
   ],

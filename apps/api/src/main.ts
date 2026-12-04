@@ -16,7 +16,7 @@ import 'reflect-metadata';
 
 import { Logger, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { json } from 'express';
+import { json, text } from 'express';
 import { AppModule } from './app.module';
 import { AppConfig } from './core/config/app-config';
 
@@ -36,6 +36,9 @@ async function bootstrap(): Promise<void> {
   // Nest's default JSON limit is 100 KB. A parser scoped to THAT ONE PATH, registered before Nest's own (which runs at init and skips a
   // body already parsed), lifts the limit for the import alone — every other route keeps the default.
   expressInstance.use('/v1/governance/register/imports', json({ limit: '1200kb' }));
+  // [PC-56 NOTIFY-1b] Amazon SNS posts its JSON as `text/plain`: a text parser scoped to the SES receipt path alone, so the controller sees
+  // the exact string it verifies the signature over. Every other route keeps Nest's own parsers.
+  expressInstance.use('/v1/notifications/receipts/ses', text({ type: ['text/plain', 'application/json'], limit: '256kb' }));
   // CORS: mobile apps and server-to-server webhooks (payment/SMS/AV-scan callbacks) never send an Origin
   // header and are completely unaffected by this either way. Only the 4 Next.js web apps read responses
   // cross-origin from a browser. Empty allowlist (today's default) ⇒ skip enableCors entirely, so no

@@ -15,6 +15,7 @@
     "lint": "eslint \"src/**/*.ts\""
   },
   "dependencies": {
+    "@aws-sdk/client-sesv2": "3.1075.0",
     "@krishalaya/storage": "workspace:*",
     "@krishalaya/tokens": "workspace:*",
     "@nestjs/common": "^10.4.4",

@@ -43,6 +43,23 @@ export class NotificationTemplate {
     const sub = (s: string | null) => (s == null ? null : s.replace(TOKEN, (_m, k: string) => stringify(value(k))));
     return { subject: sub(this.props.subject), body: this.props.body.replace(TOKEN, (_m, k: string) => stringify(value(k))) };
   }
+  /**
+   * PC-56 NOTIFY-1b (N1-B1) · THE VARIABLES A DLT SENDER RECEIVES, BY NAME, IN THE ORDER THE WORDS DECLARE THEM (the registered wording's
+   * `{#var#}` order) — never the rendered body. Each value is resolved exactly as `render` resolves it (a per-language map picks this
+   * template's language), so the SMS a DLT provider renders says what the log's version says.
+   */
+  variables(vars: Record<string, unknown>): Array<{ name: string; value: string }> {
+    const out: Array<{ name: string; value: string }> = [];
+    const seen = new Set<string>();
+    for (const m of this.props.body.matchAll(TOKEN)) {
+      const k = m[1];
+      if (seen.has(k)) continue;
+      seen.add(k);
+      const v = pick(vars, k);
+      out.push({ name: k, value: stringify(isLangMap(v) ? pickLang(v, this.props.languageCode) : v) });
+    }
+    return out;
+  }
   get createdAt() { return this.props.createdAt; }
   toJSON() { return { ...this.props }; }
 }

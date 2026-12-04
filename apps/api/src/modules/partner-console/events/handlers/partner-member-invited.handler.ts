@@ -15,6 +15,7 @@ import { PartnerRealmUnitOfWork } from '../../../../core/database/partner-realm-
 import { SmsSender } from '../../../../core/auth/otp.service';
 import { UiMessageRepository } from '../../../../core/i18n/ui-message.repository';
 import { openEnvelope } from '../../../../core/secrets/secret-envelope';
+import { variablesInOrder } from '../../../../core/auth/msg91-flow';
 import { INVITE_DAYS } from '../../../identity/domain/verification-team';
 import { PartnerConsoleRepository } from '../../repositories/partner-console.repository';
 import { inviteState } from '../../domain/partner-console.rules';
@@ -57,9 +58,12 @@ export class PartnerMemberInvitedHandler implements OutboxHandler {
       const role = roles.get(`partner.role.${inv.roleCode}`);
       if (!tpl) { await this.repo.markInviteSendFailedTx(tx, inv.id, 'template_missing: partner.invite.sms.code'); return 'failed'; }
       const org = (await this.repo.partnerOrgTx(tx, partnerId))?.name ?? '';
-      const text = fill(tpl[lang] ?? tpl.en, { org, role: (role?.[lang] ?? role?.en) || inv.roleCode, code: token, days: String(INVITE_DAYS) });
+      const wording = tpl[lang] ?? tpl.en;
+      const values = { org, role: (role?.[lang] ?? role?.en) || inv.roleCode, code: token, days: String(INVITE_DAYS) };
+      const text = fill(wording, values);
       try {
-        await this.sms.send(inv.phone, text);
+        // PC-56 NOTIFY-1b (F-4): its own DLT template + named variables under MSG91; the rendered words for free-text providers / dev noop.
+        await this.sms.sendTemplated(inv.phone, { purpose: 'partner_invite_code', locale: lang, variables: variablesInOrder(wording, values) }, text);
       } catch (e) {
         await this.repo.markInviteSendFailedTx(tx, inv.id, `sms_failed: ${(e as { code?: string })?.code ?? 'provider_error'}`);
         return 'failed';

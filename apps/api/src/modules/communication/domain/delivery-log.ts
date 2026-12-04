@@ -22,13 +22,17 @@ import { EffectiveWindow, windowEndAfter, isWithinWindow } from './quiet-window'
 /** 0176's `ck_notif_suppressed_reason` (widened by 0215). `channel_off` is reserved for W433's master switch (refused by name).
  *  PC-56 STORE-4c (founder D2): + `no_consent` — a PROMOTIONAL notice to a person whose latest `marketing` consent is not a grant is never
  *  sent on any channel; `NotificationService.fanout` writes one row per channel with this reason (the broadcast handler inherits it). */
-export const SUPPRESSED_REASONS = ['quiet_hours', 'channel_off', 'routine_collapsed', 'opted_out', 'no_consent'] as const;
+/*  PC-56 NOTIFY-1b (0252): + `budget` (the daily SMS cap, founder D-8), `price_unset` (no SMS price yet — refused by name), `address_suppressed`
+ *  (the email bounced or complained before). */
+export const SUPPRESSED_REASONS = ['quiet_hours', 'channel_off', 'routine_collapsed', 'opted_out', 'no_consent', 'budget', 'price_unset', 'address_suppressed'] as const;
 export type SuppressedReason = (typeof SUPPRESSED_REASONS)[number];
 
 /** 0176's `notification_failure_reason` platform rows, mirrored so a write can be normalised before the trigger sees it. */
 export const FAILURE_REASONS = [
   'no_template', 'no_address', 'no_device', 'no_tokens', 'push_failed', 'push_unavailable', 'notifier_not_configured',
   'notifier_unavailable', 'dispatch_failed', 'provider_rejected', 'dnd_registered', 'invalid_number', 'unreachable', 'expired', 'unrecorded',
+  // PC-56 NOTIFY-1b (0252)
+  'channel_unavailable', 'unverified_address', 'bounced',
 ] as const;
 export type FailureReason = (typeof FAILURE_REASONS)[number];
 
@@ -234,4 +238,26 @@ export function healthFigures(rows: ReadonlyArray<{ channel: string; status: str
     else if (r.status === 'failed') { f.failed += r.n; bump(f.failedByReason, r.failureReason ?? 'unrecorded', r.n); }
   }
   return f;
+}
+
+/* ---------------------------------------------------------------------------------------------------------- */
+/* PC-56 NOTIFY-1b · THE RETRY LADDER (founder D-9)                                                           */
+/* ---------------------------------------------------------------------------------------------------------- */
+
+/** After a TRANSIENT failure of a critical / important notice, the next send waits 1 m · 5 m · 30 m · 2 h · 12 h (the webhook rail's ladder,
+ *  apps/worker webhook-rail.state). The first send plus these five retries; the sixth failure is final. */
+export const RETRY_LADDER_MS: readonly number[] = [60_000, 5 * 60_000, 30 * 60_000, 2 * 3_600_000, 12 * 3_600_000];
+export const MAX_DISPATCH_ATTEMPTS = 1 + RETRY_LADDER_MS.length;
+
+/** Retried at all? Only critical and important (money / security) notices; routine is not retried — Q24's SMS fallback is its retry. */
+export function isRetriedPriority(priority: NotifPriority): boolean { return priority === 'critical' || priority === 'important'; }
+
+/**
+ * When the next attempt may go, or null = this failure is FINAL: a definitive rejection (never retried — a 4xx, an invalid number), a
+ * routine notice, or the ladder exhausted. `attemptsMade` counts the send that just failed (1 = the first send).
+ */
+export function nextRetryAt(a: { priority: NotifPriority; retryable: boolean; attemptsMade: number; now: Date }): Date | null {
+  if (!a.retryable || !isRetriedPriority(a.priority)) return null;
+  if (a.attemptsMade < 1 || a.attemptsMade > RETRY_LADDER_MS.length) return null;
+  return new Date(a.now.getTime() + RETRY_LADDER_MS[a.attemptsMade - 1]);
 }

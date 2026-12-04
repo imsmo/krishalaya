@@ -165,8 +165,11 @@ describe('delivery log · F-4 — every channel NOT sent is a row with its reaso
   });
   it('the vocabularies match 0176\'s CHECK and lookup rows', () => {
     // PC-56 STORE-4c (founder D2, migration 0215): + `no_consent` — a promotional notice to a person without a `marketing` grant
-    expect([...SUPPRESSED_REASONS]).toEqual(['quiet_hours', 'channel_off', 'routine_collapsed', 'opted_out', 'no_consent']);
-    expect(FAILURE_REASONS).toHaveLength(15);
+    // PC-56 NOTIFY-1b (0252): + `budget`, `price_unset`, `address_suppressed` (the CHECK widened in the same migration)
+    expect([...SUPPRESSED_REASONS]).toEqual(['quiet_hours', 'channel_off', 'routine_collapsed', 'opted_out', 'no_consent', 'budget', 'price_unset', 'address_suppressed']);
+    // PC-56 NOTIFY-1b (0252): + `channel_unavailable`, `unverified_address`, `bounced` (lookup rows in the same migration)
+    expect(FAILURE_REASONS).toHaveLength(18);
+    expect(FAILURE_REASONS).toEqual(expect.arrayContaining(['channel_unavailable', 'unverified_address', 'bounced']));
     expect(FAILURE_REASONS).toContain('unrecorded');
   });
   it('a failure reason is a CODE, never the provider\'s words (Law 6)', () => {

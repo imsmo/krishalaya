@@ -12,18 +12,20 @@ import { SMS_SENDER, SmsSender } from './otp.service';
 import { NoopSmsSender } from './sms.noop';
 import { Msg91SmsSender } from './sms.msg91';
 import { TwilioSmsSender } from './sms.twilio';
+import { SmsBudgetService } from '../notify/sms-budget';
 
 export const smsSenderProvider: Provider = {
   // SMS provider chosen by config: msg91 (Indian DLT) / twilio (global) / noop (dev). In production
   // assertProductionSecurity has already refused to boot on 'noop' or missing provider creds.
   provide: SMS_SENDER,
-  useFactory: (config: AppConfig, resilience: ResilienceService): SmsSender => {
+  // PC-56 NOTIFY-1b: the MSG91 sender meters every code it sends against the platform's daily SMS budget (codes are exempt at the cap).
+  useFactory: (config: AppConfig, resilience: ResilienceService, budget?: SmsBudgetService): SmsSender => {
     resilience.configure('sms', { timeoutMs: 6000, retries: 1, circuit: { failureThreshold: 5, resetMs: 15_000, halfOpenMax: 2 }, bulkhead: { maxConcurrent: 32, maxQueue: 256 } });
     switch (config.sms.provider) {
-      case 'msg91':  return new Msg91SmsSender(config.sms.msg91, resilience);
+      case 'msg91':  return new Msg91SmsSender(config.sms.msg91, resilience, budget);
       case 'twilio': return new TwilioSmsSender(config.sms.twilio, resilience);
       default:       return new NoopSmsSender(config);
     }
   },
-  inject: [AppConfig, ResilienceService],
+  inject: [AppConfig, ResilienceService, { token: SmsBudgetService, optional: true }],
 };

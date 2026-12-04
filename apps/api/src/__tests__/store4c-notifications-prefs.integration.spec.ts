@@ -102,7 +102,8 @@ run('PC-56 STORE-4c · notices and preferences (integration, real AppModule over
     liveSlug = (await admin.query(`SELECT slug FROM tenants WHERE id = $1`, [LIVE])).rows[0].slug;
     // PC-56 NOTIFY-1a: (2) asserts the critical payment notice's SMS leg is never suppressed — that is the SEND path, so `notify_sms`
     // (shipped OFF) is allow-listed for the live tenant only, before the app boots (its flag cache is cold), and restored in afterAll.
-    restoreChannels = await allowDeliveryChannels(admin, [LIVE]);
+    // PC-56 NOTIFY-1b: payment.success now also goes by email (0252) — its switch is allow-listed too, so (2) still asserts nothing is suppressed
+    restoreChannels = await allowDeliveryChannels(admin, [LIVE], ['notify_sms', 'notify_email']);
     for (const k of ['buyer', 'seller', 'bcBuyer', 'bcAdmin', 'ukBuyer', 'reader', 'payer']) U[k] = await makeUser(admin);
     await admin.query(`UPDATE users SET language_code = 'en' WHERE id = ANY($1::uuid[])`, [Object.values(U)]);
     for (const k of ['buyer', 'reader', 'payer']) await role(U[k], LIVE, 'customer');
@@ -179,11 +180,12 @@ run('PC-56 STORE-4c · notices and preferences (integration, real AppModule over
       await relay(evId);
       const rows = await rowsOf(U.payer, 'payment.success');
       expect(rows.find((r) => r.channel === 'inapp')).toMatchObject({ status: 'sent', suppressed_reason: null });
-      expect(rows.map((r) => r.channel).sort()).toEqual(['inapp', 'push', 'sms']);   // critical: never held for quiet hours
+      // PC-56 NOTIFY-1b (0252): email joins the money notices' channels (founder D-3); every channel still written, none held
+      expect(rows.map((r) => r.channel).sort()).toEqual(['email', 'inapp', 'push', 'sms']);   // critical: never held for quiet hours
       expect(rows.filter((r) => r.status === 'suppressed')).toEqual([]);
       const item = (await inbox(T.payer)).find((n) => n.eventCode === 'payment.success');
       expect(item).toMatchObject({ channel: 'inapp', tier: 'critical', module: 'payment', rendered: { title: 'Payment received', body: 'We received your payment.' } });
-      expect(item.alsoOn.map((a: { channel: string }) => a.channel).sort()).toEqual(['push', 'sms']);
+      expect(item.alsoOn.map((a: { channel: string }) => a.channel).sort()).toEqual(['email', 'push', 'sms']);   // NOTIFY-1b: + email
       // the order paid (the orders handler's half, so the order reads paid like production) — not this wave's subject
       await app.get<UnitOfWork>(UNIT_OF_WORK).run(LIVE, (tx) => app.get(PaymentSucceededHandler).handle({ id: evId, tenantId: LIVE, aggregateType: 'payment', aggregateId: paymentId, eventType: 'payments.payment_succeeded', payload: ev } as OutboxEvent, tx));
     });
@@ -219,7 +221,8 @@ run('PC-56 STORE-4c · notices and preferences (integration, real AppModule over
     expect(events.map((e) => e.code)).not.toContain('dairy.bill_previewed');
     const pay = events.find((e) => e.code === 'payment.success')!;
     expect([pay.locked, pay.priority]).toEqual([true, 'critical']);
-    expect(pay.cells.filter((c) => c.sentOn).map((c) => [c.channel, c.enabled])).toEqual([['push', true], ['sms', true], ['inapp', true]]);
+    // PC-56 NOTIFY-1b (0252): + email (founder D-3), on like every other channel of a locked notice
+    expect(pay.cells.filter((c) => c.sentOn).map((c) => [c.channel, c.enabled])).toEqual([['push', true], ['sms', true], ['email', true], ['inapp', true]]);
     const promo = events.find((e) => e.code === 'tenant.broadcast')!;
     expect(promo.cells.filter((c) => c.sentOn).map((c) => c.enabled)).toEqual([false, false]);
     expect(promo.consent).toEqual({ purpose: 'marketing', granted: false });

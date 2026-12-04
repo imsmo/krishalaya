@@ -42,6 +42,15 @@ import { allowPayload } from '../domain/payload-allow-list';
 // PC-56 STORE-4c · B3 (founder D2): the `marketing` consent is IDENTITY's record — read through identity's public service (the module rule:
 // never another module's repository), in ONE batched query per fan-out page.
 import { ConsentService } from '../../identity/services/consent.service';
+// PC-56 NOTIFY-1b · one sender per channel, the daily SMS budget, the platform's ops notices, the retry ladder.
+import { CHANNEL_ROUTER, ChannelRouter, ChannelRoute, OutboundEmail, OutboundSms, SendOutcome } from '../gateway/channel-router';
+import { SMS_BUDGET, SmsBudgetGate, SmsReservation } from '../../../core/notify/sms-budget';
+import { OPS_NOTICES, OpsNoticeSink } from '../../../core/notify/ops-notice';
+import { isRetriedPriority, nextRetryAt } from '../domain/delivery-log';
+import { DISPATCH_LEASE_MS } from '../repositories/notification.repository';
+import { NotificationEvent } from '../domain/notification-event.entity';
+import { BROADCAST_EVENT } from '../repositories/broadcast.repository';
+import { SqlExecutor } from '../../../core/database/unit-of-work';
 
 /** STORE-4c · D2: the consent purpose a PROMOTIONAL notice requires (seed 0006's `marketing`). */
 export const PROMOTIONAL_CONSENT_PURPOSE = 'marketing';
@@ -72,6 +81,11 @@ export const ROUTINE_FANOUT_FLAG = 'notification_routine_single_channel';
  *  `suppressed · channel_off` and nothing is sent on it. `communication` is not a delivery switch (survey C-1). */
 export const CHANNEL_DELIVERY_FLAGS: Readonly<Partial<Record<NotifChannel, string>>> = { sms: 'notify_sms', email: 'notify_email' };
 
+/** PC-56 NOTIFY-1b · one leased send, prepared in the claiming transaction and carried OUT of it to the provider. */
+export type PreparedSend =
+  | { kind: 'settled'; status: NotifStatus }
+  | { kind: 'send'; id: string; createdAt: Date; attempts: number; route: Extract<ChannelRoute, { kind: 'deferred' }>; sms?: OutboundSms; email?: OutboundEmail; reservation: SmsReservation | null };
+
 /** Deterministic notification id (stable across relay retries → gateway dedups). */
 function deriveId(dedupeKey: string, userId: string, channel: string): string {
   const h = createHash('sha256').update(`${dedupeKey}|${userId}|${channel}`).digest('hex');
@@ -100,6 +114,11 @@ export class NotificationService {
     // is sent to anybody (`no_consent`), never "consent assumed". The Nest container always injects it (CommunicationModule imports
     // IdentityModule).
     @Optional() private readonly consents?: ConsentService,
+    // PC-56 NOTIFY-1b. Optional ONLY for the hand-built spines in older specs: ABSENT router = the pre-1b inline gateway, unchanged. The Nest
+    // container always injects all three (the router from `channelRouterProvider`, the budget and the ops sink from CoreModule).
+    @Optional() @Inject(CHANNEL_ROUTER) private readonly router?: ChannelRouter | null,
+    @Optional() @Inject(SMS_BUDGET) private readonly budget?: SmsBudgetGate | null,
+    @Optional() @Inject(OPS_NOTICES) private readonly ops?: OpsNoticeSink | null,
   ) {}
   private now(): Date { return this.clock ? this.clock() : new Date(); }
 
@@ -297,11 +316,174 @@ export class NotificationService {
       // send via the resilient PUSH_SENDER. Dead tokens (DeviceNotRegistered) are deactivated in-tx (hygiene).
       await this.deliverPush(tx, a, n, { subject: rendered.subject, body: rendered.body });
     } else {
-      const res = await this.gateway.dispatch({ idempotencyKey: n.id, tenantId: a.tenantId, userId: a.userId, channel: a.channel as NotifyChannel,
-        eventCode: a.event, languageCode: n.toProps().languageCode ?? a.lang, subject: rendered.subject, body: rendered.body, providerTemplateRef: template.providerTemplateRef, payload: a.payload });
-      if (res.status === 'accepted') n.markSent(res.providerMsgRef ?? null, res.costMinor ?? null);
-      else n.markFailed(res.failureReason ?? 'dispatch_failed');
+      // PC-56 NOTIFY-1b (N1-B3) · ONE SENDER PER CHANNEL. A real provider is NEVER called here — this runs inside the relay's per-event
+      // transaction, and a hung MSG91 / SES would hold the outbox claim (F-7, Law 12). The row is written `queued` with
+      // `next_attempt_at = now`, and `NotificationDispatchCadenceJob` sends it on its own short transactions and owns the ladder (D-9).
+      const route: ChannelRoute = this.router ? this.router.routeFor(a.channel) : { kind: 'inline' };
+      if (route.kind === 'unavailable') {
+        n.markFailed('channel_unavailable');   // nothing can carry it (WhatsApp / IVR today, or no provider configured) — recorded, never dropped
+        this.metrics.inc('comm.channel_unavailable', { event: a.event, channel: a.channel });
+      } else if (route.kind === 'deferred' && route.channel === 'sms' && route.sender.requiresTemplateRef && !template.providerTemplateRef) {
+        n.markFailed('no_template');           // DLT: no registered template id on the serving version → nothing a DLT sender may send
+        this.metrics.inc('comm.no_dlt_template', { event: a.event });
+      } else if (route.kind === 'deferred' && route.channel === 'email' && a.profile?.emailVerified !== true) {
+        n.markFailed('unverified_address');    // founder D-3: only a VERIFIED address is ever mailed
+        this.metrics.inc('comm.unverified_address', { event: a.event });
+      } else if (route.kind === 'deferred') {
+        n.scheduleDispatch(this.now());
+        this.metrics.inc('comm.dispatch_scheduled', { event: a.event, channel: a.channel });
+      } else {
+        const res = await this.gateway.dispatch({ idempotencyKey: n.id, tenantId: a.tenantId, userId: a.userId, channel: a.channel as NotifyChannel,
+          eventCode: a.event, languageCode: n.toProps().languageCode ?? a.lang, subject: rendered.subject, body: rendered.body, providerTemplateRef: template.providerTemplateRef, payload: a.payload });
+        if (res.status === 'accepted') n.markSent(res.providerMsgRef ?? null, res.costMinor ?? null);
+        else n.markFailed(res.failureReason ?? 'dispatch_failed');
+      }
     }
+  }
+
+  /* ================================================================================================================== */
+  /* PC-56 NOTIFY-1b · THE DISPATCH HALF (N1-B3, F-7, D-7 · D-8 · D-9)                                                  */
+  /*   prepareDispatch  — in the claiming transaction (kv_relay, `app.tenant_id` set): every check that needs no provider,    */
+  /*                      the budget reservation, the attempt counted and the row LEASED; then the transaction commits;         */
+  /*   sendPrepared     — the provider call, OUTSIDE every transaction;                                                          */
+  /*   settleDispatch   — a second short transaction: sent · retry later · failed final (+ the ops alert or the routine fallback). */
+  /* ================================================================================================================== */
+
+  async prepareDispatch(tx: TxContext, n: Notification): Promise<PreparedSend> {
+    const p = n.toProps();
+    const now = this.now();
+    const route = this.router ? this.router.routeFor(p.channel) : null;
+    const settle = async (decide: () => void): Promise<PreparedSend> => {
+      n.reopenForDecision(); decide();
+      await this.notifications.updateDispatched(tx, n);
+      await this.flush(tx, p.tenantId, n.id, n.pullEvents());
+      this.metrics.inc('comm.dispatch.settled_unsent', { channel: p.channel, status: n.status });
+      return { kind: 'settled', status: n.status };
+    };
+    if (!route || route.kind !== 'deferred') return settle(() => n.markFailed('channel_unavailable'));
+    const template = p.templateVersionId ? await this.templates.versionForDispatch(tx, p.templateVersionId) : null;
+    if (!template) return settle(() => n.markFailed('no_template'));
+    const contact = await this.notifications.contactFor(tx, p.userId);
+    const rendered = template.render(p.payload);
+    let reservation: SmsReservation | null = null;
+    let sms: OutboundSms | undefined; let email: OutboundEmail | undefined;
+    if (route.channel === 'sms') {
+      if (!contact?.phone) return settle(() => n.markFailed('no_address'));
+      if (route.sender.requiresTemplateRef && !template.providerTemplateRef) return settle(() => n.markFailed('no_template'));
+      // D-7 / D-8 · THE DAILY SMS BUDGET. A notice past the cap (or with no price set) is `suppressed`, never sent; a code or a security
+      // notice is sent past it. ABSENT gate = refused (fail closed — never "unmetered").
+      const event = await this.events.getByCode(p.eventCode, tx);
+      const decision = this.budget
+        ? await this.budget.reserve({ cls: event?.smsBudgetClass ?? 'notice', text: rendered.body, at: now })
+        : { kind: 'refuse' as const, reason: 'budget' as const };
+      if (decision.kind === 'refuse') { this.metrics.inc('comm.sms_budget_refused', { reason: decision.reason }); return settle(() => n.markSuppressed(decision.reason, null)); }
+      reservation = decision.reservation;
+      sms = { idempotencyKey: n.id, to: contact.phone, templateRef: template.providerTemplateRef ?? '', variables: template.variables(p.payload) };
+    } else {
+      if (!contact?.email) return settle(() => n.markFailed('no_address'));
+      if (!contact.emailVerified) return settle(() => n.markFailed('unverified_address'));
+      const hash = this.router!.hashEmail(contact.email);
+      const sup = await tx.query(`SELECT 1 FROM email_suppressions WHERE address_hash = $1`, [hash]);
+      if ((sup.rows ?? []).length > 0) return settle(() => n.markSuppressed('address_suppressed', null));
+      const fromName = this.router!.fromName(await this.notifications.tenantDisplayName(tx, p.tenantId));
+      email = { idempotencyKey: n.id, to: contact.email, fromName, subject: rendered.subject ?? '', body: rendered.body,
+        tags: { notification_id: n.id, event: p.eventCode } };
+    }
+    n.reopenForDecision();
+    n.beginAttempt();
+    n.lease(new Date(now.getTime() + DISPATCH_LEASE_MS));
+    await this.notifications.updateDispatched(tx, n);
+    return { kind: 'send', id: n.id, createdAt: p.createdAt as Date, attempts: n.attempts, route, sms, email, reservation };
+  }
+
+  /** The provider call — never inside a transaction. A sender never throws (it classifies); anything that does is transient. */
+  async sendPrepared(s: Extract<PreparedSend, { kind: 'send' }>): Promise<SendOutcome> {
+    try {
+      if (s.route.channel === 'sms') return await s.route.sender.send(s.sms!);
+      return await s.route.sender.send(s.email!);
+    } catch (e) {
+      this.log.warn(`dispatch ${s.id} threw: ${(e as Error)?.name ?? 'error'}`);
+      return { status: 'failed', reason: 'notifier_unavailable', retryable: true };
+    }
+  }
+
+  /** Settle one attempt (its own short transaction, the row re-locked). Returns the row's status, or 'lost' if the lease was taken. */
+  async settleDispatch(tx: TxContext, s: Extract<PreparedSend, { kind: 'send' }>, out: SendOutcome): Promise<NotifStatus | 'lost'> {
+    const n = await this.notifications.lockLeased(tx, s.id, s.createdAt, s.attempts);
+    if (!n) { if (s.reservation) await this.releaseBudget(s.reservation); return 'lost'; }
+    const p = n.toProps();
+    const now = this.now();
+    if (out.status === 'accepted') {
+      n.markSent(out.providerMsgRef, s.reservation && !s.reservation.exempt ? s.reservation.paise : (s.reservation?.paise ?? null));
+    } else {
+      if (s.reservation) await this.releaseBudget(s.reservation);
+      const event = await this.events.getByCode(p.eventCode, tx);
+      const priority = event?.priority ?? 'informational';
+      const at = nextRetryAt({ priority, retryable: out.retryable, attemptsMade: n.attempts, now });
+      if (at) {
+        n.retryLater(out.reason, at);
+        this.metrics.inc('comm.dispatch.retry_scheduled', { channel: p.channel, attempt: String(n.attempts) });
+      } else {
+        n.markFailed(out.reason);
+        await this.onFinalFailure(tx, n, event, out.reason);
+      }
+    }
+    await this.notifications.updateDispatched(tx, n);
+    await this.flush(tx, p.tenantId, n.id, n.pullEvents());
+    this.metrics.inc('comm.dispatch.settled', { channel: p.channel, status: n.status });
+    return n.status;
+  }
+
+  private async releaseBudget(r: SmsReservation): Promise<void> {
+    await this.budget?.release(r).catch((e) => this.log.warn(`sms budget release failed: ${(e as Error)?.message}`));
+  }
+
+  /** D-9 · a FINAL failure: a critical / important notice raises ONE ops notice (keyed by the row); a routine primary takes Q24's ONE SMS
+   *  fallback instead (routine is never retried — the fallback is its retry). */
+  private async onFinalFailure(x: SqlExecutor & { tenantId?: string }, n: Notification, event: NotificationEvent | null, reason: string): Promise<void> {
+    const priority = event?.priority ?? 'informational';
+    if (isRetriedPriority(priority)) {
+      this.metrics.inc('comm.dispatch.failed_final', { channel: n.channel, priority });
+      this.log.error(`notification ${n.id} (${n.eventCode} · ${n.channel}) failed finally after ${n.attempts} attempt(s): ${reason}`);
+      if (this.ops) {
+        await this.ops.raise('notification_failed_final', n.id, { eventCode: n.eventCode, channel: n.channel, attempts: n.attempts, reason })
+          .catch((e) => this.log.error(`ops notice for ${n.id} not written: ${(e as Error)?.message}`));
+      }
+      return;
+    }
+    if (event) await this.routineSmsFallback(x as TxContext, n, event);
+  }
+
+  /**
+   * Q24's "auto-fallback to SMS on non-delivery", for a primary that failed AFTER the fan-out (a deferred send that failed finally, or a
+   * provider receipt that said failed). EXACTLY ONE: the fallback row's id is derived from the primary's id, and a delivery instance that
+   * already holds an SMS row (sent, held or opted out) takes none — a replayed receipt cannot add a second. Same rules as the fan-out's
+   * fallback: the routine flag, the member's opt-out, quiet hours (held), never for a broadcast (W429).
+   */
+  private async routineSmsFallback(tx: TxContext, n: Notification, event: NotificationEvent): Promise<boolean> {
+    const p = n.toProps();
+    if (p.channel === 'sms' || p.channel === 'inapp' || !p.fanoutKey || p.eventCode === BROADCAST_EVENT) return false;
+    if (!(await this.flags.isEnabled(ROUTINE_FANOUT_FLAG, { tenantId: p.tenantId ?? undefined }).catch(() => false))) return false;
+    const now = this.now();
+    const prefMap = (await this.prefs.mapForUsers([p.userId], p.eventCode, tx)).get(p.userId) ?? new Map<NotifChannel, boolean>();
+    const own = (await this.quiet.mapForUsers([p.userId], tx)).get(p.userId) ?? null;
+    const qctx = await this.quiet.tenantContext(p.tenantId, tx);
+    const window = effectiveWindow(own, parseWindowSetting(qctx.defaultWindow), qctx.zone);
+    const decision = resolveChannels(event.toCatalog(), prefMap, window, now);
+    const policy = applyRoutinePolicy(event.priority, [...new Set([p.channel, ...decision.channels])], prefMap);
+    if (policy.fallback !== 'sms') return false;
+    if (await this.notifications.hasSibling(tx, p.userId, p.fanoutKey, 'sms', p.createdAt ?? now)) return false;
+    const profile = (await this.notifications.profilesFor(tx, [p.userId])).get(p.userId) ?? null;
+    const lang = profile?.languageCode ?? p.languageCode ?? LAST_RESORT_LANGUAGE;
+    const tenantLangs = await this.templates.tenantLanguageOrder(p.tenantId, tx);
+    const ctx = { tenantId: p.tenantId, userId: p.userId, event: p.eventCode, lang, payload: p.payload, dedupeKey: `fallback:${n.id}`, profile,
+      templateCache: new Map<string, NotificationTemplate | null>(), tenantLangs, fanoutKey: p.fanoutKey, channel: 'sms' as NotifChannel };
+    const action = fallbackAction({ fallback: 'sms', resolved: decision, priority: event.priority, inQuiet: window ? isWithinWindow(now, window) : false });
+    if (action === 'skip') return false;
+    this.metrics.inc('comm.routine_fallback_sms', { event: p.eventCode, after: 'dispatch' });
+    if (action === 'hold') await this.recordSuppressed(tx, ctx, 'quiet_hours', (window ? windowEndAfter(now, window) : null) ?? now);
+    else await this.deliver(tx, ctx);
+    return true;
   }
 
   /**
@@ -400,7 +582,33 @@ export class NotificationService {
       await this.notifications.update(tx, n);
       await this.flush(tx, n.tenantId, n.id, n.pullEvents());
       this.metrics.inc('comm.delivery_receipt', { channel: n.channel, status });
+      // PC-56 NOTIFY-1b (Q24 · D-9): a receipt that says FAILED is final — a routine primary takes its ONE SMS fallback, a critical /
+      // important notice raises the ops notice. A replayed receipt finds the row already `failed` and returns `unchanged` above.
+      if (status === 'failed') await this.onFinalFailure(tx, n, await this.events.getByCode(n.eventCode, tx), n.toProps().failureReason ?? 'provider_rejected');
       return status;
+    });
+  }
+
+  /**
+   * PC-56 NOTIFY-1b (N1-B4) · A PROVIDER'S RECEIPT (MSG91 DLR, SES via SNS) names a message, never a tenant: the row's tenant is found by
+   * the bounded SECURITY DEFINER lookup (0252), and the receipt is then applied under THAT tenant's RLS — never cross-tenant.
+   */
+  async applyProviderReceipt(providerMsgRef: string, status: 'delivered' | 'failed', reason?: string | null): Promise<'delivered' | 'failed' | 'unchanged' | 'not_found'> {
+    const tenantId = await this.uow.run('', async (tx) => {
+      const r = await tx.query<{ t: string | null }>(`SELECT notification_tenant_for_provider_ref($1) AS t`, [providerMsgRef]);
+      return r.rows[0]?.t ?? null;
+    });
+    return this.applyDeliveryStatus(tenantId, providerMsgRef, status, reason);
+  }
+
+  /** N1-B4 · an address that bounced permanently or complained is never mailed again. Only its HMAC is stored (the address never is). */
+  async suppressEmailAddress(address: string, reason: 'bounce' | 'complaint'): Promise<boolean> {
+    if (!this.router) return false;
+    const hash = this.router.hashEmail(address);
+    return this.uow.run('', async (tx) => {
+      const r = await tx.query(`INSERT INTO email_suppressions (address_hash, reason, source) VALUES ($1, $2, 'ses') ON CONFLICT (address_hash) DO NOTHING`, [hash, reason]);
+      this.metrics.inc('comm.email_suppressed', { reason });
+      return (r.rowCount ?? 0) > 0;
     });
   }
 

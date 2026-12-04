@@ -128,6 +128,19 @@ export class AppConfig {
     if (env.SMS_PROVIDER === 'msg91' && (!env.MSG91_TEMPLATE_ID_PARCEL_DELIVERY || /placeholder|change-?me|^DLT_|^todo/i.test(env.MSG91_TEMPLATE_ID_PARCEL_DELIVERY))) {
       p.push('MSG91_TEMPLATE_ID_PARCEL_DELIVERY (the DLT-approved "delivery code" OTP template id, not a placeholder) required when SMS_PROVIDER=msg91 — logistics can be ON, and the buyer\'s delivery code must not go out under the sign-in wording');
     }
+    // PC-56 NOTIFY-1b (E-9) · `notify_sms` is a database switch an operator can turn ON at any moment, so with MSG91 the transactional path is
+    // always reachable: its delivery reports must be authenticated, or anyone could mark a farmer's money notice failed (and trigger a fallback).
+    if (env.SMS_PROVIDER === 'msg91' && weak16(env.MSG91_DLR_WEBHOOK_SECRET)) p.push('MSG91_DLR_WEBHOOK_SECRET (strong; authenticates MSG91 delivery reports) required when SMS_PROVIDER=msg91 — notify_sms can be ON without a deploy');
+    // --- PC-56 NOTIFY-1b (E-9) · EMAIL: SES on the IRSA role, never static keys, never a stub endpoint; complete or refused ---
+    if (env.EMAIL_PROVIDER === 'ses') {
+      if (!env.SES_FROM_ADDRESS || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(env.SES_FROM_ADDRESS)) p.push('SES_FROM_ADDRESS (an address on the platform\'s SES-verified domain) required when EMAIL_PROVIDER=ses');
+      if (!env.SES_CONFIGURATION_SET) p.push('SES_CONFIGURATION_SET required when EMAIL_PROVIDER=ses (bounces and complaints must reach the suppression list)');
+      if (!env.SES_EVENTS_TOPIC_ARN || !/^arn:aws:sns:/.test(env.SES_EVENTS_TOPIC_ARN)) p.push('SES_EVENTS_TOPIC_ARN (the SNS topic of the configuration set\'s event destination) required when EMAIL_PROVIDER=ses');
+      if (!env.SES_REGION) p.push('SES_REGION required when EMAIL_PROVIDER=ses (founder D-1: ap-south-1)');
+    }
+    if (env.SES_ACCESS_KEY_ID || env.SES_SECRET_ACCESS_KEY) p.push('SES static keys must be EMPTY in production (SES uses the IRSA role, no long-lived keys)');
+    if (env.EMAIL_PROVIDER === 'ses' && (env.AWS_ACCESS_KEY_ID || env.AWS_SECRET_ACCESS_KEY)) p.push('AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY must be EMPTY in production with EMAIL_PROVIDER=ses (the SDK would prefer them to the IRSA role)');
+    if (env.SES_ENDPOINT) p.push('SES_ENDPOINT must be empty in production (real Amazon SES, not a stub)');
     if (env.SMS_PROVIDER === 'twilio' && (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_FROM)) p.push('TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_FROM required when SMS_PROVIDER=twilio');
 
     // --- eKYC: the sandbox provider accepts a FIXED test OTP — it must NEVER run in production (identity backdoor).
@@ -412,6 +425,13 @@ export class AppConfig {
           ...(this.env.MSG91_TEMPLATE_ID_PARCEL_DELIVERY && !/placeholder|change-?me|^DLT_|^todo/i.test(this.env.MSG91_TEMPLATE_ID_PARCEL_DELIVERY) ? { parcel_delivery: this.env.MSG91_TEMPLATE_ID_PARCEL_DELIVERY } : {}),
           ...(this.env.MSG91_TEMPLATE_ID_PARCEL_PICKUP ? { parcel_pickup: this.env.MSG91_TEMPLATE_ID_PARCEL_PICKUP } : {}),
         },
+        // PC-56 NOTIFY-1b (F-4): the templated (non-OTP) purposes — no fallback, a missing id refuses that SMS by name.
+        templateIdByTemplatePurpose: {
+          ...(this.env.MSG91_TEMPLATE_ID_STAFF_INVITE_LINK ? { staff_invite_link: this.env.MSG91_TEMPLATE_ID_STAFF_INVITE_LINK } : {}),
+          ...(this.env.MSG91_TEMPLATE_ID_STAFF_INVITE_CODE ? { staff_invite_code: this.env.MSG91_TEMPLATE_ID_STAFF_INVITE_CODE } : {}),
+          ...(this.env.MSG91_TEMPLATE_ID_PARTNER_INVITE_CODE ? { partner_invite_code: this.env.MSG91_TEMPLATE_ID_PARTNER_INVITE_CODE } : {}),
+        },
+        dlrWebhookSecret: this.env.MSG91_DLR_WEBHOOK_SECRET,
         allowLoginTemplateFallback: !this.isProd,
         baseUrl: this.env.MSG91_BASE_URL,
         configured: this.env.MSG91_AUTH_KEY.length > 0 && this.env.MSG91_OTP_TEMPLATE_ID.length > 0,
@@ -423,6 +443,24 @@ export class AppConfig {
         configured: this.env.TWILIO_ACCOUNT_SID.length > 0 && this.env.TWILIO_AUTH_TOKEN.length > 0 && this.env.TWILIO_FROM.length > 0,
       },
       dailyBudgetPaise: this.env.SMS_DAILY_BUDGET_PAISE,
+    };
+  }
+  /** PC-56 NOTIFY-1b · the email sender (founder D-1/D-2). `provider: 'ses'` binds SesEmailSender; anything else = no email sender. */
+  get email() {
+    return {
+      provider: this.env.EMAIL_PROVIDER,
+      region: this.env.SES_REGION || 'ap-south-1',
+      fromAddress: this.env.SES_FROM_ADDRESS,
+      fromNameFormat: this.env.SES_FROM_NAME_FORMAT,
+      platformFromName: this.env.SES_PLATFORM_FROM_NAME,
+      configurationSet: this.env.SES_CONFIGURATION_SET,
+      eventsTopicArn: this.env.SES_EVENTS_TOPIC_ARN,
+      // dev/test only (assertProductionSecurity refuses both in production)
+      endpoint: this.isProd ? '' : this.env.SES_ENDPOINT,
+      staticCredentials: !this.isProd && this.env.SES_ACCESS_KEY_ID && this.env.SES_SECRET_ACCESS_KEY
+        ? { accessKeyId: this.env.SES_ACCESS_KEY_ID, secretAccessKey: this.env.SES_SECRET_ACCESS_KEY } : null,
+      /** The pepper the email-suppression list hashes addresses with (an address is never stored). */
+      addressPepper: this.env.AUTH_HASH_PEPPER,
     };
   }
   get notifications() {

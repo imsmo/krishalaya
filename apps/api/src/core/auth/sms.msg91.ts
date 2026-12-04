@@ -5,7 +5,9 @@
 // is NEVER logged.
 import { Logger } from '@nestjs/common';
 import { ResilienceService } from '../resilience/resilience.service';
-import { SmsSender, SmsOtpContext, OtpPurpose } from './otp.service';
+import { SmsSender, SmsOtpContext, OtpPurpose, SmsTemplatedContext, SmsTemplatePurpose } from './otp.service';
+import { msg91FlowSend } from './msg91-flow';
+import type { SmsBudgetGate, SmsReservation } from '../notify/sms-budget';
 
 const DEP = 'sms';
 
@@ -23,6 +25,9 @@ export interface Msg91Config {
   /** Outside production only: a purpose with no template of its own falls back to the sign-in template (so dev/staging keep working
    *  before the DLT registration exists). In production a missing purpose template REFUSES the send rather than send the wrong words. */
   allowLoginTemplateFallback?: boolean;
+  /** PC-56 NOTIFY-1b (F-4) · the DLT template per TEMPLATED purpose (staff / partner invites — `MSG91_TEMPLATE_ID_<PURPOSE>`). No fallback:
+   *  a templated SMS without its own registered template is refused (DLT would reject it anyway). */
+  templateIdByTemplatePurpose?: Partial<Record<SmsTemplatePurpose, string>>;
   baseUrl: string;
 }
 
@@ -48,18 +53,37 @@ export function toMsg91Mobile(phoneE164: string): string {
 
 export class Msg91SmsSender extends SmsSender {
   private readonly log = new Logger('SmsSender');
-  constructor(private readonly cfg: Msg91Config, private readonly resilience: ResilienceService) { super(); }
+  /** PC-56 NOTIFY-1b (D-7/D-8) · every SMS this sender sends is a CODE (sign-in, delivery, pickup, invite) — exempt at the daily cap, but
+   *  metered: its segments count toward the day's spend. Optional (older unit specs build the sender bare); a meter failure never blocks a
+   *  code (it is logged and the code still goes). */
+  constructor(private readonly cfg: Msg91Config, private readonly resilience: ResilienceService, private readonly meter?: SmsBudgetGate) { super(); }
+
+  private async metered<T>(text: string, send: () => Promise<T>): Promise<T> {
+    let held: SmsReservation | null = null;
+    if (this.meter) {
+      try {
+        const d = await this.meter.reserve({ cls: 'code', text });
+        if (d.kind === 'send') held = d.reservation;
+      } catch { this.log.warn('sms budget meter unavailable; the code is sent unmetered'); }
+    }
+    try {
+      return await send();
+    } catch (e) {
+      if (held && this.meter) await this.meter.release(held).catch(() => undefined);
+      throw e;
+    }
+  }
 
   /** Generic free-text SMS is not DLT-permissible — OTP is the only SMS path. Fail loudly if misused. */
   async send(phone: string, _message: string): Promise<void> {
     throw new Error('Msg91SmsSender: raw-text SMS is not DLT-permitted; use sendOtp (templated)');
   }
 
-  async sendOtp(phone: string, ctx: SmsOtpContext, _renderedMessage: string): Promise<void> {
+  async sendOtp(phone: string, ctx: SmsOtpContext, renderedMessage: string): Promise<void> {
     const mobile = toMsg91Mobile(phone);
     // The template for this PURPOSE (F-11), else — sign-in class, or outside production — the sign-in template for the caller's locale.
     const templateId = resolveMsg91TemplateId(this.cfg, ctx);
-    await this.resilience.run<void>(DEP, async () => {
+    await this.metered(renderedMessage, () => this.resilience.run<void>(DEP, async () => {
       const url = `${this.cfg.baseUrl.replace(/\/$/, '')}/api/v5/otp`;
       const res = await fetch(url, {
         method: 'POST',
@@ -78,7 +102,22 @@ export class Msg91SmsSender extends SmsSender {
         // never include the code; `out.message` is provider status text, not PII
         throw new Error(`msg91 otp send failed (${res.status}): ${out?.message ?? 'unknown'}`);
       }
-    }, { retries: 1 }); // idempotent enough (provider de-dupes per mobile window); no fallback → throws on failure
+    }, { retries: 1 })); // idempotent enough (provider de-dupes per mobile window); no fallback → throws on failure
     this.log.debug(`otp dispatched via msg91 (${ctx.purpose})`); // no phone, no code
+  }
+
+  /**
+   * PC-56 NOTIFY-1b (F-4) · THE INVITE SMS, ON A DLT TEMPLATE. `send()` refuses free text (above), so before this wave every staff and partner
+   * invite under MSG91 was recorded `sms_failed`. Now it goes through MSG91's transactional (flow) API: the purpose's own registered template
+   * id, the variables by name — never the rendered words. No template id configured ⇒ refused by name (thrown; the invite records it).
+   */
+  async sendTemplated(phone: string, ctx: SmsTemplatedContext, renderedMessage: string): Promise<void> {
+    const templateId = this.cfg.templateIdByTemplatePurpose?.[ctx.purpose];
+    if (!templateId) throw Object.assign(new Error(`Msg91SmsSender: no DLT template configured for "${ctx.purpose}" (MSG91_TEMPLATE_ID_${ctx.purpose.toUpperCase()})`), { code: 'no_template' });
+    await this.metered(renderedMessage, () => this.resilience.run<void>(DEP, async () => {
+      const out = await msg91FlowSend({ authKey: this.cfg.authKey, senderId: this.cfg.senderId, baseUrl: this.cfg.baseUrl }, { templateId, mobile: phone, variables: ctx.variables });
+      if (out.status !== 'accepted') throw Object.assign(new Error(`msg91 template send rejected (${out.httpStatus}): ${out.reason}`), { code: out.reason });
+    }, { retries: 1 }));
+    this.log.debug(`templated sms dispatched via msg91 (${ctx.purpose})`); // no phone, no variables
   }
 }

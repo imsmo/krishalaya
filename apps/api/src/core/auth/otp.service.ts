@@ -150,5 +150,16 @@ export abstract class SmsSender {
   async sendOtp(phone: string, _ctx: SmsOtpContext, renderedMessage: string): Promise<void> {
     return this.send(phone, renderedMessage);
   }
+  /** PC-56 NOTIFY-1b (F-4) · a TEMPLATED, non-OTP SMS (a staff or partner invite). DLT providers (MSG91) override it to send the purpose's
+   *  registered template id + the named variables — never the text; free-text providers and the dev noop send the rendered message. */
+  async sendTemplated(phone: string, _ctx: SmsTemplatedContext, renderedMessage: string): Promise<void> {
+    return this.send(phone, renderedMessage);
+  }
 }
+
+/** PC-56 NOTIFY-1b · the templated (non-OTP) SMS purposes, each with its OWN DLT template id (`MSG91_TEMPLATE_ID_<PURPOSE>`). */
+export const SMS_TEMPLATE_PURPOSES = ['staff_invite_link', 'staff_invite_code', 'partner_invite_code'] as const;
+export type SmsTemplatePurpose = (typeof SMS_TEMPLATE_PURPOSES)[number];
+/** Variables are sent BY NAME in the template's `{#var#}` order; a value can be a code — never logged. */
+export interface SmsTemplatedContext { purpose: SmsTemplatePurpose; locale?: string; variables: ReadonlyArray<{ name: string; value: string }> }
 export const SMS_SENDER = Symbol('SMS_SENDER');

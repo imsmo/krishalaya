@@ -71,6 +71,16 @@ export class NotificationTemplateRepository {
     return out;
   }
 
+  /** PC-56 NOTIFY-1b · the dispatch job re-reads the EXACT version the fan-out recorded on the row (immutable, 0122) — the words and the
+   *  DLT id it sends are the log's, never a newer version's. Read on the dispatching (kv_relay) connection. */
+  async versionForDispatch(x: { query: TxContext['query'] }, versionId: string): Promise<NotificationTemplate | null> {
+    const r = await x.query(
+      `SELECT v.id AS version_id, v.version_no, v.template_id AS id, v.event_code, v.channel, v.language_code, v.tenant_id, v.subject, v.body,
+              v.provider_template_ref, true AS is_active, v.created_at
+         FROM notification_template_versions v WHERE v.id = $1 AND v.deleted_at IS NULL`, [versionId]);
+    return r.rows[0] ? toDomain(r.rows[0]) : null;
+  }
+
   /* ============================================================================================================ */
   /* PC-56 TENANT-8a · THE OVERRIDE                                                                               */
   /* ============================================================================================================ */

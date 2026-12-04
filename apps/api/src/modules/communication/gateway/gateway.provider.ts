@@ -46,3 +46,37 @@ export const maskingProviderProvider: Provider = {
     return new NoopMaskingGateway(config);
   },
 };
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// PC-56 NOTIFY-1b (N1-B3) · THE CHANNEL ROUTER — a real sender per channel. sms: MSG91 transactional when SMS_PROVIDER=msg91; email: Amazon
+// SES when EMAIL_PROVIDER=ses. Anything else goes to the legacy NOTIFICATION_GATEWAY OUTSIDE production only (dev / test); in production a
+// channel with no real sender is `failed · channel_unavailable` (and boot refuses an active email template without SES — CommunicationModule).
+// ---------------------------------------------------------------------------------------------------------------------------------
+import { createHmac } from 'node:crypto';
+import { CHANNEL_ROUTER, ChannelRouter } from './channel-router';
+import { Msg91TransactionalSender } from './msg91-transactional.sender';
+import { SesEmailSender } from './ses-email.sender';
+
+/** The suppression list's key: HMAC-SHA256 of the normalised address under the platform pepper (an address is never stored). */
+export function emailAddressHasher(pepper: string): (address: string) => string {
+  return (address: string) => createHmac('sha256', `email-suppression|${pepper}`).update(address.trim().toLowerCase()).digest('hex');
+}
+
+export function buildChannelRouter(config: AppConfig, resilience: ResilienceService): ChannelRouter {
+  const m = config.sms.msg91;
+  const e = config.email;
+  const sms = config.sms.provider === 'msg91' && m.authKey ? new Msg91TransactionalSender({ authKey: m.authKey, senderId: m.senderId, baseUrl: m.baseUrl }, resilience) : null;
+  const email = e.provider === 'ses' && e.fromAddress
+    ? new SesEmailSender({ region: e.region, fromAddress: e.fromAddress, configurationSet: e.configurationSet, endpoint: e.endpoint || undefined, staticCredentials: e.staticCredentials }, resilience)
+    : null;
+  return new ChannelRouter({
+    sms, email, legacyInline: !config.isProd, hashEmail: emailAddressHasher(e.addressPepper),
+    fromNameFormat: e.fromNameFormat, platformFromName: e.platformFromName,
+  });
+}
+
+export const channelRouterProvider: Provider = {
+  provide: CHANNEL_ROUTER,
+  inject: [AppConfig, ResilienceService],
+  useFactory: (config: AppConfig, resilience: ResilienceService) => buildChannelRouter(config, resilience),
+};

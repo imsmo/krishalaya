@@ -80,6 +80,25 @@ re-delivery never double-records, and the gateway (which dedups on that id) neve
   `notification.templates.manage`; the checker is `notification.templates.approve`.
 - `POST /v1/notifications/delivery-callback` — the external notifier's delivery-status webhook (PUBLIC, trust
   via HMAC-SHA256 over the raw body against `NOTIFY_WEBHOOK_SECRET`; fail-closed if unconfigured).
+- [PC-56 NOTIFY-1b] `POST /v1/notifications/receipts/msg91` — MSG91's delivery report (PUBLIC; the shared secret in
+  `x-msg91-dlr-secret`, constant-time against `MSG91_DLR_WEBHOOK_SECRET`). `POST /v1/notifications/receipts/ses` — SES events via
+  SNS (PUBLIC; the SNS SIGNATURE is verified — certificate only from `sns.<region>.amazonaws.com`, the configured topic only). A
+  permanent bounce / complaint puts the address's HMAC on `email_suppressions`. Receipts are applied under their row's own tenant
+  (`notification_tenant_for_provider_ref`, 0252) and recorded redacted (no number, no address).
+
+## The real senders (PC-56 NOTIFY-1b)
+
+One sender per channel (`gateway/channel-router.ts`): SMS → MSG91's transactional (flow) API on the template version's DLT id with
+the variables by name (never the body; a NULL id is `failed · no_template`); email → Amazon SES v2 from "<Tenant> via Krishalaya"
+through the configuration set, to a VERIFIED address only (`failed · unverified_address`), never to a suppressed one
+(`suppressed · address_suppressed`). The fan-out (inside the relay transaction) only QUEUES those rows (`next_attempt_at`);
+`NotificationDispatchCadenceJob` sends them on its own short kv_relay transactions — claim (SKIP LOCKED) · lease · send outside
+any transaction · settle — and owns the retry ladder (founder D-9): critical / important only, transient failures only,
+1 m · 5 m · 30 m · 2 h · 12 h, then `failed` final + one `notification_failed_final` ops notice. A routine primary is never retried; a
+final failure (or a FAILED receipt) takes Q24's ONE SMS fallback instead. The daily SMS budget (`core/notify/sms-budget.ts`, D-7/D-8):
+100,000 paise per IST day, 80 % and 100 % ops notices once each, codes and security notices exempt at the cap, everything else
+`suppressed · budget`; with no price set every notice is `suppressed · price_unset`. WhatsApp / IVR, and any channel with no
+sender in production, are `failed · channel_unavailable`. Dev and test keep the legacy inline gateway when no real sender is set.
 
 ## Threats considered (§4)
 
@@ -129,8 +148,7 @@ Moderation (`message.moderate`) can lock threads + unflag after review.
 
 ## Deferred (schema present, not built)
 
-The smart-digest batching engine (`batchable` + `batched_into` — refused by name on W204/W433, TENANT-8b); a DB-level
-failed-notification retry poller (W434's retry ladder, refused by name); collapse threads / archive / channel master
+The smart-digest batching engine (`batchable` + `batched_into` — refused by name on W204/W433, TENANT-8b); collapse threads / archive / channel master
 switches / a one-night quiet-hours suspension (W431/W433, refused by name);
 IVR/voice rendering; call recording retrieval (consent-gated `recording_media_id` is stored but not exposed).
 

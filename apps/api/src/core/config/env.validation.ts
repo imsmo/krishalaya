@@ -62,6 +62,10 @@ export const EnvSchema = z.object({
   OPENSEARCH_INDEX_PREFIX: z.string().prefault('kv'),    // namespaces indices, e.g. kv_listings
   WALLET_GRPC_URL: z.string().prefault(''),
   AWS_REGION: z.string().prefault('ap-south-1'),
+  // PC-56 NOTIFY-1b: read ONLY so production can refuse them alongside EMAIL_PROVIDER=ses (the AWS SDK's credential chain would prefer static
+  // keys in the environment to the IRSA role). Nothing in the API passes them to a client.
+  AWS_ACCESS_KEY_ID: z.string().prefault(''),
+  AWS_SECRET_ACCESS_KEY: z.string().prefault(''),
   S3_MEDIA_BUCKET: z.string().prefault(''),
   // tenant-integrations credential vault (P1-11). 'local' = dev no-op (discards plaintext); 'aws' = Secrets Manager.
   INTEGRATION_SECRETS_BACKEND: z.enum(['local', 'aws']).prefault('local'),
@@ -110,12 +114,31 @@ export const EnvSchema = z.object({
   MSG91_TEMPLATE_ID_PARCEL_COLLECT: z.string().prefault(''),
   MSG91_TEMPLATE_ID_PARCEL_DELIVERY: z.string().prefault(''),
   MSG91_TEMPLATE_ID_PARCEL_PICKUP: z.string().prefault(''),
+  // PC-56 NOTIFY-1b (F-4) · the TEMPLATED (non-OTP) SMS purposes, each on its own DLT template (founder-registered; never committed). Unset ⇒
+  // that SMS is refused by name (the invite records it), never sent as free text.
+  MSG91_TEMPLATE_ID_STAFF_INVITE_LINK: z.string().prefault(''),
+  MSG91_TEMPLATE_ID_STAFF_INVITE_CODE: z.string().prefault(''),
+  MSG91_TEMPLATE_ID_PARTNER_INVITE_CODE: z.string().prefault(''),
+  // PC-56 NOTIFY-1b (N1-B12) · the shared secret MSG91's delivery-report webhook presents (header `x-msg91-dlr-secret`); required in
+  // production with SMS_PROVIDER=msg91 (an unauthenticated DLR could mark a farmer's money notice failed or delivered).
+  MSG91_DLR_WEBHOOK_SECRET: z.string().prefault(''),
   MSG91_BASE_URL: z.string().prefault('https://control.msg91.com'),
   TWILIO_ACCOUNT_SID: z.string().prefault(''),
   TWILIO_AUTH_TOKEN: z.string().prefault(''),
   TWILIO_FROM: z.string().prefault(''),                  // sender number / messaging-service SID
   SMS_DAILY_BUDGET_PAISE: z.coerce.number().nonnegative().prefault(0),
-  NOTIFY_GATEWAY_URL: z.string().prefault(''),           // external notification product base URL; absent ⇒ noop gateway
+  NOTIFY_GATEWAY_URL: z.string().prefault(''),           // external notification product base URL; absent ⇒ noop gateway (DEV/TEST ONLY since NOTIFY-1b)
+  // --- PC-56 NOTIFY-1b · EMAIL (founder D-1: Amazon SES ap-south-1, SESv2, the IRSA role — NO static keys in production) ---
+  EMAIL_PROVIDER: z.enum(['none', 'ses']).prefault('none'),
+  SES_REGION: z.string().prefault('ap-south-1'),
+  SES_FROM_ADDRESS: z.string().prefault(''),             // an address on the platform's SES-verified domain (founder D-2)
+  SES_FROM_NAME_FORMAT: z.string().prefault('{tenant} via Krishalaya'),   // founder D-2; `{tenant}` = the tenant's display name
+  SES_PLATFORM_FROM_NAME: z.string().prefault('Krishalaya'),              // the From name of a platform (no-tenant) notice
+  SES_CONFIGURATION_SET: z.string().prefault(''),        // the SES configuration set whose event destination is the SNS topic below
+  SES_EVENTS_TOPIC_ARN: z.string().prefault(''),         // the ONLY SNS topic whose signed bounce/complaint/delivery events are accepted
+  SES_ENDPOINT: z.string().prefault(''),                 // dev/test only (a local stub); must be empty in production
+  SES_ACCESS_KEY_ID: z.string().prefault(''),            // dev/test only; production uses the IRSA role and refuses static keys
+  SES_SECRET_ACCESS_KEY: z.string().prefault(''),
   NOTIFY_GATEWAY_API_KEY: z.string().prefault(''),
   NOTIFY_WEBHOOK_SECRET: z.string().prefault(''),        // HMAC secret for the delivery-status callback
   EKYC_PROVIDER_KIND: z.string().prefault('sandbox'),    // eKYC: 'sandbox' (dev) | 'digilocker'… (prod fail-closed)

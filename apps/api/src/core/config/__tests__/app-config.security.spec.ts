@@ -24,6 +24,7 @@ const SECURE_RAW: Record<string, string> = {
   MSG91_OTP_TEMPLATE_ID: '64a1b2c3template',
   MSG91_SENDER_ID: 'KRSHVR',
   MSG91_TEMPLATE_ID_PARCEL_DELIVERY: '64a1b2c3delivery',   // PC-56 NOTIFY-1a: the delivery-code DLT template (logistics can be ON)
+  MSG91_DLR_WEBHOOK_SECRET: 'dlr-secret-0123456789abcdef0123456789abcdef',   // PC-56 NOTIFY-1b: authenticates MSG91's delivery reports
   EKYC_PROVIDER_KIND: 'digilocker',                 // sandbox is forbidden in prod (fixed-OTP backdoor)
   EKYC_PROVIDER_URL: 'https://ekyc.provider.example.com',
   EKYC_PROVIDER_API_KEY: 'ekyc-live-strong-api-key-0123456789',
@@ -108,6 +109,14 @@ describe('AppConfig.collectProductionProblems (fail-closed)', () => {
     ['MSG91 without template', { SMS_PROVIDER: 'msg91', MSG91_OTP_TEMPLATE_ID: undefined }, /MSG91_/],
     ['MSG91 without the delivery-code template (NOTIFY-1a, D-5)', { MSG91_TEMPLATE_ID_PARCEL_DELIVERY: undefined }, /MSG91_TEMPLATE_ID_PARCEL_DELIVERY/],
     ['MSG91 with a placeholder delivery-code template (NOTIFY-1a, D-5)', { MSG91_TEMPLATE_ID_PARCEL_DELIVERY: 'placeholder-register-on-dlt' }, /MSG91_TEMPLATE_ID_PARCEL_DELIVERY/],
+    // PC-56 NOTIFY-1b (E-9): the DLR secret, and SES in production — IRSA only, a configuration set, the SNS topic, no endpoint override
+    ['MSG91 without a DLR webhook secret (NOTIFY-1b)', { MSG91_DLR_WEBHOOK_SECRET: undefined }, /MSG91_DLR_WEBHOOK_SECRET/],
+    ['MSG91 with a weak DLR webhook secret (NOTIFY-1b)', { MSG91_DLR_WEBHOOK_SECRET: 'short' }, /MSG91_DLR_WEBHOOK_SECRET/],
+    ['SES without a from address (NOTIFY-1b)', { EMAIL_PROVIDER: 'ses', SES_CONFIGURATION_SET: 'kv-notify', SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-south-1:000000000000:kv-ses' }, /SES_FROM_ADDRESS/],
+    ['SES without a configuration set (NOTIFY-1b)', { EMAIL_PROVIDER: 'ses', SES_FROM_ADDRESS: 'notify@mail.example.invalid', SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-south-1:000000000000:kv-ses' }, /SES_CONFIGURATION_SET/],
+    ['SES without the SNS events topic (NOTIFY-1b)', { EMAIL_PROVIDER: 'ses', SES_FROM_ADDRESS: 'notify@mail.example.invalid', SES_CONFIGURATION_SET: 'kv-notify' }, /SES_EVENTS_TOPIC_ARN/],
+    ['SES with static keys (NOTIFY-1b — IRSA only)', { EMAIL_PROVIDER: 'ses', SES_FROM_ADDRESS: 'notify@mail.example.invalid', SES_CONFIGURATION_SET: 'kv-notify', SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-south-1:000000000000:kv-ses', SES_ACCESS_KEY_ID: 'AKIAEXAMPLE', SES_SECRET_ACCESS_KEY: 'example-secret' }, /SES_ACCESS_KEY_ID|static/i],
+    ['SES with an endpoint override (NOTIFY-1b)', { EMAIL_PROVIDER: 'ses', SES_FROM_ADDRESS: 'notify@mail.example.invalid', SES_CONFIGURATION_SET: 'kv-notify', SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-south-1:000000000000:kv-ses', SES_ENDPOINT: 'http://127.0.0.1:4566' }, /SES_ENDPOINT/],
     ['Twilio without creds', { SMS_PROVIDER: 'twilio', TWILIO_ACCOUNT_SID: undefined }, /TWILIO_/],
     ['eKYC sandbox in prod (fixed-OTP backdoor)', { EKYC_PROVIDER_KIND: 'sandbox' }, /EKYC_PROVIDER_KIND must be a real provider/],
     ['eKYC real provider without url/key', { EKYC_PROVIDER_URL: undefined, EKYC_PROVIDER_API_KEY: undefined }, /EKYC_PROVIDER_URL \+ strong EKYC_PROVIDER_API_KEY/],

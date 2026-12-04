@@ -15,11 +15,12 @@
 // DEFERRED: the smart-digest batching engine + a DB-level failed-notification retry poller; IVR/voice rendering.
 // [PC-56 TENANT-8b] Built: suppressed/held rows written by the fan-out and released by `HeldReleaseCadenceJob`; the
 // webhook's `failed`; the in-app-only inbox, the bell, the ladder, the member's own matrix (InboxService · PreferenceService).
-// Still deferred and refused by name on the pages: the digest, collapse threads, archive, channel master switches, the
-// retry poller.
+// Still deferred and refused by name on the pages: the digest, collapse threads, archive, channel master switches.
+// [PC-56 NOTIFY-1b] Built: one sender per channel (MSG91 transactional SMS, Amazon SES email) carried by `NotificationDispatchCadenceJob`
+// OUTSIDE the relay transaction with the D-9 retry ladder (the retry poller W434 named); the daily SMS budget; the providers' receipts.
 // [PC-56 TENANT-8e] The broadcast plane: drafts, the send / cancel acts, the registered schedule job, recipients keyed to the
 // log, counts from the log, the `communication.broadcasts` export; WhatsApp declared by name (`WhatsAppService`, no provider).
-import { Module, OnModuleInit, Inject } from '@nestjs/common';
+import { Module, OnModuleInit, OnApplicationBootstrap, Inject, Logger } from '@nestjs/common';
 import { OUTBOX_HANDLER_REGISTRY } from '../../core/outbox/event-envelope';
 import { OutboxHandlerRegistry } from '../../core/outbox/outbox.dispatcher';
 import { NotificationsController } from './controllers/v1/notifications.controller';
@@ -70,20 +71,31 @@ import { NOTIFICATION_EVENT_MAP } from './events/notification-event-map';
 // PC-56 STORE-4c · B3 (founder D2): the fan-out and the preference matrix read the `marketing` consent THROUGH identity's ConsentService
 // (exported by IdentityModule; identity does not import this module — no cycle).
 import { IdentityModule } from '../identity/identity.module';
+// PC-56 NOTIFY-1b · one sender per channel, the dispatch job, the real providers' receipts, the boot rules.
+import { channelRouterProvider } from './gateway/gateway.provider';
+import { CHANNEL_ROUTER, ChannelRouter } from './gateway/channel-router';
+import { NotificationDispatchCadenceJob } from './jobs/notification-dispatch.cadence-job';
+import { ProviderReceiptsController } from './controllers/v1/provider-receipts.controller';
+import { SNS_CERT_FETCHER, fetchSnsCert } from './gateway/sns-signature';
+import { notifyBootVerdict } from './domain/boot-rules';
+import { AppConfig } from '../../core/config/app-config';
+import { UNIT_OF_WORK, UnitOfWork } from '../../core/database/unit-of-work';
 
 @Module({
   imports: [IdentityModule],
-  controllers: [NotificationsController, PreferencesController, TemplatesController, DeliveryWebhookController, ConversationsController, MaskedCallsController, MaskedCallWebhookController, DevicesController, BroadcastsController, WhatsAppController],
+  controllers: [NotificationsController, PreferencesController, TemplatesController, DeliveryWebhookController, ConversationsController, MaskedCallsController, MaskedCallWebhookController, DevicesController, BroadcastsController, WhatsAppController, ProviderReceiptsController],
   providers: [
     NotificationService, PreferenceService, InboxService, HeldReleaseCadenceJob, TemplateOverrideService, ConversationService, MessageService, MaskedCallService, DeviceService, BroadcastService,
     WhatsAppService, WhatsAppRepository, BroadcastScheduleCadenceJob, BroadcastsDataset, UiMessageRepository,
     NotificationEventRepository, NotificationTemplateRepository, NotificationPreferenceRepository, QuietHoursRepository, NotificationRepository,
     ConversationRepository, MessageRepository, MaskedCallRepository, PushDeviceRepository, BroadcastRepository,
     notificationGatewayProvider, maskingProviderProvider, pushSenderProvider,
+    channelRouterProvider, NotificationDispatchCadenceJob, { provide: SNS_CERT_FETCHER, useValue: fetchSnsCert },
   ],
   exports: [NotificationService, ConversationService, MessageService, MaskedCallService],
 })
-export class CommunicationModule implements OnModuleInit {
+export class CommunicationModule implements OnModuleInit, OnApplicationBootstrap {
+  private readonly log = new Logger('CommunicationModule');
   constructor(
     @Inject(OUTBOX_HANDLER_REGISTRY) private readonly registry: OutboxHandlerRegistry,
     private readonly notifications: NotificationService,
@@ -96,7 +108,35 @@ export class CommunicationModule implements OnModuleInit {
     @Inject(OUTBOX_WRITER) private readonly outbox: OutboxWriter,
     @Inject(AUDIT_WRITER) private readonly audit: AuditWriter,
     private readonly conversations: ConversationRepository,
+    private readonly dispatch: NotificationDispatchCadenceJob,
+    @Inject(CHANNEL_ROUTER) private readonly router: ChannelRouter,
+    private readonly config: AppConfig,
+    @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
   ) {}
+
+  /** PC-56 NOTIFY-1b (E-9) · production refuses to start with serving templates no provider can carry (see domain/boot-rules.ts). */
+  async onApplicationBootstrap(): Promise<void> {
+    if (!this.config.isProd) return;
+    const facts = await this.uow.run('', async (tx) => {
+      const r = await tx.query<{ email: number; sms: number; price: unknown }>(
+        `SELECT
+           (SELECT count(*)::int FROM notification_templates t JOIN notification_template_versions v ON v.id = t.serving_version_id AND v.lifecycle = 'approved'
+             WHERE t.tenant_id IS NULL AND t.is_active AND t.deleted_at IS NULL AND t.channel = 'email') AS email,
+           (SELECT count(*)::int FROM notification_templates t JOIN notification_template_versions v ON v.id = t.serving_version_id AND v.lifecycle = 'approved'
+              JOIN notification_events e ON e.code = t.event_code AND e.sms_budget_class = 'notice'
+             WHERE t.tenant_id IS NULL AND t.is_active AND t.deleted_at IS NULL AND t.channel = 'sms') AS sms,
+           kv_platform_setting('notify.sms_price_paise_per_segment') AS price`);
+      return r.rows[0];
+    });
+    const price = facts?.price;
+    const v = notifyBootVerdict({
+      isProd: true, servingEmailTemplates: Number(facts?.email ?? 0), servingSmsNoticeTemplates: Number(facts?.sms ?? 0),
+      hasEmailSender: this.router.hasRealSender('email'), hasSmsSender: this.router.hasRealSender('sms'),
+      smsPriceSet: price !== null && price !== undefined && typeof price !== 'object' && Number.isFinite(Number(price)),
+    });
+    for (const w of v.warn) this.log.error(w);
+    if (v.refuse.length > 0) throw new Error(`notifications refuse to start in production: ${v.refuse.join('; ')}`);
+  }
   // Register one fanout consumer per mapped domain-event type (the registry keys by a single eventType).
   onModuleInit(): void {
     for (const entry of NOTIFICATION_EVENT_MAP) this.registry.register(new DomainEventFanoutHandler(entry, this.notifications));
@@ -112,5 +152,7 @@ export class CommunicationModule implements OnModuleInit {
     // silent drop F-4 names. Its emergency stop is the kill-switch flag `notification.held_release_kill_switch`, and the
     // runner-wide JOBS_ENABLED switch still applies.
     this.jobs.register(this.heldRelease);
+    // PC-56 NOTIFY-1b (F-7): the real providers are called ONLY by this job, outside the relay transaction; it owns the ladder (D-9).
+    this.jobs.register(this.dispatch);
   }
 }
