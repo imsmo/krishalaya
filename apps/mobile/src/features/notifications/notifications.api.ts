@@ -1,7 +1,7 @@
 // apps/mobile/src/features/notifications/notifications.api.ts · the notification-center data layer. Inbox reads
 // go through the SWR cache (usable offline); mark-read + preference/quiet-hours writes hit the SDK and invalidate
 // the cached inbox. Degrade-never-die everywhere. Keyset paginated. The server enforces ownership (no IDOR).
-import type { NotificationItem, NotificationPreference, QuietHours } from '@krishalaya/sdk-js';
+import type { NotificationItem, NotificationMatrix, NotificationPreference, QuietHours } from '@krishalaya/sdk-js';
 import { apiClient } from '../../core/api/client';
 import { cache } from '../../core/offline/sqlite.store';
 import { currentScope } from '../../core/offline/scope';
@@ -56,4 +56,8 @@ export async function getQuietHours(): Promise<QuietHours | null> {
 }
 export async function setQuietHours(input: QuietHours): Promise<QuietHours> {
   return apiClient().notifications.setQuietHours(input);
+}
+/** PC-56 NOTIFY-1c (D-10) · the person's matrix — which events are LOCKED (and why). null on failure (the screen then shows no locked rows). */
+export async function getMatrix(): Promise<NotificationMatrix | null> {
+  try { return await apiClient().notifications.matrix(); } catch { return null; }
 }

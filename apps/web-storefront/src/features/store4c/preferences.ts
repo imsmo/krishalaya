@@ -15,7 +15,7 @@
 import { PREVIEW_LANGUAGES } from '@krishalaya/i18n';
 
 export interface MatrixCellLike { channel: string; sentOn: boolean; enabled: boolean | null }
-export interface MatrixEventLike { code: string; defaultName: string; priority: string; locked: boolean; cells: MatrixCellLike[]; consent?: { purpose: string; granted: boolean } }
+export interface MatrixEventLike { code: string; defaultName: string; priority: string; locked: boolean; cells: MatrixCellLike[]; consent?: { purpose: string; granted: boolean }; lockClass?: string | null }
 export interface MatrixLike {
   tiers: Array<{ tier: string; events: MatrixEventLike[] }>;
   routineRule?: { decided: boolean; on: boolean } | null;
@@ -29,7 +29,16 @@ export interface MatrixLike {
 
 export const cellName = (eventCode: string, channel: string) => `${eventCode}::${channel}`;
 export interface CellView { name: string; channel: string; enabled: boolean; locked: boolean }
-export interface EventView { code: string; defaultName: string; priority: string; locked: boolean; cells: CellView[] }
+export interface EventView { code: string; defaultName: string; priority: string; locked: boolean; cells: CellView[];
+  /** PC-56 NOTIFY-1c (founder D-10) · why a locked row is always on: money · security · own_order (null when switchable, or an older server). */
+  lockClass: LockClassView | null }
+export type LockClassView = 'money' | 'security' | 'own_order';
+/** PC-56 NOTIFY-1c (D-10) · the "always on — about your own money / orders / account" wording key for a locked row. */
+export function lockReasonKey(lockClass: LockClassView | null): string {
+  return lockClass === 'money' ? 'notify1c.prefs.alwaysOn.money' : lockClass === 'own_order' ? 'notify1c.prefs.alwaysOn.order'
+    : lockClass === 'security' ? 'notify1c.prefs.alwaysOn.security' : 'store4c.prefs.alwaysOn';
+}
+const asLockClass = (v: unknown): LockClassView | null => (v === 'money' || v === 'security' || v === 'own_order' ? v : null);
 export interface PromotionalView { events: string[]; cells: CellView[]; on: boolean; consentGranted: boolean; purpose: string }
 export interface MatrixView { tiers: Array<{ tier: string; events: EventView[] }>; promotional: PromotionalView | null; lockedCount: number }
 
@@ -51,7 +60,7 @@ export function matrixView(m: MatrixLike): MatrixView {
         continue;
       }
       if (e.locked) lockedCount += 1;
-      evs.push({ code: e.code, defaultName: e.defaultName, priority: e.priority, locked: e.locked, cells });
+      evs.push({ code: e.code, defaultName: e.defaultName, priority: e.priority, locked: e.locked, cells, lockClass: e.locked ? asLockClass(e.lockClass) : null });
     }
     if (evs.length > 0) tiers.push({ tier: t.tier, events: evs });
   }

@@ -115,6 +115,8 @@ export const RESERVED_TENANT_SLUGS: readonly string[] = Object.freeze([
   'sw.js',
   // PC-56 LEGAL-1 · migration 0242: the four platform policy pages (`/terms`, `/privacy`, `/refunds`, `/shipping` — Razorpay + DPDP)
   'terms', 'privacy', 'refunds', 'shipping',
+  // PC-56 NOTIFY-1c · migration 0253: the one-click unsubscribe landing page (`/unsubscribe`, founder D-11)
+  'unsubscribe',
 ]);
 const RESERVED = new Set(RESERVED_TENANT_SLUGS);
 export function isReservedSlug(slug: string): boolean { return RESERVED.has(String(slug ?? '').trim().toLowerCase()); }

@@ -24,13 +24,15 @@ const ALL = actionFiles.flatMap((f) => exportsOf(f).map((name) => ({ file: rel(f
 const ALL_TSX = walk(SRC).filter((f) => /\.tsx$/.test(f) && !f.includes(`${sep}test-render${sep}`));
 
 describe('STORE-6a · D1 · every exported Server Action is classified (E7)', () => {
-  it('the scan finds the storefront\'s actions (54 exports in 19 files: 30 under [tenantSlug], 24 under (platform))', () => {
-    expect(actionFiles.length).toBe(19);
-    expect(ALL.length).toBe(54);
+  // PC-56 NOTIFY-1c: 19 → 20 files, 54 → 56 exports, (platform) 24 → 26 — the unsubscribe landing page's act and its Undo (both `content`)
+  it('the scan finds the storefront\'s actions (56 exports in 20 files: 30 under [tenantSlug], 26 under (platform))', () => {
+    expect(actionFiles.length).toBe(20);
+    expect(ALL.length).toBe(56);
     expect(ALL.filter((a) => a.file.startsWith('[tenantSlug]/')).length).toBe(30);
-    expect(ALL.filter((a) => a.file.startsWith('(platform)/')).length).toBe(24);
+    expect(ALL.filter((a) => a.file.startsWith('(platform)/')).length).toBe(26);
     // the survey's E7 figure (53) counted `*Action` names; the pay page's status poll `pollOrderPayment` is the 54th export (a read, classified content)
-    expect(ALL.filter((a) => a.name.endsWith('Action')).length).toBe(53);
+    // PC-56 NOTIFY-1c: 53 → 55 — unsubscribeAction + undoUnsubscribeAction
+    expect(ALL.filter((a) => a.name.endsWith('Action')).length).toBe(55);
   });
 
   it('every export has a class — an unclassified one fails here — and every registry entry still exists', () => {
@@ -53,7 +55,8 @@ describe('STORE-6a · D1 · every exported Server Action is classified (E7)', ()
     expect(money.length).toBe(16);
     expect(actsOf('countdown').length).toBe(12);
     expect(actsOf('countdown').every((a) => ['signInCode', 'signupCode', 'exportLink'].includes(a.reason!))).toBe(true);
-    expect(actsOf('content').length).toBe(22);
+    // PC-56 NOTIFY-1c: content 22 → 24 (the unsubscribe landing page's act and its Undo); money / countdown / device unchanged
+    expect(actsOf('content').length).toBe(24);
     expect(actsOf('device').map((a) => a.name).sort()).toEqual(['editFormAction', 'logoutAction', 'resetLoginAction', 'restartSignupAction']);
     expect(neverQueued().length).toBe(28);
   });

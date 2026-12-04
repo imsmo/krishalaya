@@ -26,6 +26,7 @@ export interface TemplateRow {
   currentVersionNo: number;
   priority: string;
   userCanOptOut: boolean;
+  lockClass: string | null;
   /** Count of tenant rows for the same event×channel×language — W101's "Overrides" column. */
   overrideCount: number;
 }
@@ -57,7 +58,7 @@ const TEMPLATE_COLS = `
          COALESCE(sv.body, t.body) AS body,
          COALESCE(sv.provider_template_ref, t.provider_template_ref) AS provider_template_ref,
          t.is_active, sv.lifecycle, t.serving_version_id, sv.version_no AS serving_version_no,
-         t.current_version_no, e.priority, e.user_can_opt_out,
+         t.current_version_no, e.priority, e.user_can_opt_out, e.opt_out_lock_class,
          COALESCE(ov.n, 0)::int AS override_count
     FROM notification_templates t
     JOIN notification_events e ON e.code = t.event_code
@@ -78,7 +79,7 @@ function toTemplate(r: Record<string, unknown>): TemplateRow {
     servingVersionId: (r.serving_version_id as string | null) ?? null,
     servingVersionNo: r.serving_version_no === null || r.serving_version_no === undefined ? null : Number(r.serving_version_no),
     currentVersionNo: Number(r.current_version_no ?? 1),
-    priority: String(r.priority), userCanOptOut: Boolean(r.user_can_opt_out),
+    priority: String(r.priority), userCanOptOut: Boolean(r.user_can_opt_out), lockClass: (r.opt_out_lock_class as string | null) ?? null,
     overrideCount: Number(r.override_count ?? 0),
   };
 }
@@ -159,11 +160,11 @@ export class TemplatesRepository {
   /** The event catalogue, with its declared variables. One round trip: the authoring screen needs both and a second
    *  query would let them drift between the validation and the panel that explains it. */
   async eventWithVariables(code: string): Promise<{
-    code: string; priority: string; userCanOptOut: boolean; defaultChannels: string[];
+    code: string; priority: string; userCanOptOut: boolean; lockClass: string | null; defaultChannels: string[];
     variables: { name: string; sourceRef: string; sampleValue: string; isRequired: boolean }[];
   } | null> {
     const r = await this.pool.query(
-      `SELECT e.code, e.priority, e.user_can_opt_out, e.default_channels,
+      `SELECT e.code, e.priority, e.user_can_opt_out, e.opt_out_lock_class, e.default_channels,
               COALESCE((SELECT json_agg(json_build_object('name', v.name, 'sourceRef', v.source_ref,
                                                           'sampleValue', v.sample_value, 'isRequired', v.is_required)
                                         ORDER BY v.is_required DESC, v.name)
@@ -173,7 +174,7 @@ export class TemplatesRepository {
     const row = r.rows[0];
     if (!row) return null;
     return {
-      code: String(row.code), priority: String(row.priority), userCanOptOut: Boolean(row.user_can_opt_out),
+      code: String(row.code), priority: String(row.priority), userCanOptOut: Boolean(row.user_can_opt_out), lockClass: (row.opt_out_lock_class as string | null) ?? null,
       defaultChannels: Array.isArray(row.default_channels) ? row.default_channels.map(String) : [],
       variables: (row.variables ?? []) as { name: string; sourceRef: string; sampleValue: string; isRequired: boolean }[],
     };
@@ -203,7 +204,7 @@ export class TemplatesRepository {
              -- it is printed whether it is zero or not.
              (SELECT COUNT(*) FROM notification_templates t JOIN notification_events e ON e.code = t.event_code
                WHERE t.tenant_id IS NOT NULL AND t.deleted_at IS NULL
-                 AND (e.user_can_opt_out = false OR e.priority = 'critical'))::int AS security_copy_overrides`);
+                 AND (e.priority = 'critical' OR (e.user_can_opt_out = false AND e.opt_out_lock_class IS DISTINCT FROM 'own_order')))::int AS security_copy_overrides`);
     const row = r.rows[0];
     return {
       eventsInCatalogue: Number(row.events_in_catalogue), platformTemplates: Number(row.platform_templates),
@@ -216,18 +217,18 @@ export class TemplatesRepository {
   /** Coverage inputs: the catalogue, the live languages, and which platform defaults exist. Computed on read (ADMIN-11's
    *  rule): a stored coverage number is wrong the moment a template is authored. */
   async coverageInputs(): Promise<{
-    events: { code: string; priority: string; userCanOptOut: boolean; defaultChannels: string[] }[];
+    events: { code: string; priority: string; userCanOptOut: boolean; lockClass: string | null; defaultChannels: string[] }[];
     liveLanguages: string[]; present: Set<string>;
   }> {
     const [ev, lang, tpl] = await Promise.all([
-      this.pool.query(`SELECT code, priority, user_can_opt_out, default_channels FROM notification_events WHERE deleted_at IS NULL`),
+      this.pool.query(`SELECT code, priority, user_can_opt_out, opt_out_lock_class, default_channels FROM notification_events WHERE deleted_at IS NULL`),
       this.pool.query(`SELECT code FROM languages WHERE is_active = true AND deleted_at IS NULL ORDER BY sort_order, code`),
       this.pool.query(`SELECT event_code, channel, language_code FROM notification_templates
                         WHERE tenant_id IS NULL AND deleted_at IS NULL AND is_active = true`),
     ]);
     return {
       events: ev.rows.map((r) => ({
-        code: String(r.code), priority: String(r.priority), userCanOptOut: Boolean(r.user_can_opt_out),
+        code: String(r.code), priority: String(r.priority), userCanOptOut: Boolean(r.user_can_opt_out), lockClass: (r.opt_out_lock_class as string | null) ?? null,
         defaultChannels: Array.isArray(r.default_channels) ? r.default_channels.map(String) : [],
       })),
       liveLanguages: lang.rows.map((r) => String(r.code)),

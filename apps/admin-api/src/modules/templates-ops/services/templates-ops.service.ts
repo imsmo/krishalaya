@@ -43,7 +43,7 @@ export class TemplatesOpsService {
         // **WHETHER THE PLATFORM WOULD ACTUALLY SEND THIS.** `is_active` was the entire test before this wave, which is
         // how a template Meta rejected stayed sendable — 0072 added the lifecycle and no code read it.
         sendable: r.isActive && r.lifecycle !== null && isSendable(r.lifecycle),
-        securityCopy: isSecurityCopy({ priority: r.priority, userCanOptOut: r.userCanOptOut }),
+        securityCopy: isSecurityCopy({ priority: r.priority, userCanOptOut: r.userCanOptOut, lockClass: r.lockClass }),
         providerRefRequired: needsProviderApproval(r.channel),
       })),
       meta: {
@@ -84,8 +84,8 @@ export class TemplatesOpsService {
       : [];
     return {
       ...t,
-      securityCopy: isSecurityCopy({ priority: t.priority, userCanOptOut: t.userCanOptOut }),
-      needsSecondPerson: needsSecondPerson({ priority: t.priority, userCanOptOut: t.userCanOptOut }),
+      securityCopy: isSecurityCopy({ priority: t.priority, userCanOptOut: t.userCanOptOut, lockClass: t.lockClass }),
+      needsSecondPerson: needsSecondPerson({ priority: t.priority, userCanOptOut: t.userCanOptOut, lockClass: t.lockClass }),
       sendable: t.isActive && t.lifecycle !== null && isSendable(t.lifecycle),
       providerRefRequired: needsProviderApproval(t.channel),
       variables: declared,

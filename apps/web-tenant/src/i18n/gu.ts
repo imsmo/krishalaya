@@ -5993,6 +5993,9 @@ export const gu: Messages = {
   'notif.suppressed.routine_collapsed': 'એક ચેનલ પૂરતી છે (નક્કી નિયમ)',
   'notif.suppressed.channel_off': 'ચેનલ બંધ',
   'notif.suppressed.no_consent': 'ન મોકલાઈ — માર્કેટિંગ સંમતિ નથી (પ્રચાર સૂચનાઓ માટે જરૂરી)',   // PC-56 STORE-4c (founder D2, 0215)
+  'notif.suppressed.budget': 'ન મોકલાઈ — આજનું SMS બજેટ પૂરું થયું',   // PC-56 NOTIFY-1b/1c reason (delivery-log SUPPRESSED_REASONS)
+  'notif.suppressed.price_unset': 'ન મોકલાઈ — આ ટેનન્ટ માટે SMS કિંમત નક્કી નથી',   // PC-56 NOTIFY-1b/1c reason (delivery-log SUPPRESSED_REASONS)
+  'notif.suppressed.address_suppressed': 'ન મોકલાઈ — આ સરનામું પહેલાં બાઉન્સ થયું અથવા ફરિયાદ આવી',   // PC-56 NOTIFY-1b/1c reason (delivery-log SUPPRESSED_REASONS)
   'notif.suppressed.unknown': 'ન મોકલાઈ (કારણ નોંધાયું નથી)',
   'notif.failure.no_template': 'આ ચેનલ અને ભાષા માટે મંજૂર લખાણ નથી',
   'notif.failure.no_address': 'આ ચેનલ પર કોઈ સરનામું નથી',
@@ -6009,6 +6012,9 @@ export const gu: Messages = {
   'notif.failure.unreachable': 'ઉપકરણ કે નંબર સુધી પહોંચાયું નહીં',
   'notif.failure.expired': 'પ્રદાતાએ પહોંચાડતા પહેલાં છોડી દીધું',
   'notif.failure.unrecorded': 'કારણ નોંધાતા પહેલાં નિષ્ફળ',
+  'notif.failure.channel_unavailable': 'નિષ્ફળ — આ ચેનલ આ ટેનન્ટ માટે ઉપલબ્ધ નથી',   // PC-56 NOTIFY-1b (0252) failure reason
+  'notif.failure.unverified_address': 'નિષ્ફળ — સરનામું ચકાસાયેલું નથી',   // PC-56 NOTIFY-1b (0252) failure reason
+  'notif.failure.bounced': 'નિષ્ફળ — મેલ પાછો આવ્યો',   // PC-56 NOTIFY-1b (0252) failure reason
   'notif.cell.notSent': 'આ ચેનલ પર મોકલાતી નથી',
   'notif.cell.locked': 'લૉક — બંધ થઈ શકતી નથી',
   'notif.cell.on': 'ચાલુ',
@@ -6103,6 +6109,7 @@ export const gu: Messages = {
   'notif.module.offer': 'ઑફર',
   'notif.module.ops': 'સંચાલન',
   'notif.module.order': 'ઑર્ડર',
+  'notif.module.dsr': 'ડેટા વિનંતીઓ',   // PC-56 NOTIFY-1c: the dsr.* event prefix
   'notif.module.payment': 'ચુકવણી',
   'notif.module.payout': 'ચુકવણી વિતરણ',
   'notif.module.price': 'ભાવ',
@@ -13812,4 +13819,50 @@ export const gu: Messages = {
   // ── PC-56 I18N-9 · hardcoded-string census: the WhatsApp vernacular accents, the courses M·L column, the farmer-ID placeholder
   'courses.col.moduleLesson': "મોડ્યુલ·પાઠ",
   'dairy.member.farmerPlaceholder': "યુઝર UUID",
+  // PC-56 NOTIFY-1c (founder D-10 / D-12) · locked rows' wording; "Your own sender"
+  'notify1c.prefs.alwaysOn.money': "હંમેશા ચાલુ — તમારા પોતાના પૈસા વિશે",
+  'notify1c.prefs.alwaysOn.order': "હંમેશા ચાલુ — તમારા પોતાના ઓર્ડર વિશે",
+  'notify1c.prefs.alwaysOn.security': "હંમેશા ચાલુ — તમારા પોતાના ખાતા વિશે",
+  'senders.title': "તમારો પોતાનો મોકલનાર",
+  'senders.lede': "આ સહકારીની સૂચનાઓ તેના પોતાના ઈમેલ ડોમેન અથવા SMS હેડરથી મોકલો. ચકાસણી થાય ત્યાં સુધી સૂચનાઓ પ્લેટફોર્મના મોકલનારથી જાય છે.",
+  'senders.restricted': "આ પેજ ફક્ત એ જ જોઈ શકે છે જે આ સહકારીની સેટિંગ્સ સંભાળે છે.",
+  'senders.off': "આ સહકારી માટે પોતાનો મોકલનાર હજી ચાલુ નથી. સૂચનાઓ પ્લેટફોર્મના મોકલનારથી જાય છે.",
+  'senders.loadError': "તમારા મોકલનાર લોડ થઈ શક્યા નહીં. કૃપા કરીને ફરી પ્રયાસ કરો.",
+  'senders.current': "મોકલનાર",
+  'senders.none': "હજી કોઈ મોકલનાર નોંધાયેલ નથી.",
+  'senders.status.pending': "ચકાસણીની રાહ",
+  'senders.status.verified': "ચકાસાયેલ",
+  'senders.status.failed': "ચકાસણી નિષ્ફળ",
+  'senders.status.disabled': "પ્લેટફોર્મે બંધ કર્યો",
+  'senders.usedWhenOn': "આ સુવિધા ચાલુ હોય ત્યાં સુધી તમારી સૂચનાઓ માટે વપરાય છે.",
+  'senders.disabledByPlatform': "પ્લેટફોર્મે આ મોકલનાર બંધ કર્યો. સૂચનાઓ પ્લેટફોર્મના મોકલનારથી જાય છે. ફરી પ્રયાસ કરવા નવો નોંધાવો.",
+  'senders.smsWaits': "પ્લેટફોર્મની ટીમ હેડરની DLT નોંધણી તપાસે છે. બે વ્યક્તિની મંજૂરી જરૂરી છે.",
+  'senders.dnsIntro': "તમારા ડોમેન માટે આ DNS રેકોર્ડ પ્રકાશિત કરો, પછી હમણાં તપાસો દબાવો.",
+  'senders.dns.type': "પ્રકાર",
+  'senders.dns.name': "નામ",
+  'senders.dns.value': "કિંમત",
+  'senders.checkNow': "હમણાં તપાસો",
+  'senders.email.title': "ઈમેલ ડોમેન નોંધાવો",
+  'senders.sms.title': "SMS હેડર નોંધાવો",
+  'senders.sms.hint': "છ અક્ષર, જે તમારી સહકારીએ DLT પોર્ટલ પર નોંધાવ્યા છે.",
+  'senders.field.displayName': "લોકોને દેખાતું નામ",
+  'senders.field.domain': "તમારું ડોમેન",
+  'senders.field.localPart': "@ પહેલાંનું સરનામું",
+  'senders.field.localPartPlaceholder': "notify",
+  'senders.field.smsHeader': "SMS હેડર",
+  'senders.register': "નોંધાવો",
+  'senders.ok.registered': "નોંધાયું. તે ચકાસણીની રાહ જુએ છે.",
+  'senders.ok.checked': "તપાસ્યું. નીચેની સ્થિતિ નવીનતમ છે.",
+  'senders.failure.refused': "આ નોંધાવી શકાયું નહીં:",
+  'senders.failure.unavailable': "આ મોકલનાર માટે અત્યારે તે થઈ શકતું નથી.",
+  'senders.failure.server': "કંઈક ખોટું થયું. કંઈ બદલાયું નથી. કૃપા કરીને ફરી પ્રયાસ કરો.",
+  'senders.failure.off': "આ સહકારી માટે પોતાનો મોકલનાર ચાલુ નથી.",
+  'senders.refusal.DISPLAY_NAME_LENGTH': "નામ 2 થી 120 અક્ષરનું હોવું જોઈએ.",
+  'senders.refusal.DOMAIN_INVALID': "આ માન્ય ડોમેન નામ નથી.",
+  'senders.refusal.LOCAL_PART_INVALID': "@ પહેલાંનું આ સરનામું માન્ય નથી.",
+  'senders.refusal.NOT_FOR_CHANNEL': "આ ફીલ્ડ આ પ્રકારના મોકલનારનું નથી.",
+  'senders.refusal.HEADER_INVALID': "SMS હેડર બરાબર છ અક્ષરનું હોય છે.",
+  'senders.refusal.CHANNEL_UNKNOWN': "ઈમેલ અથવા SMS પસંદ કરો.",
+  'senders.refusal.ALREADY_REGISTERED': "આ ચેનલ માટે મોકલનાર પહેલેથી નોંધાયેલ છે.",
+  'senders.refusal.other': "સર્વરે આ નકાર્યું.",
 };

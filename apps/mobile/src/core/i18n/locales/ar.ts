@@ -5188,6 +5188,22 @@ const ar: Messages = {
   'system.language.restart.toArabic': 'أغلق Krishalaya وأعد فتحه للتبديل إلى العربية.',
   'system.language.restart.toOther': 'أغلق Krishalaya وأعد فتحه للتبديل إلى {language}.',
   'system.language.sub.ar': 'العربية · لم تتم مراجعتها بعد',
+  // PC-56 NOTIFY-1c (founder D-10 / D-13) · the app inbox and the locked rows — machine draft
+  'inbox.tab': 'الوارد',
+  'inbox.title': 'الوارد',
+  'inbox.detailTitle': 'إشعار',
+  'inbox.unavailable': 'صندوق الوارد غير متاح الآن.',
+  'inbox.error': 'تعذّر تحميل صندوق الوارد.',
+  'inbox.empty': 'لا توجد إشعارات جديدة.',
+  'inbox.more': 'عرض المزيد',
+  'inbox.markAllRead': 'تعليم الكل كمقروء',
+  'inbox.unreadLabel': 'غير مقروء: {title}',
+  'inbox.notFound': 'لم يعد هذا الإشعار في صندوق الوارد.',
+  'notifPrefs.alwaysOn.title': 'مفعّل دائمًا',
+  'notifPrefs.alwaysOn.money': 'مفعّل دائمًا — بخصوص أموالك',
+  'notifPrefs.alwaysOn.order': 'مفعّل دائمًا — بخصوص طلباتك',
+  'notifPrefs.alwaysOn.security': 'مفعّل دائمًا — بخصوص حسابك',
+  'notifPrefs.alwaysOn.other': 'مفعّل دائمًا',
 };
 
 export default ar;

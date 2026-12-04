@@ -476,7 +476,9 @@ describe('ADMIN-11b · the rules carried in SQL literals', () => {
     // **A SECURITY-OVERRIDE COUNT DERIVED FROM `notification_templates` ALONE WOULD ALWAYS READ ZERO**, because the
     // table does not know which events are opt-out-locked. The join to the catalogue IS the figure.
     expect(sql).toMatch(/JOIN notification_events e ON e\.code = t\.event_code/);
-    expect(sql).toMatch(/e\.user_can_opt_out = false OR e\.priority = 'critical'/);
+    // PC-56 NOTIFY-1c (0253 · 253.7, founder D-10): the rule is now "critical, OR locked for a reason other than own_order" — an own-order
+    // lock takes away the member's opt-out, not the cooperative's wording (the same rule as 0122's trigger after 253.7 and isSecurityCopy).
+    expect(sql).toMatch(/e\.priority = 'critical' OR \(e\.user_can_opt_out = false AND e\.opt_out_lock_class IS DISTINCT FROM 'own_order'\)/);
     expect(sql).toMatch(/t\.tenant_id IS NOT NULL/);
     // The pending-registration figure is counted from the SERVING version, because the registration belongs to the
     // words rather than to the row.

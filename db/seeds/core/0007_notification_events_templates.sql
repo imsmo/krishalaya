@@ -1158,3 +1158,17 @@ UPDATE notification_templates t
   FROM notification_template_versions v
  WHERE v.template_id = t.id AND v.version_no = 1 AND v.lifecycle = 'approved'
    AND t.tenant_id IS NULL AND t.serving_version_id IS NULL;
+
+-- [PC-56 NOTIFY-1c · founder D-10 · migration 0253] THE LOCKED NOTICES. On a database built from empty most of the catalogue is created
+-- HERE, after the migrations ran, so 0253's lock list is repeated here (the same 18 codes, the same classes — an integration spec checks
+-- the built catalogue against it). A member cannot switch off a notice about their own money, their account's security or their own
+-- order; `opt_out_lock_class` is the reason the preference screens print. Idempotent; never inserts a code.
+UPDATE notification_events e SET user_can_opt_out = false, opt_out_lock_class = l.cls
+  FROM (VALUES
+    ('payment.success', 'money'), ('order.payment_failed', 'money'), ('billing.autopay_failed', 'money'), ('billing.payment_received', 'money'),
+    ('saas.invoice_paid', 'money'), ('dispute.refunded', 'money'), ('dispute.resolved', 'money'), ('payout.credited', 'money'),
+    ('payout.completed', 'money'), ('wage.paid', 'money'),
+    ('auth.otp', 'security'), ('api_key.revoked', 'security'), ('impersonation.session_started', 'security'), ('impersonation.session_ended', 'security'),
+    ('order.created', 'own_order'), ('order.confirmed', 'own_order'), ('order.delivered', 'own_order'), ('shipment.delivered', 'own_order')
+  ) AS l(code, cls)
+ WHERE e.code = l.code AND (e.user_can_opt_out OR e.opt_out_lock_class IS DISTINCT FROM l.cls);

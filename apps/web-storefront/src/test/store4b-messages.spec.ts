@@ -124,6 +124,7 @@ describe('STORE-4b · the refusal registry', () => {
     // PC-56 RTL-1c + 2 keys (lang.draft, rtl.draftBanner) → 2,672 (lead-authorised)
     // PC-56 LEGAL-1: + 20 legal.* (the four policy pages' titles and descriptions, the version line, the states, the footer column) → 2,692
     // NOTIFY-1a: + 3 notify1a.deliveryCode.* (the buyer's delivery-code card) − sweep.refusal.otpHandover (retired) → 2,694
-    expect(Object.keys(en).length).toBe(2694);
+    // NOTIFY-1c: + 14 notify1c.* (the locked rows' three reasons, the one-click unsubscribe landing page's eleven) → 2,708
+    expect(Object.keys(en).length).toBe(2708);
   });
 });

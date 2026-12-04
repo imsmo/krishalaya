@@ -18,6 +18,11 @@ const en = {
   'error.OTP_INVALID': 'Invalid or expired code.',
   'error.REFRESH_INVALID': 'Your session has expired. Please sign in again.',
   'error.LISTING_NOT_FOUND': 'Listing not found.',
+  'error.NOTIFICATION_CANNOT_OPT_OUT': 'This notice is always on — it is about your own money, orders or account.',
+  'error.UNSUBSCRIBE_TOKEN_REFUSED': 'This link is not valid any more. Open your notification settings to change what you receive.',
+  'error.SENDER_FORM_REFUSED': 'This sender could not be registered. Check the details and try again.',
+  'error.SENDER_NOT_FOUND': 'This sender was not found.',
+  'error.SENDER_ACT_REFUSED': 'This sender cannot be changed now.',
   // DEV-27 (Q23, G0-4 founder ruling 2026-07-22): billing-document header badge — TS-002 §a "Documents"
   // row + DOC-000 §a/§b. Rendered alongside the tenant's own brand name, never in place of it.
   'doc.poweredByKrishalaya': 'Powered by Krishalaya',

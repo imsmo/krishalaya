@@ -27,7 +27,7 @@ import { accountHref, chromeField, type AccountChrome } from '../../features/sto
 import { channelKey, eventKey, tierKey } from '../../features/store4c/inbox';
 import {
   PREFS_DRAFT_COOKIE, PREFS_ERRORS, PREFS_FAILURES, PREFS_OK, decodePrefsDraft, isBlocking, languageOptions, matrixView, readOne, readPrefsKey, refusalKey,
-  windowView, zoneOptions,
+  windowView, zoneOptions, lockReasonKey,
 } from '../../features/store4c/preferences';
 import { reviewPreferencesAction, submitPreferencesAction } from '../../app/(platform)/account/preferences/actions';
 import { RefusalList } from '../RefusalList';
@@ -216,14 +216,17 @@ export async function PreferencesScreen({ chrome, searchParams }: { chrome: Acco
               {tier.events.map((e) => (
                 <li key={e.code} className="kv-prefs__row" data-kv-event={e.code} data-kv-locked={String(e.locked)}>
                   <span className="kv-prefs__label">{eventName(e.code, e.defaultName)}</span>
-                  {e.locked && <span className="kv-chip" data-kv-always-on>{t.t('store4c.prefs.alwaysOn')}</span>}
+                  {/* PC-56 NOTIFY-1c (founder D-10) · a LOCKED row has NO toggle: it says why it is always on and lists the channels it uses */}
+                  {e.locked && <span className="kv-chip" data-kv-always-on={e.lockClass ?? ''}>{t.t(lockReasonKey(e.lockClass))}</span>}
                   <span className="kv-prefs__cells">
-                    {e.cells.map((c) => (
-                      <label key={c.name} className="kv-prefs__cell" data-kv-cell={c.name}>
-                        <input type="checkbox" name={e.locked ? undefined : 'cell'} value={c.name} defaultChecked={c.enabled} disabled={e.locked} />
-                        <span>{t.t(channelKey(c.channel))}</span>
-                      </label>
-                    ))}
+                    {e.locked
+                      ? e.cells.map((c) => <span key={c.name} className="kv-prefs__cell" data-kv-cell={c.name} data-kv-locked-cell>{t.t(channelKey(c.channel))}</span>)
+                      : e.cells.map((c) => (
+                        <label key={c.name} className="kv-prefs__cell" data-kv-cell={c.name}>
+                          <input type="checkbox" name="cell" value={c.name} defaultChecked={c.enabled} />
+                          <span>{t.t(channelKey(c.channel))}</span>
+                        </label>
+                      ))}
                   </span>
                 </li>
               ))}

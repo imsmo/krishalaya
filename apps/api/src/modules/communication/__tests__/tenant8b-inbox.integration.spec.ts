@@ -292,17 +292,25 @@ run('TENANT-8b · the inbox (integration, real Postgres + RLS as kv_app)', () =>
 
   it('opted out overnight → the held row is never sent; the kill-switch stops the release and loses nothing', async () => {
     clock = NIGHT;
-    await fan([neighbour], 'A-3001');
-    await prefs.setPreferences(tenantA, neighbour, [{ eventCode: EVENT, channel: 'push', isEnabled: false }]);
+    // PC-56 NOTIFY-1c (0253, founder D-10): EVENT (order.confirmed) is now an own-order notice a member CANNOT switch off, so "opted out
+    // overnight" is proved on a still-switchable important event with the same push · sms channels, order.packed.
+    const SWITCHABLE = 'order.packed';
+    // order.packed declares no template variables, so the F-8 allow-list drops `orderNo` from the stored payload: its rows are found by
+    // event code (the neighbour has no other order.packed row) instead of rowsOf's orderNo key — the same rows, the same assertions.
+    const rowsOfSwitchable = async () => (await admin.query(
+      `SELECT channel, status::text AS status, suppressed_reason, held_until, released_at FROM notifications WHERE user_id = $1 AND event_code = $2 ORDER BY channel`,
+      [neighbour, SWITCHABLE])).rows;
+    await fan([neighbour], 'A-3001', tenantA, SWITCHABLE);
+    await prefs.setPreferences(tenantA, neighbour, [{ eventCode: SWITCHABLE, channel: 'push', isEnabled: false }]);
     await admin.query(`INSERT INTO feature_flags (key, is_enabled, tier) VALUES ('notification.held_release_kill_switch', true, 'kill_switch')
                        ON CONFLICT (key) DO UPDATE SET is_enabled = true`);
     const stopped = await freshJob(MORNING).tick(admin, MORNING);
     expect(stopped.stopped).toBe(true);
-    expect((await rowsOf(neighbour, 'A-3001')).filter((r: any) => r.status === 'suppressed')).toHaveLength(2);   // still held, not lost
+    expect((await rowsOfSwitchable()).filter((r: any) => r.status === 'suppressed')).toHaveLength(2);   // still held, not lost
     await admin.query(`UPDATE feature_flags SET is_enabled = false WHERE key = 'notification.held_release_kill_switch'`);
     const released = await freshJob(MORNING).tick(admin, MORNING);
     expect(released.optedOut).toBeGreaterThanOrEqual(1);
-    const rows = await rowsOf(neighbour, 'A-3001');
+    const rows = await rowsOfSwitchable();
     const p = rows.find((r: any) => r.channel === 'push');
     expect([p.status, p.suppressed_reason, p.held_until, p.released_at]).toEqual(['suppressed', 'opted_out', null, null]);
     expect(rows.find((r: any) => r.channel === 'sms').status).toBe('failed');   // still wanted; released; no sms template

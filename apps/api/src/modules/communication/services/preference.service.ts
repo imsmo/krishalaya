@@ -47,7 +47,8 @@ export interface PrefInput { eventCode: string; channel: string; isEnabled: bool
 export interface MatrixCell { channel: string; sentOn: boolean; enabled: boolean | null; explicit: boolean }
 /** `consent` is present on a PROMOTIONAL event only (STORE-4c D2): the purpose it needs and whether the person's latest decision is a grant —
  *  the page prints both halves (the opt-in AND the consent). */
-export interface MatrixEvent { code: string; defaultName: string; priority: string; locked: boolean; cells: MatrixCell[]; consent?: { purpose: string; granted: boolean } }
+/** PC-56 NOTIFY-1c (D-10): `lockClass` says why a locked event is always on — money · security · own_order (null = an older lock). */
+export interface MatrixEvent { code: string; defaultName: string; priority: string; locked: boolean; lockClass: string | null; cells: MatrixCell[]; consent?: { purpose: string; granted: boolean } }
 export interface MatrixView {
   channels: readonly string[];
   tiers: Array<{ tier: string; events: MatrixEvent[] }>;
@@ -107,7 +108,7 @@ export class PreferenceService {
         const j = e.toJSON();
         const promotional = j.priority === 'promotional';
         const ev: MatrixEvent = {
-          code: j.code, defaultName: j.defaultName, priority: j.priority, locked: !j.userCanOptOut,
+          code: j.code, defaultName: j.defaultName, priority: j.priority, locked: !j.userCanOptOut, lockClass: j.userCanOptOut ? null : (j.lockClass ?? null),
           cells: NOTIF_CHANNELS.map((ch) => {
             const sentOn = j.defaultChannels.includes(ch);
             const key = cellName(j.code, ch);
@@ -176,7 +177,7 @@ export class PreferenceService {
       if (it.isEnabled) continue;                          // enabling is always allowed
       const event = await this.events.getByCode(it.eventCode);
       if (!event) throw new NotificationEventNotFoundError(it.eventCode);
-      if (!event.userCanOptOut) throw new CannotOptOutError(it.eventCode);   // mandatory event — cannot disable
+      if (!event.userCanOptOut) throw new CannotOptOutError(it.eventCode, event.lockClass);   // mandatory event — cannot disable (D-10: named, with its reason)
     }
     return this.keyed(opts, userId, 'communication.preferences.set', () => this.uow.run(tenantId, async (tx) => {
       const before = await this.prefs.listForUser(userId, undefined, tx);

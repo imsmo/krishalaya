@@ -112,9 +112,11 @@ run('communication spine (integration, real Postgres + RLS + seeded catalog)', (
   });
 
   it('opting out of push suppresses the push on the next fanout — RECORDED as suppressed · opted_out (F-4), never sent', async () => {
-    await prefsSvc.setPreferences(tenantA, user, [{ eventCode: 'order.confirmed', channel: 'push', isEnabled: false }]);
+    // PC-56 NOTIFY-1c (0253, founder D-10): order.confirmed is now an own-order notice a member CANNOT switch off (the typed 409 is proved
+    // in notify1c-consent-sender.integration), so the opt-out path is exercised on a still-switchable push event, bid.outbid.
+    await prefsSvc.setPreferences(tenantA, user, [{ eventCode: 'bid.outbid', channel: 'push', isEnabled: false }]);
     const before = (await admin.query(`SELECT count(*)::int n FROM notifications WHERE tenant_id=$1 AND user_id=$2 AND channel='push'`, [tenantA, user])).rows[0].n;
-    await uow.run(tenantA, (tx) => notifications.fanout(tx, { tenantId: tenantA, eventCode: 'order.confirmed', recipients: [user], payload: { orderNo: 'A-2' }, dedupeKey: `evt-${randomUUID()}` }));
+    await uow.run(tenantA, (tx) => notifications.fanout(tx, { tenantId: tenantA, eventCode: 'bid.outbid', recipients: [user], payload: { orderNo: 'A-2' }, dedupeKey: `evt-${randomUUID()}` }));
     const after = (await admin.query(`SELECT count(*)::int n FROM notifications WHERE tenant_id=$1 AND user_id=$2 AND channel='push'`, [tenantA, user])).rows[0].n;
     expect(after).toBe(before + 1);   // [PC-56 TENANT-8b] one NEW push row — and it is a suppression, not a send
     const last = (await admin.query(`SELECT status, suppressed_reason FROM notifications WHERE tenant_id=$1 AND user_id=$2 AND channel='push' ORDER BY created_at DESC LIMIT 1`, [tenantA, user])).rows[0];

@@ -31,6 +31,8 @@ export interface OutboundSms {
   templateRef: string;
   /** The template's variables BY NAME, in the order its words declare them (DLT `{#var#}` order). Never the body. */
   variables: ReadonlyArray<{ name: string; value: string }>;
+  /** PC-56 NOTIFY-1c (D-12): the tenant's OWN verified DLT header — only when its sender is verified AND `tenant_own_sender` is on. */
+  senderId?: string;
 }
 export interface OutboundEmail {
   idempotencyKey: string;
@@ -41,6 +43,11 @@ export interface OutboundEmail {
   body: string;
   /** Tags the provider echoes back on its events (never PII). */
   tags?: Record<string, string>;
+  /** PC-56 NOTIFY-1c (D-12): the tenant's OWN verified From address — only when its domain is verified AND `tenant_own_sender` is on;
+   *  absent = the platform address (D-2). */
+  fromAddress?: string;
+  /** PC-56 NOTIFY-1c (D-11): extra message headers — `List-Unsubscribe` + `List-Unsubscribe-Post` on a PROMOTIONAL email only. */
+  headers?: ReadonlyArray<{ name: string; value: string }>;
 }
 
 export interface SmsChannelSender {

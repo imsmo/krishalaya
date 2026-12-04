@@ -11,6 +11,11 @@ export const CommEventType = {
   NotificationReleased:  'comm.notification_released',
   NotificationsMarkedRead: 'comm.notifications_marked_read',
   QuietHoursUpdated:     'comm.quiet_hours_updated',
+  // PC-56 NOTIFY-1c — the one-click unsubscribe (D-11) and the tenant's own sender (D-12); ids only, never an address.
+  PromotionalUnsubscribed: 'comm.promotional_unsubscribed',
+  PromotionalResubscribed: 'comm.promotional_resubscribed',
+  TenantSenderRegistered: 'comm.tenant_sender_registered',
+  TenantSenderStatusChanged: 'comm.tenant_sender_status_changed',
 } as const;
 export type CommEventType = (typeof CommEventType)[keyof typeof CommEventType];
 

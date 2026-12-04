@@ -184,7 +184,9 @@ export const ERASURE_REFERENCE_ONLY: readonly string[] = Object.freeze([
   'staff_override_proposals', 'staff_permission_overrides', 'storage_bookings', 'subscription_plan_changes', 'subscription_plans_d2c',
   'support_coaching_records', 'support_macro_uses', 'support_platform_replies', 'tenant_applications', 'tenant_branding', 'tenant_branding_history',
   'tenant_branding_proposals', 'tenant_broadcast_recipients', 'tenant_broadcasts', 'tenant_domain_proposals', 'tenant_domains',
-  'tenant_export_downloads', 'tenant_integrations', 'tenant_member_suspensions', 'tenant_onboarding_drafts', 'tenant_setting_history',
+  'tenant_export_downloads', 'tenant_integrations', 'tenant_member_suspensions',
+  'tenant_messaging_senders',   // PC-56 NOTIFY-1c (0253): the organisation's sender; `created_by` is the registering admin's opaque id
+  'tenant_onboarding_drafts', 'tenant_setting_history',
   'tenant_setting_proposals', 'tenant_status_events', 'tenants', 'trace_lots', 'translation_reviewers', 'translation_runs', 'translations',
   'twin_access_requests', 'twin_assumption_history', 'twin_assumptions', 'twin_devices', 'twin_runs', 'twin_scenarios', 'upi_mandate_executions',
   'upi_mandates', 'warehouses', 'wastage_events', 'watch_events', 'webhook_endpoints', 'worker_advances',

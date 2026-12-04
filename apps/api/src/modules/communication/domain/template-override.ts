@@ -63,9 +63,13 @@ export function nextLifecycle(from: string, act: OverrideAct, channel: string): 
   return to[0];
 }
 
-/** Security copy — ADMIN-11b's definition, one sentence: a user cannot opt out of it, or it is critical. */
-export function isSecurityCopy(e: { priority: string; userCanOptOut: boolean }): boolean {
-  return e.userCanOptOut === false || e.priority === 'critical';
+/** Security copy — ADMIN-11b's definition, one sentence: a user cannot opt out of it, or it is critical.
+ *  PC-56 NOTIFY-1c (founder D-10, 0253): EXCEPT a lock whose class is `own_order` — D-10 locks the member's OPT-OUT of their own order
+ *  notices, it does not take their wording away from the cooperative (order.created / confirmed / delivered, shipment.delivered stay
+ *  tenant-overridable, as they were before 0253). A critical event is security copy whatever its class. */
+export function isSecurityCopy(e: { priority: string; userCanOptOut: boolean; lockClass?: string | null }): boolean {
+  if (e.priority === 'critical') return true;
+  return e.userCanOptOut === false && e.lockClass !== 'own_order';
 }
 
 export const MIN_ACT_REASON = 3;
@@ -88,7 +92,7 @@ export interface OverrideActInput {
   act: OverrideAct;
   canAuthor: boolean;          // notification.templates.manage
   canApprove: boolean;         // notification.templates.approve
-  event: { priority: string; userCanOptOut: boolean } | null;
+  event: { priority: string; userCanOptOut: boolean; lockClass?: string | null } | null;
   channelIsDefault: boolean;
   channel: string;
   /** The open version (draft / submitted), or null when none is waiting. */

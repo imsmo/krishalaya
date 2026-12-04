@@ -117,6 +117,12 @@ describe('AppConfig.collectProductionProblems (fail-closed)', () => {
     ['SES without the SNS events topic (NOTIFY-1b)', { EMAIL_PROVIDER: 'ses', SES_FROM_ADDRESS: 'notify@mail.example.invalid', SES_CONFIGURATION_SET: 'kv-notify' }, /SES_EVENTS_TOPIC_ARN/],
     ['SES with static keys (NOTIFY-1b — IRSA only)', { EMAIL_PROVIDER: 'ses', SES_FROM_ADDRESS: 'notify@mail.example.invalid', SES_CONFIGURATION_SET: 'kv-notify', SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-south-1:000000000000:kv-ses', SES_ACCESS_KEY_ID: 'AKIAEXAMPLE', SES_SECRET_ACCESS_KEY: 'example-secret' }, /SES_ACCESS_KEY_ID|static/i],
     ['SES with an endpoint override (NOTIFY-1b)', { EMAIL_PROVIDER: 'ses', SES_FROM_ADDRESS: 'notify@mail.example.invalid', SES_CONFIGURATION_SET: 'kv-notify', SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-south-1:000000000000:kv-ses', SES_ENDPOINT: 'http://127.0.0.1:4566' }, /SES_ENDPOINT/],
+    // PC-56 NOTIFY-1c (founder D-11): with SES on, the one-click unsubscribe must work — a strong key distinct from every auth secret, https origins
+    ['SES without the unsubscribe key (NOTIFY-1c)', { EMAIL_PROVIDER: 'ses', SES_FROM_ADDRESS: 'notify@mail.example.invalid', SES_CONFIGURATION_SET: 'kv-notify', SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-south-1:000000000000:kv-ses', NOTIFY_PUBLIC_API_URL: 'https://api.example.invalid', NOTIFY_WEB_BASE_URL: 'https://shop.example.invalid' }, /NOTIFY_UNSUBSCRIBE_SECRET/],
+    ['SES with a weak unsubscribe key (NOTIFY-1c)', { EMAIL_PROVIDER: 'ses', SES_FROM_ADDRESS: 'notify@mail.example.invalid', SES_CONFIGURATION_SET: 'kv-notify', SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-south-1:000000000000:kv-ses', NOTIFY_UNSUBSCRIBE_SECRET: 'dev-secret', NOTIFY_PUBLIC_API_URL: 'https://api.example.invalid', NOTIFY_WEB_BASE_URL: 'https://shop.example.invalid' }, /NOTIFY_UNSUBSCRIBE_SECRET/],
+    ['SES with the unsubscribe key = an auth secret (NOTIFY-1c)', { EMAIL_PROVIDER: 'ses', SES_FROM_ADDRESS: 'notify@mail.example.invalid', SES_CONFIGURATION_SET: 'kv-notify', SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-south-1:000000000000:kv-ses', NOTIFY_UNSUBSCRIBE_SECRET: SECURE_RAW.JWT_ACCESS_SECRET, NOTIFY_PUBLIC_API_URL: 'https://api.example.invalid', NOTIFY_WEB_BASE_URL: 'https://shop.example.invalid' }, /NOTIFY_UNSUBSCRIBE_SECRET must differ from every auth secret/],
+    ['SES with an http API origin for List-Unsubscribe (NOTIFY-1c)', { EMAIL_PROVIDER: 'ses', SES_FROM_ADDRESS: 'notify@mail.example.invalid', SES_CONFIGURATION_SET: 'kv-notify', SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-south-1:000000000000:kv-ses', NOTIFY_UNSUBSCRIBE_SECRET: 'Un5ub-Link-Key-9x7Qw3Er8Ty2Ui6Op0As4Df1Gh', NOTIFY_PUBLIC_API_URL: 'http://api.example.invalid', NOTIFY_WEB_BASE_URL: 'https://shop.example.invalid' }, /NOTIFY_PUBLIC_API_URL/],
+    ['SES without the storefront origin (NOTIFY-1c)', { EMAIL_PROVIDER: 'ses', SES_FROM_ADDRESS: 'notify@mail.example.invalid', SES_CONFIGURATION_SET: 'kv-notify', SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-south-1:000000000000:kv-ses', NOTIFY_UNSUBSCRIBE_SECRET: 'Un5ub-Link-Key-9x7Qw3Er8Ty2Ui6Op0As4Df1Gh', NOTIFY_PUBLIC_API_URL: 'https://api.example.invalid', NOTIFY_WEB_BASE_URL: '' }, /NOTIFY_WEB_BASE_URL/],
     ['Twilio without creds', { SMS_PROVIDER: 'twilio', TWILIO_ACCOUNT_SID: undefined }, /TWILIO_/],
     ['eKYC sandbox in prod (fixed-OTP backdoor)', { EKYC_PROVIDER_KIND: 'sandbox' }, /EKYC_PROVIDER_KIND must be a real provider/],
     ['eKYC real provider without url/key', { EKYC_PROVIDER_URL: undefined, EKYC_PROVIDER_API_KEY: undefined }, /EKYC_PROVIDER_URL \+ strong EKYC_PROVIDER_API_KEY/],
@@ -159,5 +165,13 @@ describe('AppConfig.collectProductionProblems (fail-closed)', () => {
   it('does NOT run the prod gate outside production', () => {
     // a deliberately weak env is fine in development — the gate only fires in production
     expect(() => new AppConfig({ NODE_ENV: 'development', DATABASE_URL: 'postgresql://kv_app:dev@localhost:5432/k', JWT_ACCESS_SECRET: 'dev-secret-change-me-16x' })).not.toThrow();
+  });
+});
+
+// PC-56 NOTIFY-1c (founder D-11) · a correctly configured SES env reports no unsubscribe problem (the rules above refuse only what is wrong).
+describe('NOTIFY-1c · unsubscribe configuration in production', () => {
+  it('a strong distinct key and https origins pass', () => {
+    const problems = AppConfig.collectProductionProblems(envWith({ EMAIL_PROVIDER: 'ses', SES_FROM_ADDRESS: 'notify@mail.example.invalid', SES_CONFIGURATION_SET: 'kv-notify', SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-south-1:000000000000:kv-ses', NOTIFY_UNSUBSCRIBE_SECRET: 'Un5ub-Link-Key-9x7Qw3Er8Ty2Ui6Op0As4Df1Gh', NOTIFY_PUBLIC_API_URL: 'https://api.example.invalid', NOTIFY_WEB_BASE_URL: 'https://shop.example.invalid' }));
+    expect(problems.filter((p) => /NOTIFY_(UNSUBSCRIBE_SECRET|PUBLIC_API_URL|WEB_BASE_URL)/.test(p))).toEqual([]);
   });
 });

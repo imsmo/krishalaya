@@ -194,10 +194,10 @@ export { CMS_PAGE_KINDS, CMS_PAGE_ACTS, CMS_PAGE_FORM_FIELDS } from './types'; /
 export { CMS_BANNER_STATES, CMS_BANNER_PHASES, CMS_BANNER_ACTS, CMS_BANNER_FORM_FIELDS } from './types'; // PC-56 TENANT-8d
 export { CmsResource, CmsPagesApi, CmsFaqApi, CmsBannersApi } from './resources/cms'; // PC-56 TENANT-8c / 8d
 // PC-56 TENANT-8b · THE INBOX
-export { NOTIFICATION_FORMS, INBOX_ACTS } from './types';
+export { NOTIFICATION_FORMS, INBOX_ACTS, NOTICE_LOCK_CLASSES } from './types';
 export type {
   QuietHoursInput, NotificationTier, NotificationOutcome, SuppressedReason, NotificationAlsoOn, InboxPage, InboxFilters, InboxQuery, NotificationBell,
-  LadderStep, LadderChannel, NotificationLadder, DeliveryHealth, MatrixCell, MatrixEvent, EffectiveQuietWindow, NotificationMatrix,
+  LadderStep, LadderChannel, NotificationLadder, DeliveryHealth, MatrixCell, MatrixEvent, NoticeLockClass, UnsubscribeView, TenantSender, TenantSenderList, TenantSenderInput, TenantSenderChannel, TenantSenderStatus, EffectiveQuietWindow, NotificationMatrix,
   QuietWindowReview, PreferenceReview, LanguageReview, NotificationForm, InboxAct,
 } from './types';
 export type { MembershipTier, UserMembership, CoopBylaws, VoteIneligibleReason, VotingVerdict,

@@ -139,6 +139,10 @@ export const EnvSchema = z.object({
   SES_ENDPOINT: z.string().prefault(''),                 // dev/test only (a local stub); must be empty in production
   SES_ACCESS_KEY_ID: z.string().prefault(''),            // dev/test only; production uses the IRSA role and refuses static keys
   SES_SECRET_ACCESS_KEY: z.string().prefault(''),
+  // --- PC-56 NOTIFY-1c (founder D-11): the one-click unsubscribe on PROMOTIONAL email + the "manage notifications" link on every other ---
+  NOTIFY_UNSUBSCRIBE_SECRET: z.string().prefault(''),    // HMAC key of the signed unsubscribe token (>= 32 chars in production with SES; never logged)
+  NOTIFY_PUBLIC_API_URL: z.string().prefault(''),        // the API's public https origin — the List-Unsubscribe one-click POST target
+  NOTIFY_WEB_BASE_URL: z.string().prefault(''),          // the storefront's public https origin — /unsubscribe (landing) and /account/preferences
   NOTIFY_GATEWAY_API_KEY: z.string().prefault(''),
   NOTIFY_WEBHOOK_SECRET: z.string().prefault(''),        // HMAC secret for the delivery-status callback
   EKYC_PROVIDER_KIND: z.string().prefault('sandbox'),    // eKYC: 'sandbox' (dev) | 'digilocker'… (prod fail-closed)

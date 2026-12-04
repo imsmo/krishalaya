@@ -18,6 +18,11 @@ const hi: Record<string, string> = {
   'error.OTP_INVALID': 'अमान्य या समाप्त कोड।',
   'error.REFRESH_INVALID': 'आपका सत्र समाप्त हो गया है। कृपया पुनः साइन इन करें।',
   'error.LISTING_NOT_FOUND': 'सूची नहीं मिली।',
+  'error.NOTIFICATION_CANNOT_OPT_OUT': 'यह सूचना हमेशा चालू रहती है — यह आपके अपने पैसे, ऑर्डर या खाते के बारे में है।',
+  'error.UNSUBSCRIBE_TOKEN_REFUSED': 'यह लिंक अब मान्य नहीं है। आप क्या प्राप्त करते हैं, यह बदलने के लिए अपनी सूचना सेटिंग खोलें।',
+  'error.SENDER_FORM_REFUSED': 'यह प्रेषक पंजीकृत नहीं हो सका। विवरण जाँचें और फिर से प्रयास करें।',
+  'error.SENDER_NOT_FOUND': 'यह प्रेषक नहीं मिला।',
+  'error.SENDER_ACT_REFUSED': 'यह प्रेषक अभी बदला नहीं जा सकता।',
   // DEV-27 (Q23) billing-document header badge — brand name kept in Latin script, per sms.otp's own convention above.
   'doc.poweredByKrishalaya': 'Krishalaya द्वारा संचालित',
 };

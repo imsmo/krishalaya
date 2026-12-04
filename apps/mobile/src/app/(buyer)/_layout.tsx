@@ -9,6 +9,7 @@ import { color, font, EmptyState } from '@krishalaya/ui-native';
 import { useAuth } from '../../core/auth/auth.store';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { useFlag } from '../../core/flags/useFlag';
+import { useInboxTab } from '../../features/notifications/useInboxTab';
 
 function Icon({ glyph, focused }: { glyph: string; focused: boolean }) {
   return <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.5 }} accessibilityElementsHidden importantForAccessibility="no">{glyph}</Text>;
@@ -18,6 +19,7 @@ export default function BuyerTabsLayout() {
   const { state } = useAuth();
   const { t } = useTranslation();
   const buyerOn = useFlag('buyer_app');
+  const inboxTab = useInboxTab(); // PC-56 NOTIFY-1c (D-13) · the inbox tab + the server's unread badge (hidden while `mobile_inbox` is off)
   if (state.status === 'anonymous') return <Redirect href="/(auth)/welcome" />;
   if (!buyerOn) return <View style={{ flex: 1, backgroundColor: color.page, justifyContent: 'center' }}><EmptyState title={t('common.unavailable')} /></View>;
 
@@ -66,6 +68,7 @@ export default function BuyerTabsLayout() {
       <Tabs.Screen name="auctions/history" options={{ href: null }} />
       <Tabs.Screen name="auctions/my-bids" options={{ href: null }} />
       <Tabs.Screen name="auctions/outbid" options={{ href: null }} />
+      <Tabs.Screen name="inbox" options={inboxTab} />
     </Tabs>
   );
 }

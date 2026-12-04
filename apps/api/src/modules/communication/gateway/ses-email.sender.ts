@@ -45,9 +45,13 @@ export function formatFrom(name: string, address: string): string {
 /** The SESv2 command input — pure, so the unit test pins the shape (from, to, subject, body, configuration set). */
 export function sesSendInput(cfg: Pick<SesConfig, 'fromAddress' | 'configurationSet'>, m: OutboundEmail) {
   return {
-    FromEmailAddress: formatFrom(m.fromName, cfg.fromAddress),
+    FromEmailAddress: formatFrom(m.fromName, m.fromAddress || cfg.fromAddress),
     Destination: { ToAddresses: [m.to] },
-    Content: { Simple: { Subject: { Data: m.subject, Charset: 'UTF-8' }, Body: { Text: { Data: m.body, Charset: 'UTF-8' } } } },
+    Content: { Simple: {
+      Subject: { Data: m.subject, Charset: 'UTF-8' }, Body: { Text: { Data: m.body, Charset: 'UTF-8' } },
+      // PC-56 NOTIFY-1c (D-11): List-Unsubscribe / List-Unsubscribe-Post on a promotional email only (the caller decides; none otherwise)
+      ...(m.headers && m.headers.length > 0 ? { Headers: m.headers.map((h) => ({ Name: h.name, Value: h.value.replace(/[\r\n]/g, ' ') })) } : {}),
+    } },
     ConfigurationSetName: cfg.configurationSet,
     EmailTags: Object.entries(m.tags ?? {}).map(([Name, Value]) => ({ Name, Value: Value.replace(/[^A-Za-z0-9_.-]/g, '_').slice(0, 256) })),
   };

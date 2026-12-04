@@ -5172,5 +5172,20 @@
   "system.language.draftTag": "(મશીન ડ્રાફ્ટ)",
   "system.language.restart.toArabic": "અરબીમાં બદલવા માટે Krishalaya બંધ કરીને ફરી ખોલો.",
   "system.language.restart.toOther": "{language}માં બદલવા માટે Krishalaya બંધ કરીને ફરી ખોલો.",
-  "system.language.sub.ar": "અરબી · હજી સમીક્ષા થઈ નથી"
+  "system.language.sub.ar": "અરબી · હજી સમીક્ષા થઈ નથી",
+  "inbox.tab": "ઇનબોક્સ",
+  "inbox.title": "ઇનબોક્સ",
+  "inbox.detailTitle": "સૂચના",
+  "inbox.unavailable": "ઇનબોક્સ અત્યારે ઉપલબ્ધ નથી.",
+  "inbox.error": "તમારું ઇનબોક્સ લોડ થઈ શક્યું નહીં.",
+  "inbox.empty": "કોઈ નવી સૂચના નથી.",
+  "inbox.more": "વધુ જુઓ",
+  "inbox.markAllRead": "બધું વાંચેલું કરો",
+  "inbox.unreadLabel": "ન વાંચેલી: {title}",
+  "inbox.notFound": "આ સૂચના હવે તમારા ઇનબોક્સમાં નથી.",
+  "notifPrefs.alwaysOn.title": "હંમેશા ચાલુ",
+  "notifPrefs.alwaysOn.money": "હંમેશા ચાલુ — તમારા પોતાના પૈસા વિશે",
+  "notifPrefs.alwaysOn.order": "હંમેશા ચાલુ — તમારા પોતાના ઓર્ડર વિશે",
+  "notifPrefs.alwaysOn.security": "હંમેશા ચાલુ — તમારા પોતાના ખાતા વિશે",
+  "notifPrefs.alwaysOn.other": "હંમેશા ચાલુ"
 }

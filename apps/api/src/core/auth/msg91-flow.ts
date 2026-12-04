@@ -15,7 +15,7 @@
 // match the platform's (ops owed — the build could not read the provider's live documentation).
 
 export interface Msg91FlowConfig { authKey: string; senderId: string; baseUrl: string }
-export interface Msg91FlowRequest { templateId: string; mobile: string; variables: ReadonlyArray<{ name: string; value: string }> }
+export interface Msg91FlowRequest { templateId: string; mobile: string; variables: ReadonlyArray<{ name: string; value: string }>; /** PC-56 NOTIFY-1c: a tenant's own verified DLT header (else the platform's). */ senderId?: string }
 export type Msg91FlowOutcome =
   | { status: 'accepted'; requestId: string | null }
   | { status: 'rejected'; httpStatus: number; reason: 'invalid_number' | 'provider_rejected' };
@@ -36,7 +36,7 @@ export function msg91FlowBody(cfg: Pick<Msg91FlowConfig, 'senderId'>, req: Msg91
     if (v.name === 'mobiles') continue;   // a template variable can never overwrite the recipient
     recipient[v.name] = v.value;
   }
-  return { template_id: req.templateId, sender: cfg.senderId, short_url: '0', recipients: [recipient] };
+  return { template_id: req.templateId, sender: req.senderId || cfg.senderId, short_url: '0', recipients: [recipient] };
 }
 
 /** One HTTP call (no retry here: the caller wraps it in core/resilience and owns the ladder). */

@@ -198,7 +198,8 @@ describe('the catalogue covers every key a page can ask for, ×3', () => {
     for (const r of apiList('domain/delivery-log.ts', 'SUPPRESSED_REASONS')) three(suppressedKey(r));
     three(suppressedKey(null));
     const failures = apiList('domain/delivery-log.ts', 'FAILURE_REASONS');
-    expect(failures.length).toBe(15);
+    // PC-56 NOTIFY-1b (0252) added channel_unavailable · unverified_address · bounced → 15 + 3 = 18 (each now in the catalogue ×4)
+    expect(failures.length).toBe(18);
     for (const r of failures) three(failureKey(r));
     three(failureKey(null));
   });

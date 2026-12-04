@@ -41,6 +41,8 @@ export const STATIC_TOP_SEGMENTS: readonly string[] = Object.freeze([
   'language',
   // PC-56 LEGAL-1: the four policy pages (`/terms`, `/privacy`, `/refunds`, `/shipping` — added to the API's reserved tenant slugs with this wave)
   'terms', 'privacy', 'refunds', 'shipping',
+  // PC-56 NOTIFY-1c (founder D-11): the one-click unsubscribe landing page (`/unsubscribe` — reserved as a tenant slug in migration 0253)
+  'unsubscribe',
 ]);
 const SLUG = /^[a-z0-9][a-z0-9-]{0,49}$/;
 

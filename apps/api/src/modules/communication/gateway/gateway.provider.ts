@@ -80,3 +80,29 @@ export const channelRouterProvider: Provider = {
   inject: [AppConfig, ResilienceService],
   useFactory: (config: AppConfig, resilience: ResilienceService) => buildChannelRouter(config, resilience),
 };
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// PC-56 NOTIFY-1c · the email links (founder D-11) and the SES identity client for a tenant's own domain (founder D-12). The identity
+// client exists only where the email sender does (EMAIL_PROVIDER=ses with a From address); otherwise null and the console says so.
+// ---------------------------------------------------------------------------------------------------------------------------------
+import { NOTIFY_EMAIL_LINKS } from '../services/notification.service';
+import { SES_IDENTITY_CLIENT, SesIdentityClient } from './ses-identity.client';
+import { buildSesClient } from './ses-email.sender';
+
+export const notifyEmailLinksProvider: Provider = {
+  provide: NOTIFY_EMAIL_LINKS,
+  inject: [AppConfig],
+  useFactory: (config: AppConfig) => config.notifyLinks,
+};
+
+export function buildSesIdentityClient(config: AppConfig, resilience: ResilienceService): SesIdentityClient | null {
+  const e = config.email;
+  if (e.provider !== 'ses' || !e.fromAddress) return null;
+  return new SesIdentityClient(buildSesClient({ region: e.region, fromAddress: e.fromAddress, configurationSet: e.configurationSet, endpoint: e.endpoint || undefined, staticCredentials: e.staticCredentials }), resilience);
+}
+
+export const sesIdentityProvider: Provider = {
+  provide: SES_IDENTITY_CLIENT,
+  inject: [AppConfig, ResilienceService],
+  useFactory: (config: AppConfig, resilience: ResilienceService) => buildSesIdentityClient(config, resilience),
+};

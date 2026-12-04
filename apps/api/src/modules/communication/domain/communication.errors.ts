@@ -15,8 +15,12 @@ export class NoTemplateError extends DomainError {
 export class InvalidChannelError extends DomainError {
   constructor(channel: string) { super('NOTIFICATION_INVALID_CHANNEL', `Unknown channel '${channel}'`, 400, { channel }); }
 }
+/** PC-56 NOTIFY-1c (founder D-10): the refusal names the event AND why it is locked (`lockClass`: money · security · own_order, or null
+ *  for an earlier lock) — the console and the app print "always on — about your own money / orders / account" (`error.NOTIFICATION_CANNOT_OPT_OUT`). */
 export class CannotOptOutError extends DomainError {
-  constructor(eventCode: string) { super('NOTIFICATION_CANNOT_OPT_OUT', `Event '${eventCode}' is mandatory and cannot be disabled`, 409, { eventCode }); }
+  constructor(eventCode: string, lockClass: string | null = null) {
+    super('NOTIFICATION_CANNOT_OPT_OUT', `Event '${eventCode}' is mandatory and cannot be disabled`, 409, { eventCode, lockClass, i18nKey: 'error.NOTIFICATION_CANNOT_OPT_OUT' });
+  }
 }
 export class IllegalNotificationTransitionError extends DomainError {
   constructor(from: string, to: string) { super('NOTIFICATION_ILLEGAL_TRANSITION', `Cannot move notification ${from}→${to}`, 409, { from, to }); }
@@ -89,4 +93,22 @@ export class WhatsAppPolicyRefusedError extends DomainError {
 }
 export class WhatsAppPolicyChangedError extends DomainError {
   constructor() { super('WHATSAPP_POLICY_CHANGED', 'The opt-in policy was changed by someone else since you reviewed it', 409, {}); }
+}
+
+// PC-56 NOTIFY-1c (founder D-11) · THE ONE-CLICK UNSUBSCRIBE. A token that is not ours, was altered, or has expired is refused by name —
+// nothing is changed, and nothing about the person is revealed.
+export class UnsubscribeTokenRefusedError extends DomainError {
+  constructor(reason: string) { super('UNSUBSCRIBE_TOKEN_REFUSED', `Unsubscribe link refused: ${reason}`, reason === 'expired' ? 410 : 400, { reason, i18nKey: 'error.UNSUBSCRIBE_TOKEN_REFUSED' }); }
+}
+// PC-56 NOTIFY-1c (founder D-12) · THE TENANT'S OWN SENDER.
+export class SenderFormRefusedError extends DomainError {
+  constructor(refusals: ReadonlyArray<{ field: string | null; code: string }>) {
+    super('SENDER_FORM_REFUSED', `Sender registration refused: ${refusals.map((r) => (r.field ? `${r.field}/${r.code}` : r.code)).join(', ')}`, 422, { refusals });
+  }
+}
+export class SenderNotFoundError extends DomainError {
+  constructor(id: string) { super('SENDER_NOT_FOUND', `Sender ${id} not found`, 404, { id }); }
+}
+export class SenderActRefusedError extends DomainError {
+  constructor(act: string, code: string) { super('SENDER_ACT_REFUSED', `Sender ${act} refused: ${code}`, 409, { act, code }); }
 }

@@ -83,6 +83,9 @@ export const STOREFRONT_ACTS: readonly ActEntry[] = Object.freeze([
   content('(platform)/account/addresses/actions.ts', 'makeDefaultAddressAction'),
   content('(platform)/account/preferences/actions.ts', 'reviewPreferencesAction'),
   content('(platform)/account/preferences/actions.ts', 'submitPreferencesAction'),
+  // PC-56 NOTIFY-1c (founder D-11): the one-click unsubscribe landing page — the person's own promotional-email consent (and its Undo)
+  content('(platform)/unsubscribe/actions.ts', 'unsubscribeAction'),
+  content('(platform)/unsubscribe/actions.ts', 'undoUnsubscribeAction'),
   content(`${T}/auctions/[id]/actions.ts`, 'toggleWatchAction'),
   content(`${T}/cart/actions.ts`, 'updateCartLineAction'),
   content(`${T}/cart/actions.ts`, 'removeCartLineAction'),

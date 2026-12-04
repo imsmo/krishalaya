@@ -80,10 +80,17 @@ import { SNS_CERT_FETCHER, fetchSnsCert } from './gateway/sns-signature';
 import { notifyBootVerdict } from './domain/boot-rules';
 import { AppConfig } from '../../core/config/app-config';
 import { UNIT_OF_WORK, UnitOfWork } from '../../core/database/unit-of-work';
+// PC-56 NOTIFY-1c · the one-click unsubscribe (D-11) and the tenant's own sender (D-12).
+import { UnsubscribeController } from './controllers/v1/unsubscribe.controller';
+import { TenantSendersController } from './controllers/v1/tenant-senders.controller';
+import { UnsubscribeService } from './services/unsubscribe.service';
+import { TenantSenderService } from './services/tenant-sender.service';
+import { TenantSenderRepository } from './repositories/tenant-sender.repository';
+import { notifyEmailLinksProvider, sesIdentityProvider } from './gateway/gateway.provider';
 
 @Module({
   imports: [IdentityModule],
-  controllers: [NotificationsController, PreferencesController, TemplatesController, DeliveryWebhookController, ConversationsController, MaskedCallsController, MaskedCallWebhookController, DevicesController, BroadcastsController, WhatsAppController, ProviderReceiptsController],
+  controllers: [NotificationsController, PreferencesController, TemplatesController, DeliveryWebhookController, ConversationsController, MaskedCallsController, MaskedCallWebhookController, DevicesController, BroadcastsController, WhatsAppController, ProviderReceiptsController, UnsubscribeController, TenantSendersController],
   providers: [
     NotificationService, PreferenceService, InboxService, HeldReleaseCadenceJob, TemplateOverrideService, ConversationService, MessageService, MaskedCallService, DeviceService, BroadcastService,
     WhatsAppService, WhatsAppRepository, BroadcastScheduleCadenceJob, BroadcastsDataset, UiMessageRepository,
@@ -91,6 +98,7 @@ import { UNIT_OF_WORK, UnitOfWork } from '../../core/database/unit-of-work';
     ConversationRepository, MessageRepository, MaskedCallRepository, PushDeviceRepository, BroadcastRepository,
     notificationGatewayProvider, maskingProviderProvider, pushSenderProvider,
     channelRouterProvider, NotificationDispatchCadenceJob, { provide: SNS_CERT_FETCHER, useValue: fetchSnsCert },
+    UnsubscribeService, TenantSenderService, TenantSenderRepository, notifyEmailLinksProvider, sesIdentityProvider,
   ],
   exports: [NotificationService, ConversationService, MessageService, MaskedCallService],
 })

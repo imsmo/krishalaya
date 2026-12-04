@@ -31,7 +31,7 @@ export class Msg91TransactionalSender implements SmsChannelSender {
 
   async send(m: OutboundSms): Promise<SendOutcome> {
     try {
-      const out = await this.resilience.run(MSG91_NOTIFY_DEP, () => msg91FlowSend(this.cfg, { templateId: m.templateRef, mobile: m.to, variables: m.variables }, this.fetchImpl), { retries: 0 });
+      const out = await this.resilience.run(MSG91_NOTIFY_DEP, () => msg91FlowSend(this.cfg, { templateId: m.templateRef, mobile: m.to, variables: m.variables, senderId: m.senderId }, this.fetchImpl), { retries: 0 });
       if (out.status === 'accepted') return { status: 'accepted', providerMsgRef: out.requestId };
       return { status: 'failed', reason: out.reason, retryable: false };
     } catch (e) {

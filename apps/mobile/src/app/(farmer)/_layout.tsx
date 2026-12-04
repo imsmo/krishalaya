@@ -8,6 +8,7 @@ import { color, font, EmptyState } from '@krishalaya/ui-native';
 import { useAuth } from '../../core/auth/auth.store';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { useFlag } from '../../core/flags/useFlag';
+import { useInboxTab } from '../../features/notifications/useInboxTab';
 
 function Icon({ glyph, focused }: { glyph: string; focused: boolean }) {
   return <Text style={{ fontSize: 22, opacity: focused ? 1 : 0.5 }} accessibilityElementsHidden importantForAccessibility="no">{glyph}</Text>;
@@ -17,6 +18,7 @@ export default function FarmerTabsLayout() {
   const { state } = useAuth();
   const { t } = useTranslation();
   const farmerOn = useFlag('farmer_app');
+  const inboxTab = useInboxTab(); // PC-56 NOTIFY-1c (D-13) · the inbox tab + the server's unread badge (hidden while `mobile_inbox` is off)
   // Push registration moved to the role-agnostic core/push/PushRegistrar in the root layout (MOB-STORE-1: every role).
   if (state.status === 'anonymous') return <Redirect href="/(auth)/welcome" />;
   // Kill-switch: if ops disabled the farmer vertical via remote config, show a maintenance state (Law 10).
@@ -122,6 +124,7 @@ export default function FarmerTabsLayout() {
       <Tabs.Screen name="profile/documents" options={{ href: null }} />
       <Tabs.Screen name="profile/help" options={{ href: null }} />
       <Tabs.Screen name="profile/complaint" options={{ href: null }} />
+      <Tabs.Screen name="inbox" options={inboxTab} />
     </Tabs>
   );
 }

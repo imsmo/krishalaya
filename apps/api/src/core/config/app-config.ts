@@ -138,6 +138,16 @@ export class AppConfig {
       if (!env.SES_EVENTS_TOPIC_ARN || !/^arn:aws:sns:/.test(env.SES_EVENTS_TOPIC_ARN)) p.push('SES_EVENTS_TOPIC_ARN (the SNS topic of the configuration set\'s event destination) required when EMAIL_PROVIDER=ses');
       if (!env.SES_REGION) p.push('SES_REGION required when EMAIL_PROVIDER=ses (founder D-1: ap-south-1)');
     }
+    // --- PC-56 NOTIFY-1c (founder D-11) · a promotional email is never sent without a WORKING one-click unsubscribe: a strong token key,
+    // distinct from every auth secret, and https origins for the one-click POST and the landing / settings pages ---
+    if (env.EMAIL_PROVIDER === 'ses') {
+      if (weak(env.NOTIFY_UNSUBSCRIBE_SECRET)) p.push('NOTIFY_UNSUBSCRIBE_SECRET (unique random >=32 chars; signs the one-click unsubscribe link) required when EMAIL_PROVIDER=ses');
+      else if ([env.JWT_ACCESS_SECRET, env.JWT_REFRESH_SECRET, env.AUTH_HASH_PEPPER, env.IMPERSONATION_TOKEN_SECRET, env.STOREFRONT_CALLER_SECRET].includes(env.NOTIFY_UNSUBSCRIBE_SECRET)) {
+        p.push('NOTIFY_UNSUBSCRIBE_SECRET must differ from every auth secret');
+      }
+      if (!/^https:\/\/[^\s/]+/.test(env.NOTIFY_PUBLIC_API_URL ?? '')) p.push('NOTIFY_PUBLIC_API_URL (the API\'s public https origin — the List-Unsubscribe target) required when EMAIL_PROVIDER=ses');
+      if (!/^https:\/\/[^\s/]+/.test(env.NOTIFY_WEB_BASE_URL ?? '')) p.push('NOTIFY_WEB_BASE_URL (the storefront\'s public https origin — unsubscribe and manage-notifications links) required when EMAIL_PROVIDER=ses');
+    }
     if (env.SES_ACCESS_KEY_ID || env.SES_SECRET_ACCESS_KEY) p.push('SES static keys must be EMPTY in production (SES uses the IRSA role, no long-lived keys)');
     if (env.EMAIL_PROVIDER === 'ses' && (env.AWS_ACCESS_KEY_ID || env.AWS_SECRET_ACCESS_KEY)) p.push('AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY must be EMPTY in production with EMAIL_PROVIDER=ses (the SDK would prefer them to the IRSA role)');
     if (env.SES_ENDPOINT) p.push('SES_ENDPOINT must be empty in production (real Amazon SES, not a stub)');
@@ -462,6 +472,10 @@ export class AppConfig {
       /** The pepper the email-suppression list hashes addresses with (an address is never stored). */
       addressPepper: this.env.AUTH_HASH_PEPPER,
     };
+  }
+  /** PC-56 NOTIFY-1c (founder D-11) · the links an email carries: the signed one-click unsubscribe (promotional only) and the settings page. */
+  get notifyLinks() {
+    return { secret: this.env.NOTIFY_UNSUBSCRIBE_SECRET, apiBaseUrl: this.env.NOTIFY_PUBLIC_API_URL, webBaseUrl: this.env.NOTIFY_WEB_BASE_URL };
   }
   get notifications() {
     return {

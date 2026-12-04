@@ -583,7 +583,26 @@ export interface DeliveryHealth {
 export interface MatrixCell { channel: string; sentOn: boolean; enabled: boolean | null; explicit: boolean }
 /** `consent` — PC-56 STORE-4c (founder D2): on a PROMOTIONAL event only — the purpose it needs (`marketing`) and whether the person's latest
  *  decision is a grant. A promotional cell is OFF until the person opts in. Optional: web-tenant's W433 compiles unchanged. */
-export interface MatrixEvent { code: string; defaultName: string; priority: NotificationTier; locked: boolean; cells: MatrixCell[]; consent?: { purpose: string; granted: boolean } }
+/** PC-56 NOTIFY-1c (founder D-10) · why a locked notice can never be switched off: it is about the person's own money, account security or own order. */
+export const NOTICE_LOCK_CLASSES = ['money', 'security', 'own_order'] as const;
+export type NoticeLockClass = (typeof NOTICE_LOCK_CLASSES)[number];
+export interface MatrixEvent { code: string; defaultName: string; priority: NotificationTier; locked: boolean; cells: MatrixCell[]; consent?: { purpose: string; granted: boolean };
+  /** PC-56 NOTIFY-1c · set when `locked` (null when the person may switch it off). Older servers omit it. */
+  lockClass?: NoticeLockClass | null }
+/** PC-56 NOTIFY-1c (founder D-11) · the one-click unsubscribe's answer (the signed link from a promotional email is the only credential). */
+export interface UnsubscribeView { category: 'promotional'; unsubscribed: boolean; changed: boolean; expiresAt: string }
+/** PC-56 NOTIFY-1c (founder D-12) · a tenant's own messaging sender (behind `tenant_own_sender`). */
+export type TenantSenderChannel = 'email' | 'sms';
+export type TenantSenderStatus = 'pending' | 'verified' | 'failed' | 'disabled';
+export interface TenantSender {
+  id: string; tenantId: string; channel: TenantSenderChannel; fromDomain: string | null; fromLocalPart: string | null; smsHeader: string | null;
+  displayName: string; status: TenantSenderStatus; providerIdentityStatus: string | null; dkimStatus: string | null; dkimTokens: string[];
+  lastCheckedAt: string | null; failureReason: string | null; verifiedAt: string | null; createdAt: string; updatedAt: string;
+  disabledAt: string | null; disabledReason: string | null;
+  fromAddress: string | null; dnsRecords: Array<{ type: 'CNAME'; name: string; value: string }>;
+}
+export interface TenantSenderList { senders: TenantSender[]; emailVerificationAvailable: boolean }
+export interface TenantSenderInput { channel: TenantSenderChannel; displayName: string; fromDomain?: string; fromLocalPart?: string; smsHeader?: string }
 /** PC-56 STORE-4c · B4 — `matrix({ audience: 'buyer' })` lists only the events a buyer can receive; no audience → every catalogued event. */
 export type MatrixAudience = 'buyer';
 export interface EffectiveQuietWindow { starts: string; ends: string; timezone: string; source: 'own' | 'tenant_default'; sanitised: boolean; requestedZone: string | null }

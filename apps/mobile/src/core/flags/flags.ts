@@ -43,6 +43,8 @@ export type FlagKey =
   | 'labour_hire'       // farmer/employer hire: browse workers + post booking + lifecycle (P-14) — OFF
   | 'kyc'               // KYC doc submit/status (P-03) — OFF until staging-verified
   | 'notifications'     // push + in-app notification center (P-04) — OFF until staging-verified
+  | 'mobile_inbox'      // PC-56 NOTIFY-1c (founder D-13): the app inbox tab + unread badge in EVERY role group — server row (0253 + seed
+                        // core/0009), OFF until the founder switches it; the remote kill-switch (FLAGS-2 pattern)
   | 'ambassador_app'    // village ambassador: home + referral-led farmer onboarding + earnings (P-15) — OFF
   | 'ambassador_training' // ambassador commissions + withdraw + training/courses/quiz + profile (P-16) — OFF
   | 'buyer_app' | 'worker_app' | 'trader_app' | 'tenant_admin_lite' // future verticals — OFF
@@ -106,6 +108,7 @@ const DEFAULTS: Record<FlagKey, boolean> = {
   labour_hire: false,
   kyc: false,
   notifications: false,
+  mobile_inbox: false, // PC-56 NOTIFY-1c (D-13)
   buyer_app: false,
   worker_app: false,
   trader_app: false,

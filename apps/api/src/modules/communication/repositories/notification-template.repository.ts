@@ -191,7 +191,7 @@ export class NotificationTemplateRepository {
          WHERE t.is_active AND t.deleted_at IS NULL AND (t.tenant_id IS NULL OR t.tenant_id = $1))
       SELECT
         (SELECT count(*)::int FROM notification_events WHERE deleted_at IS NULL) AS events_total,
-        (SELECT count(*)::int FROM notification_events WHERE deleted_at IS NULL AND (user_can_opt_out = false OR priority = 'critical')) AS locked_events,
+        (SELECT count(*)::int FROM notification_events WHERE deleted_at IS NULL AND (priority = 'critical' OR (user_can_opt_out = false AND opt_out_lock_class IS DISTINCT FROM 'own_order'))) AS locked_events,
         (SELECT coalesce(json_agg(e.code ORDER BY e.code), '[]'::json) FROM notification_events e
           WHERE e.deleted_at IS NULL AND NOT EXISTS (SELECT 1 FROM serving s WHERE s.event_code = e.code)) AS events_without_template,
         (SELECT count(*)::int FROM serving WHERE channel = 'whatsapp') AS whatsapp_serving,
@@ -297,6 +297,8 @@ export interface OverrideIndexQuery { eventCode?: string; channel?: string; lang
 export interface OverrideIndexRow {
   eventCode: string; channel: string; languageCode: string;
   priority: string; userCanOptOut: boolean; channelIsDefault: boolean; defaultChannels: string[];
+  /** PC-56 NOTIFY-1c (0253): why the event is opt-out-locked (an own_order lock stays tenant-overridable). */
+  lockClass: string | null;
   platform: { templateId: string | null; servingVersionNo: number | null; serves: boolean };
   override: { templateId: string | null; servingVersionNo: number | null; serves: boolean; servingSince: Date | null; latestVersionNo: number | null; latestLifecycle: string | null; latestAt: Date | null };
 }
@@ -311,7 +313,7 @@ export interface OverrideSummary {
   platformRows: number; platformServing: number; overrideRows: number; overridesServing: number; versionsOpen: number; versionsAtProvider: number;
 }
 
-const SLOT_COLS = `s.event_code, s.channel, s.language_code, e.priority, e.user_can_opt_out, e.default_channels,
+const SLOT_COLS = `s.event_code, s.channel, s.language_code, e.priority, e.user_can_opt_out, e.opt_out_lock_class, e.default_channels,
     (e.default_channels ? s.channel) AS in_defaults,
     p.id AS p_id, pv.version_no AS p_serving_no, COALESCE(p.is_active AND pv.id IS NOT NULL, false) AS p_serves,
     o.id AS o_id, ov.version_no AS o_serving_no, COALESCE(o.is_active AND ov.id IS NOT NULL, false) AS o_serves, ov.approved_at AS o_serving_since,
@@ -336,7 +338,7 @@ const SLOT_SQL_FOR_ONE = `WITH slots AS (SELECT $2::varchar AS event_code, $3::v
 function toIndexRow(x: any): OverrideIndexRow {
   return {
     eventCode: String(x.event_code), channel: String(x.channel), languageCode: String(x.language_code),
-    priority: String(x.priority), userCanOptOut: Boolean(x.user_can_opt_out), channelIsDefault: Boolean(x.in_defaults),
+    priority: String(x.priority), userCanOptOut: Boolean(x.user_can_opt_out), lockClass: x.opt_out_lock_class ?? null, channelIsDefault: Boolean(x.in_defaults),
     defaultChannels: Array.isArray(x.default_channels) ? (x.default_channels as string[]) : [],
     platform: { templateId: x.p_id ?? null, servingVersionNo: x.p_serving_no == null ? null : Number(x.p_serving_no), serves: Boolean(x.p_serves) },
     override: {

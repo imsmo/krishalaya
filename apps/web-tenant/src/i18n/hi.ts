@@ -5993,6 +5993,9 @@ export const hi: Messages = {
   'notif.suppressed.routine_collapsed': 'एक चैनल काफ़ी है (तय नियम)',
   'notif.suppressed.channel_off': 'चैनल बंद',
   'notif.suppressed.no_consent': 'नहीं भेजी — मार्केटिंग सहमति नहीं (प्रचार सूचनाओं के लिए ज़रूरी)',   // PC-56 STORE-4c (founder D2, 0215)
+  'notif.suppressed.budget': 'नहीं भेजी — आज का SMS बजट खत्म हो गया',   // PC-56 NOTIFY-1b/1c reason (delivery-log SUPPRESSED_REASONS)
+  'notif.suppressed.price_unset': 'नहीं भेजी — इस किरायेदार के लिए SMS कीमत तय नहीं है',   // PC-56 NOTIFY-1b/1c reason (delivery-log SUPPRESSED_REASONS)
+  'notif.suppressed.address_suppressed': 'नहीं भेजी — यह पता पहले बाउंस हुआ या शिकायत आई',   // PC-56 NOTIFY-1b/1c reason (delivery-log SUPPRESSED_REASONS)
   'notif.suppressed.unknown': 'नहीं भेजी (कारण दर्ज नहीं)',
   'notif.failure.no_template': 'इस चैनल और भाषा के लिए स्वीकृत पाठ नहीं',
   'notif.failure.no_address': 'इस चैनल पर कोई पता नहीं',
@@ -6009,6 +6012,9 @@ export const hi: Messages = {
   'notif.failure.unreachable': 'डिवाइस या नंबर तक पहुँचा नहीं जा सका',
   'notif.failure.expired': 'प्रदाता ने पहुँचाने से पहले छोड़ दिया',
   'notif.failure.unrecorded': 'कारण दर्ज होने से पहले विफल',
+  'notif.failure.channel_unavailable': 'विफल — यह चैनल इस किरायेदार के लिए उपलब्ध नहीं',   // PC-56 NOTIFY-1b (0252) failure reason
+  'notif.failure.unverified_address': 'विफल — पता सत्यापित नहीं है',   // PC-56 NOTIFY-1b (0252) failure reason
+  'notif.failure.bounced': 'विफल — मेल वापस लौट आया',   // PC-56 NOTIFY-1b (0252) failure reason
   'notif.cell.notSent': 'इस चैनल पर नहीं भेजी जाती',
   'notif.cell.locked': 'लॉक — बंद नहीं हो सकती',
   'notif.cell.on': 'चालू',
@@ -6103,6 +6109,7 @@ export const hi: Messages = {
   'notif.module.offer': 'ऑफ़र',
   'notif.module.ops': 'संचालन',
   'notif.module.order': 'ऑर्डर',
+  'notif.module.dsr': 'डेटा अनुरोध',   // PC-56 NOTIFY-1c: the dsr.* event prefix
   'notif.module.payment': 'भुगतान',
   'notif.module.payout': 'भुगतान वितरण',
   'notif.module.price': 'दाम',
@@ -13812,4 +13819,50 @@ export const hi: Messages = {
   // ── PC-56 I18N-9 · hardcoded-string census: the WhatsApp vernacular accents, the courses M·L column, the farmer-ID placeholder
   'courses.col.moduleLesson': "मॉड्यूल·पाठ",
   'dairy.member.farmerPlaceholder': "यूज़र UUID",
+  // PC-56 NOTIFY-1c (founder D-10 / D-12) · locked rows' wording; "Your own sender"
+  'notify1c.prefs.alwaysOn.money': "हमेशा चालू — आपके अपने पैसे के बारे में",
+  'notify1c.prefs.alwaysOn.order': "हमेशा चालू — आपके अपने ऑर्डर के बारे में",
+  'notify1c.prefs.alwaysOn.security': "हमेशा चालू — आपके अपने खाते के बारे में",
+  'senders.title': "आपका अपना प्रेषक",
+  'senders.lede': "इस सहकारी की सूचनाएँ उसके अपने ईमेल डोमेन या SMS हेडर से भेजें। सत्यापन होने तक सूचनाएँ प्लेटफ़ॉर्म के प्रेषक से जाती हैं।",
+  'senders.restricted': "यह पेज केवल वही देख सकता है जो इस सहकारी की सेटिंग्स संभालता है।",
+  'senders.off': "इस सहकारी के लिए अपना प्रेषक अभी चालू नहीं है। सूचनाएँ प्लेटफ़ॉर्म के प्रेषक से जाती हैं।",
+  'senders.loadError': "आपके प्रेषक लोड नहीं हो सके। कृपया फिर से कोशिश करें।",
+  'senders.current': "प्रेषक",
+  'senders.none': "अभी कोई प्रेषक दर्ज नहीं है।",
+  'senders.status.pending': "सत्यापन की प्रतीक्षा में",
+  'senders.status.verified': "सत्यापित",
+  'senders.status.failed': "सत्यापन विफल",
+  'senders.status.disabled': "प्लेटफ़ॉर्म ने बंद किया",
+  'senders.usedWhenOn': "यह सुविधा चालू रहने तक आपकी सूचनाओं के लिए इस्तेमाल होता है।",
+  'senders.disabledByPlatform': "प्लेटफ़ॉर्म ने यह प्रेषक बंद कर दिया। सूचनाएँ प्लेटफ़ॉर्म के प्रेषक से जाती हैं। फिर से कोशिश करने के लिए नया दर्ज करें।",
+  'senders.smsWaits': "प्लेटफ़ॉर्म की टीम हेडर का DLT पंजीकरण जाँचती है। दो लोगों की मंज़ूरी ज़रूरी है।",
+  'senders.dnsIntro': "अपने डोमेन के लिए ये DNS रिकॉर्ड प्रकाशित करें, फिर अभी जाँचें दबाएँ।",
+  'senders.dns.type': "प्रकार",
+  'senders.dns.name': "नाम",
+  'senders.dns.value': "मान",
+  'senders.checkNow': "अभी जाँचें",
+  'senders.email.title': "ईमेल डोमेन दर्ज करें",
+  'senders.sms.title': "SMS हेडर दर्ज करें",
+  'senders.sms.hint': "छह अक्षर, जो आपके सहकारी ने DLT पोर्टल पर दर्ज किए हैं।",
+  'senders.field.displayName': "लोगों को दिखने वाला नाम",
+  'senders.field.domain': "आपका डोमेन",
+  'senders.field.localPart': "@ से पहले का पता",
+  'senders.field.localPartPlaceholder': "notify",
+  'senders.field.smsHeader': "SMS हेडर",
+  'senders.register': "दर्ज करें",
+  'senders.ok.registered': "दर्ज हो गया। यह सत्यापन की प्रतीक्षा में है।",
+  'senders.ok.checked': "जाँच हो गई। नीचे की स्थिति नवीनतम है।",
+  'senders.failure.refused': "यह दर्ज नहीं हो सका:",
+  'senders.failure.unavailable': "इस प्रेषक के लिए अभी यह नहीं हो सकता।",
+  'senders.failure.server': "कुछ गलत हो गया। कुछ नहीं बदला। कृपया फिर से कोशिश करें।",
+  'senders.failure.off': "इस सहकारी के लिए अपना प्रेषक चालू नहीं है।",
+  'senders.refusal.DISPLAY_NAME_LENGTH': "नाम 2 से 120 अक्षरों का होना चाहिए।",
+  'senders.refusal.DOMAIN_INVALID': "यह मान्य डोमेन नाम नहीं है।",
+  'senders.refusal.LOCAL_PART_INVALID': "@ से पहले का यह पता मान्य नहीं है।",
+  'senders.refusal.NOT_FOR_CHANNEL': "यह फ़ील्ड इस तरह के प्रेषक का नहीं है।",
+  'senders.refusal.HEADER_INVALID': "SMS हेडर ठीक छह अक्षरों का होता है।",
+  'senders.refusal.CHANNEL_UNKNOWN': "ईमेल या SMS चुनें।",
+  'senders.refusal.ALREADY_REGISTERED': "इस चैनल के लिए प्रेषक पहले से दर्ज है।",
+  'senders.refusal.other': "सर्वर ने इसे मना कर दिया।",
 };

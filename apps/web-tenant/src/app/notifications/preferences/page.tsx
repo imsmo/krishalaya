@@ -31,6 +31,11 @@ import {
 } from '../../../features/notifications/inbox';
 import { prepareMatrixAction } from './actions';
 
+/** PC-56 NOTIFY-1c (D-10) · the wording of a locked row by its lock class (older servers send none → the general sentence). */
+function lockReasonKey(c: string | null): string {
+  return c === 'money' ? 'notify1c.prefs.alwaysOn.money' : c === 'own_order' ? 'notify1c.prefs.alwaysOn.order' : c === 'security' ? 'notify1c.prefs.alwaysOn.security' : 'notif.prefs.lockedReason';
+}
+
 export const dynamic = 'force-dynamic';
 
 export function generateMetadata(): Metadata {
@@ -100,7 +105,8 @@ export default async function PreferencesPage(
                           </td>
                         );
                       })}
-                      <td className="kv-field__hint">{e.locked ? t.t('notif.prefs.lockedReason') : null}</td>
+                      {/* PC-56 NOTIFY-1c (founder D-10) · a locked row says WHY it is always on (own money / orders / account); no toggle (🔒 cells) */}
+                      <td className="kv-field__hint" data-kv-lock-class={e.locked ? (e.lockClass ?? '') : undefined}>{e.locked ? t.t(lockReasonKey(e.lockClass ?? null)) : null}</td>
                     </tr>
                   ))}
                 </tbody>

@@ -41,7 +41,7 @@ export type OverrideReviewRefusal = (typeof OVERRIDE_REVIEW_REFUSALS)[number];
 export const MIN_OVERRIDE_REASON = 3;
 export const MAX_OVERRIDE_REASON = 300;
 
-export interface EventFacts { code: string; priority: string; userCanOptOut: boolean; defaultChannels: readonly string[] }
+export interface EventFacts { code: string; priority: string; userCanOptOut: boolean; defaultChannels: readonly string[]; lockClass?: string | null }
 export interface VariableDecl { name: string; sourceRef: string; sampleValue: string; isRequired: boolean }
 
 export interface OverrideReviewInput {

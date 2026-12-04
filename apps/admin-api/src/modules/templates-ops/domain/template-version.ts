@@ -18,6 +18,8 @@ export interface EventFacts {
   priority: string;
   userCanOptOut: boolean;
   defaultChannels: string[];
+  /** PC-56 NOTIFY-1c (0253, founder D-10): why the event is opt-out-locked — money · security · own_order (null = switchable / older lock). */
+  lockClass?: string | null;
 }
 
 export interface VariableDecl { name: string; sourceRef: string; sampleValue: string; isRequired: boolean }
@@ -36,8 +38,11 @@ export interface VariableDecl { name: string; sourceRef: string; sampleValue: st
  * not", which is the strongest claim a notification can make on a person's attention, and `priority = 'critical'` is
  * the operational half. Either one alone is enough to mean the wording is not marketing.
  */
-export function isSecurityCopy(e: Pick<EventFacts, 'priority' | 'userCanOptOut'>): boolean {
-  return e.userCanOptOut === false || e.priority === 'critical';
+export function isSecurityCopy(e: Pick<EventFacts, 'priority' | 'userCanOptOut' | 'lockClass'>): boolean {
+  // PC-56 NOTIFY-1c (founder D-10): an `own_order` lock takes away the member's OPT-OUT of their own order notices, not the cooperative's
+  // wording of them — those stay ordinary copy (as they were before 0253). The same rule as apps/api's communication/domain/template-override.
+  if (e.priority === 'critical') return true;
+  return e.userCanOptOut === false && e.lockClass !== 'own_order';
 }
 
 /** Whether approving this version needs a different administrator. Sixteenth maker-checker site.
@@ -45,12 +50,12 @@ export function isSecurityCopy(e: Pick<EventFacts, 'priority' | 'userCanOptOut'>
  *  **AND ORDINARY COPY DELIBERATELY DOES NOT.** A checker on every wording change is a checker who rubber-stamps, and a
  *  rubber-stamped record is worse than no record because it looks like evidence. The second person is spent where it
  *  buys something: the messages a user is asked to trust. */
-export function needsSecondPerson(e: Pick<EventFacts, 'priority' | 'userCanOptOut'>): boolean {
+export function needsSecondPerson(e: Pick<EventFacts, 'priority' | 'userCanOptOut' | 'lockClass'>): boolean {
   return isSecurityCopy(e);
 }
 
 /** Whether a TENANT may author its own wording for this event at all. */
-export function tenantMayOverride(e: Pick<EventFacts, 'priority' | 'userCanOptOut'>): boolean {
+export function tenantMayOverride(e: Pick<EventFacts, 'priority' | 'userCanOptOut' | 'lockClass'>): boolean {
   return !isSecurityCopy(e);
 }
 

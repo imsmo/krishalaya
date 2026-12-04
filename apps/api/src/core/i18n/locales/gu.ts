@@ -18,6 +18,11 @@ const gu: Record<string, string> = {
   'error.OTP_INVALID': 'અમાન્ય અથવા સમાપ્ત કોડ.',
   'error.REFRESH_INVALID': 'તમારું સત્ર સમાપ્ત થઈ ગયું છે. કૃપા કરી ફરી સાઇન ઇન કરો.',
   'error.LISTING_NOT_FOUND': 'લિસ્ટિંગ મળ્યું નથી.',
+  'error.NOTIFICATION_CANNOT_OPT_OUT': 'આ સૂચના હંમેશા ચાલુ રહે છે — તે તમારા પોતાના પૈસા, ઓર્ડર કે ખાતા વિશે છે.',
+  'error.UNSUBSCRIBE_TOKEN_REFUSED': 'આ લિંક હવે માન્ય નથી. તમને શું મળે છે તે બદલવા તમારી સૂચના સેટિંગ ખોલો.',
+  'error.SENDER_FORM_REFUSED': 'આ મોકલનાર નોંધાઈ શક્યો નહીં. વિગતો તપાસો અને ફરી પ્રયાસ કરો.',
+  'error.SENDER_NOT_FOUND': 'આ મોકલનાર મળ્યો નહીં.',
+  'error.SENDER_ACT_REFUSED': 'આ મોકલનાર હમણાં બદલી શકાતો નથી.',
   // DEV-27 (Q23) billing-document header badge — brand name kept in Latin script, per sms.otp's own convention above.
   'doc.poweredByKrishalaya': 'Krishalaya દ્વારા સંચાલિત',
 };

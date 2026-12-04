@@ -2393,3 +2393,31 @@ describe('STORE-4c · the buyer matrix', () => {
     expect(calls.map((x) => x.url)).toEqual(['https://api.test/v1/notifications/matrix?audience=buyer', 'https://api.test/v1/notifications/matrix']);
   });
 });
+
+// PC-56 NOTIFY-1c · the one-click unsubscribe (D-11, public — the token rides in `?t=`) and the tenant's own sender (D-12).
+describe('PC-56 NOTIFY-1c · unsubscribe + tenant senders', () => {
+  it('unsubscribe preview / act / undo carry the token as ?t= and nothing else', async () => {
+    const { fn, calls } = fakeFetch(() => ({ body: { data: { category: 'promotional', unsubscribed: true, changed: true, expiresAt: '2027-03-01T00:00:00.000Z' } } }));
+    const c = createClient({ ...base, fetchImpl: fn });
+    const v = await c.notifications.unsubscribePreview('p.m');
+    await c.notifications.unsubscribe('p.m');
+    await c.notifications.unsubscribeUndo('p.m');
+    expect(v.unsubscribed).toBe(true);
+    expect(calls.map((x) => `${x.init.method} ${x.url.replace('https://api.test/v1/', '')}`)).toEqual([
+      'GET notifications/unsubscribe?t=p.m', 'POST notifications/unsubscribe?t=p.m', 'POST notifications/unsubscribe/undo?t=p.m',
+    ]);
+    expect((calls[1].init.headers as Record<string, string>).authorization).toBeUndefined();
+  });
+  it('senders: list, register (keyed), refresh', async () => {
+    const { fn, calls } = fakeFetch(() => ({ body: { data: { senders: [], emailVerificationAvailable: false } } }));
+    const c = createClient({ ...base, fetchImpl: fn, getToken: () => 'tok' });
+    await c.notifications.senders();
+    await c.notifications.registerSender({ channel: 'email', displayName: 'Coop', fromDomain: 'coop.example.invalid' }, 'idem-s');
+    await c.notifications.refreshSender('s1');
+    expect(calls.map((x) => `${x.init.method} ${x.url.replace('https://api.test/v1/', '')}`)).toEqual([
+      'GET communication/senders', 'POST communication/senders', 'POST communication/senders/s1/refresh',
+    ]);
+    expect((calls[1].init.headers as Record<string, string>)['idempotency-key']).toBe('idem-s');
+    expect(JSON.parse(String(calls[1].init.body))).toEqual({ channel: 'email', displayName: 'Coop', fromDomain: 'coop.example.invalid' });
+  });
+});

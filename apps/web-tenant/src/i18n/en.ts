@@ -5999,6 +5999,9 @@ export const en: Messages = {
   'notif.suppressed.routine_collapsed': 'one channel is enough (decided rule)',
   'notif.suppressed.channel_off': 'channel switched off',
   'notif.suppressed.no_consent': 'not sent — no marketing consent (promotional notices need it)',   // PC-56 STORE-4c (founder D2, 0215)
+  'notif.suppressed.budget': "not sent — the tenant's SMS budget for the day was spent",   // PC-56 NOTIFY-1b/1c reason (delivery-log SUPPRESSED_REASONS)
+  'notif.suppressed.price_unset': 'not sent — no SMS price is set for this tenant',   // PC-56 NOTIFY-1b/1c reason (delivery-log SUPPRESSED_REASONS)
+  'notif.suppressed.address_suppressed': 'not sent — this address bounced or complained before',   // PC-56 NOTIFY-1b/1c reason (delivery-log SUPPRESSED_REASONS)
   'notif.suppressed.unknown': 'not sent (reason not recorded)',
   'notif.failure.no_template': 'no approved wording for this channel and language',
   'notif.failure.no_address': 'no address on this channel',
@@ -6015,6 +6018,9 @@ export const en: Messages = {
   'notif.failure.unreachable': 'the device or number could not be reached',
   'notif.failure.expired': 'the provider gave up before delivering it',
   'notif.failure.unrecorded': 'failed before reasons were recorded',
+  'notif.failure.channel_unavailable': 'failed — that channel is not available for this tenant',   // PC-56 NOTIFY-1b (0252) failure reason
+  'notif.failure.unverified_address': 'failed — the address is not verified',   // PC-56 NOTIFY-1b (0252) failure reason
+  'notif.failure.bounced': 'failed — the mail bounced',   // PC-56 NOTIFY-1b (0252) failure reason
   'notif.cell.notSent': 'not sent on this channel',
   'notif.cell.locked': 'locked — cannot be turned off',
   'notif.cell.on': 'on',
@@ -6109,6 +6115,7 @@ export const en: Messages = {
   'notif.module.offer': 'Offers',
   'notif.module.ops': 'Operations',
   'notif.module.order': 'Orders',
+  'notif.module.dsr': 'Data requests',   // PC-56 NOTIFY-1c: the dsr.* event prefix
   'notif.module.payment': 'Payments',
   'notif.module.payout': 'Payouts',
   'notif.module.price': 'Prices',
@@ -13818,4 +13825,50 @@ export const en: Messages = {
   // ── PC-56 I18N-9 · hardcoded-string census: the WhatsApp vernacular accents, the courses M·L column, the farmer-ID placeholder
   'courses.col.moduleLesson': "M·L",
   'dairy.member.farmerPlaceholder': "user UUID",
+  // PC-56 NOTIFY-1c (founder D-10 / D-12) · locked rows' wording; "Your own sender"
+  'notify1c.prefs.alwaysOn.money': "Always on — about your own money",
+  'notify1c.prefs.alwaysOn.order': "Always on — about your own orders",
+  'notify1c.prefs.alwaysOn.security': "Always on — about your own account",
+  'senders.title': "Your own sender",
+  'senders.lede': "Send this cooperative's notices from its own email domain or SMS header. Until one is verified, notices go from the platform's sender.",
+  'senders.restricted': "Only someone who manages this cooperative's settings can see this page.",
+  'senders.off': "Your own sender is not switched on for this cooperative yet. Notices go from the platform's sender.",
+  'senders.loadError': "We could not load your senders. Please try again.",
+  'senders.current': "Senders",
+  'senders.none': "No sender registered yet.",
+  'senders.status.pending': "Waiting for verification",
+  'senders.status.verified': "Verified",
+  'senders.status.failed': "Verification failed",
+  'senders.status.disabled': "Switched off by the platform",
+  'senders.usedWhenOn': "Used for your notices while this feature is on.",
+  'senders.disabledByPlatform': "The platform switched this sender off. Notices go from the platform's sender. Register a new one to try again.",
+  'senders.smsWaits': "The platform's team checks the header's DLT registration. Two people must approve it.",
+  'senders.dnsIntro': "Publish these DNS records for your domain, then press Check now.",
+  'senders.dns.type': "Type",
+  'senders.dns.name': "Name",
+  'senders.dns.value': "Value",
+  'senders.checkNow': "Check now",
+  'senders.email.title': "Register an email domain",
+  'senders.sms.title': "Register an SMS header",
+  'senders.sms.hint': "Six letters, registered by your cooperative on the DLT portal.",
+  'senders.field.displayName': "Name people see",
+  'senders.field.domain': "Your domain",
+  'senders.field.localPart': "Address before the @",
+  'senders.field.localPartPlaceholder': "notify",
+  'senders.field.smsHeader': "SMS header",
+  'senders.register': "Register",
+  'senders.ok.registered': "Registered. It is waiting for verification.",
+  'senders.ok.checked': "Checked. The status below is the latest.",
+  'senders.failure.refused': "This could not be registered:",
+  'senders.failure.unavailable': "That cannot be done for this sender right now.",
+  'senders.failure.server': "Something went wrong. Nothing changed. Please try again.",
+  'senders.failure.off': "Your own sender is not switched on for this cooperative.",
+  'senders.refusal.DISPLAY_NAME_LENGTH': "The name must be 2 to 120 characters.",
+  'senders.refusal.DOMAIN_INVALID': "That is not a valid domain name.",
+  'senders.refusal.LOCAL_PART_INVALID': "That is not a valid address before the @.",
+  'senders.refusal.NOT_FOR_CHANNEL': "That field does not belong to this kind of sender.",
+  'senders.refusal.HEADER_INVALID': "An SMS header is exactly six letters.",
+  'senders.refusal.CHANNEL_UNKNOWN': "Choose email or SMS.",
+  'senders.refusal.ALREADY_REGISTERED': "A sender for this channel is already registered.",
+  'senders.refusal.other': "The server refused this.",
 };

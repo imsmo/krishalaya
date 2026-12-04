@@ -53,8 +53,10 @@ describe('STORE-4c · W302 the page', () => {
     const h = await page();
     expect(C.calls[0]).toEqual(['notifications.matrix', { audience: 'buyer' }]);
     expect(h).toMatch(/data-kv-event="payment.success" data-kv-locked="true"/);
-    const payCell = /data-kv-cell="payment.success::push"><input ([^>]*)\/>/.exec(h)![1];
-    expect(payCell).toContain('disabled=""'); expect(payCell).toContain('checked=""'); expect(payCell).not.toContain('name=');
+    // PC-56 NOTIFY-1c (founder D-10): a locked row has NO toggle at all (it was a disabled, checked box) — the channel is named, nothing to press
+    const payCell = /<span[^>]*data-kv-cell="payment.success::push"[^>]*>([^<]*)<\/span>/.exec(h)![1];
+    expect(payCell.length).toBeGreaterThan(0);
+    expect(h).not.toMatch(/data-kv-cell="payment.success::[a-z]+"><input/);
     expect(h).not.toMatch(/name="cell" value="payment.success::/);
     expect(text(h)).toContain(en['store4c.prefs.alwaysOn']); expect(text(h)).toContain(en['store4c.prefs.lockedSentence']);
   });

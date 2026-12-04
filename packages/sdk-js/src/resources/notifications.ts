@@ -9,6 +9,7 @@ import {
   TemplateOverrideFormInput, TemplateOverrideReview, TemplateSummary, TemplateView, TemplateSlot,
   BroadcastAct, BroadcastActs, BroadcastFormInput, BroadcastPage, BroadcastPreview, BroadcastRole, BroadcastView, ExportJob, TenantBroadcast,
   WhatsAppHub, WhatsAppOptinInput, WhatsAppOptinReview, WhatsAppOptinView,
+  UnsubscribeView, TenantSender, TenantSenderInput, TenantSenderList,
 } from '../types';
 
 export class NotificationsResource {
@@ -197,5 +198,32 @@ export class NotificationsResource {
   /** submit · approve · reject · withdraw · retire — with a reason, keyed; the server re-takes the verdict. */
   async templateAct(templateId: string, act: TemplateOverrideAct, body: { reason: string; versionId?: string }, idempotencyKey: string): Promise<{ templateId: string; act: TemplateOverrideAct; to: string | null }> {
     return (await this.http.request<{ templateId: string; act: TemplateOverrideAct; to: string | null }>('POST', `notifications/templates/${encodeURIComponent(templateId)}/acts/${encodeURIComponent(act)}`, { idempotencyKey, body })).data;
+  }
+
+  // --- PC-56 NOTIFY-1c (founder D-11) · THE ONE-CLICK UNSUBSCRIBE — public: the signed token from the email is the only credential ---
+  /** What the link would do and the person's current state (writes nothing). A refused token is a typed 400, an expired one 410. */
+  async unsubscribePreview(token: string, signal?: AbortSignal): Promise<UnsubscribeView> {
+    return (await this.http.request<UnsubscribeView>('GET', 'notifications/unsubscribe', { query: { t: token }, signal })).data;
+  }
+  /** Withdraw promotional email consent (replay-safe: a second press changes nothing). */
+  async unsubscribe(token: string): Promise<UnsubscribeView> {
+    return (await this.http.request<UnsubscribeView>('POST', 'notifications/unsubscribe', { query: { t: token }, body: {} })).data;
+  }
+  /** The landing page's Undo: grant it again. */
+  async unsubscribeUndo(token: string): Promise<UnsubscribeView> {
+    return (await this.http.request<UnsubscribeView>('POST', 'notifications/unsubscribe/undo', { query: { t: token }, body: {} })).data;
+  }
+
+  // --- PC-56 NOTIFY-1c (founder D-12) · THE TENANT'S OWN SENDER (tenant.settings; behind `tenant_own_sender` — 404 while it is off) ---
+  async senders(signal?: AbortSignal): Promise<TenantSenderList> {
+    return (await this.http.request<TenantSenderList>('GET', 'communication/senders', { signal })).data;
+  }
+  /** Register this cooperative's own email domain or SMS header — `pending` until verified (DKIM by the provider; an SMS header by two platform operators). */
+  async registerSender(input: TenantSenderInput, idempotencyKey: string): Promise<TenantSender> {
+    return (await this.http.request<TenantSender>('POST', 'communication/senders', { idempotencyKey, body: input })).data;
+  }
+  /** "Check now" — ask the provider whether the domain's DKIM records are published. */
+  async refreshSender(id: string): Promise<TenantSender> {
+    return (await this.http.request<TenantSender>('POST', `communication/senders/${encodeURIComponent(id)}/refresh`, { body: {} })).data;
   }
 }

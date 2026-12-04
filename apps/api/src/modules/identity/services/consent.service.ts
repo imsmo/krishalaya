@@ -1,6 +1,6 @@
 // modules/identity/services/consent.service.ts · DPDP consent capture (append-only).
 import { Inject, Injectable } from '@nestjs/common';
-import { UNIT_OF_WORK, UnitOfWork, SqlExecutor } from '../../../core/database/unit-of-work';
+import { UNIT_OF_WORK, UnitOfWork, SqlExecutor, TxContext } from '../../../core/database/unit-of-work';
 import { OUTBOX_WRITER, OutboxWriter } from '../../../core/outbox/outbox.writer';
 import { uuidv7 } from '../../../core/database/uuid.util';
 import { Consent } from '../domain/consent.entity';
@@ -33,6 +33,20 @@ export class ConsentService {
       await this.outbox.write(tx, { tenantId, aggregateType: 'user', aggregateId: userId, eventType: 'identity.consent_changed', payload: { v: 1, userId, purposeCode: dto.purposeCode, granted: dto.granted, version } });
     }, { userId });
     return { ok: true, version };
+  }
+  /**
+   * PC-56 NOTIFY-1c (founder D-11) · a consent decision taken through the signed one-click link in a promotional email (no session: the
+   * signed token IS the person's act). Recorded on the CALLER's transaction — the unsubscribe writes the consent, the preference rows, the
+   * audit row and the outbox event together — as an append-only row with channel `email_link` (0253). Not reachable from the public
+   * consent DTO: a client can never claim this channel. Idempotent by its caller (it records only a CHANGE of the latest decision).
+   */
+  async recordFromEmailLinkTx(tx: TxContext, tenantId: string, userId: string, purposeCode: string, granted: boolean): Promise<{ version: string }> {
+    const current = await this.repo.currentPublishedVersion(tx, purposeCode);
+    const version = current?.version ?? 'v1';
+    const c = Consent.record({ id: uuidv7(), userId, purposeCode, version, granted, channel: 'email_link', assistedBy: null, consentPurposeVersionId: current?.id ?? null });
+    await this.repo.record(tx, c);
+    await this.outbox.write(tx, { tenantId, aggregateType: 'user', aggregateId: userId, eventType: 'identity.consent_changed', payload: { v: 1, userId, purposeCode, granted, version } });
+    return { version };
   }
   list(tenantId: string, userId: string) { return this.repo.latestByUser(tenantId, userId); }
 

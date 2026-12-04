@@ -48,7 +48,7 @@ export default async function SettingsPage(props: { searchParams: Promise<{ ok?:
   return (
     <section>
       <h1>{t.t('settings.title')}</h1>
-      <p className="kv-muted">{t.t('settings.subtitle')} · <Link href="/settings/integrations">{t.t('integrations.title')} <DirArrow /></Link> · <Link href="/settings/developers/webhooks">{t.t('webhooks.title')} <DirArrow /></Link></p>
+      <p className="kv-muted">{t.t('settings.subtitle')} · <Link href="/settings/integrations">{t.t('integrations.title')} <DirArrow /></Link> · <Link href="/settings/developers/webhooks">{t.t('webhooks.title')} <DirArrow /></Link> · <Link href="/settings/senders">{t.t('senders.title')} <DirArrow /></Link></p>
       {okKey && <p className="kv-success" role="status">{t.t('settings.ok')}</p>}
       {errorKey && <p className="kv-error" role="alert">{t.t('settings.error')}: {errorKey}</p>}
 

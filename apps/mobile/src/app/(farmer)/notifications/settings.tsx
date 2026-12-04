@@ -16,10 +16,10 @@ import type { NotificationPreference } from '@krishalaya/sdk-js';
 import { Button, Card, EmptyState, Input, ScreenScaffold, SkeletonCard, Toggle, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';
-import { getPreferences, setPreferences, getQuietHours, setQuietHours } from '../../../features/notifications/notifications.api';
+import { getPreferences, setPreferences, getQuietHours, setQuietHours, getMatrix } from '../../../features/notifications/notifications.api';
 import { hhmmToMinutes } from '../../../core/push/quiet-hours';
 import { setQuietWindow } from '../../../core/push/push';
-import { groupByEvent, eventCategory, eventIcon, channelIcon, enabledChannels, humanizeCode, type NotifCategory } from '../../../features/notifications/notif-prefs';
+import { groupByEvent, eventCategory, eventIcon, channelIcon, enabledChannels, humanizeCode, lockedRows, lockReasonKey, switchablePrefs, type LockedRow, type NotifCategory } from '../../../features/notifications/notif-prefs';
 
 const CATEGORY_ORDER: NotifCategory[] = ['money', 'mandi', 'other'];
 const KNOWN_CHANNELS = ['push', 'sms', 'email'];
@@ -28,6 +28,7 @@ export default function NotificationSettings() {
   const { t } = useTranslation();
   const enabled = useFlag('notifications');
   const [prefs, setPrefs] = useState<NotificationPreference[]>([]);
+  const [locked, setLocked] = useState<LockedRow[]>([]); // PC-56 NOTIFY-1c (D-10) · always-on rows, no toggle
   const [loading, setLoading] = useState(true);
   const [errored, setErrored] = useState(false);
   const [from, setFrom] = useState(''); const [to, setTo] = useState('');
@@ -37,8 +38,9 @@ export default function NotificationSettings() {
   const load = useCallback(async () => {
     setLoading(true); setErrored(false);
     try {
-      const [p, q] = await Promise.all([getPreferences(), getQuietHours()]);
+      const [p, q, m] = await Promise.all([getPreferences(), getQuietHours(), getMatrix()]);
       setPrefs(p);
+      setLocked(lockedRows(m));
       if (q) { setFrom(q.starts); setTo(q.ends); }
     } catch { setErrored(true); }
     finally { setLoading(false); }
@@ -68,7 +70,7 @@ export default function NotificationSettings() {
 
   if (!enabled) return <ScreenScaffold title={t('notifications.settings')}><EmptyState title={t('notifications.unavailable')} /></ScreenScaffold>;
 
-  const groups = groupByEvent(prefs);
+  const groups = groupByEvent(switchablePrefs(prefs, locked));
 
   return (
     <ScreenScaffold title={t('notifications.settings')} scroll>
@@ -107,6 +109,24 @@ export default function NotificationSettings() {
               </View>
             );
           })}
+
+          {locked.length > 0 ? (
+            <View testID="prefs-locked">
+              <Text style={styles.section}>{t('notifPrefs.alwaysOn.title')}</Text>
+              {locked.map((r) => (
+                <Card key={r.eventCode}>
+                  <View style={styles.eventHead} testID={`prefs-locked-${r.eventCode}`}>
+                    <Text style={styles.eventIcon}>{eventIcon(r.eventCode)}</Text>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.eventTitle}>{r.name}</Text>
+                      <Text style={styles.eventSummary}>{t(lockReasonKey(r.reason))}</Text>
+                      {r.channels.length ? <Text style={styles.eventSummary}>{r.channels.map(channelLabel).join(' · ')}</Text> : null}
+                    </View>
+                  </View>
+                </Card>
+              ))}
+            </View>
+          ) : null}
 
           <Text style={styles.section}>{t('notifPrefs.channels.title')}</Text>
           <Card>

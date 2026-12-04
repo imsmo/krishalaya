@@ -26,6 +26,9 @@ jest.mock('expo-router', () => {
 jest.mock('../../../core/flags/useFlag', () => ({ useFlag: () => true }));
 jest.mock('../../../core/auth/auth.store', () => ({ useAuth: () => ({ state: { status: 'authenticated' } }) }));
 jest.mock('../../../core/push/push', () => ({ startPush: jest.fn(async () => () => {}) }));
+// PC-56 NOTIFY-1c · every layout now carries the inbox tab, whose badge asks the server's bell (features/notifications/inbox.api → the API
+// client, which needs EXPO_PUBLIC_API_URL at import). Stub the bell; this spec is about the scene background, not the badge.
+jest.mock('../../../features/notifications/inbox.api', () => ({ inboxBell: jest.fn(async () => null) }));
 
 describe('TSC-1 · role tab layouts — the scene background reaches the navigator', () => {
   beforeEach(() => { mockTabsProps.length = 0; });

@@ -5172,5 +5172,20 @@
   "system.language.draftTag": "(machine draft)",
   "system.language.restart.toArabic": "Close and reopen Krishalaya to switch to Arabic.",
   "system.language.restart.toOther": "Close and reopen Krishalaya to switch to {language}.",
-  "system.language.sub.ar": "Arabic · not yet reviewed"
+  "system.language.sub.ar": "Arabic · not yet reviewed",
+  "inbox.tab": "Inbox",
+  "inbox.title": "Inbox",
+  "inbox.detailTitle": "Notice",
+  "inbox.unavailable": "The inbox is not available right now.",
+  "inbox.error": "We could not load your inbox.",
+  "inbox.empty": "You are all caught up.",
+  "inbox.more": "Load more",
+  "inbox.markAllRead": "Mark all read",
+  "inbox.unreadLabel": "Unread: {title}",
+  "inbox.notFound": "This notice is no longer in your inbox.",
+  "notifPrefs.alwaysOn.title": "Always on",
+  "notifPrefs.alwaysOn.money": "Always on — about your own money",
+  "notifPrefs.alwaysOn.order": "Always on — about your own orders",
+  "notifPrefs.alwaysOn.security": "Always on — about your own account",
+  "notifPrefs.alwaysOn.other": "Always on"
 }

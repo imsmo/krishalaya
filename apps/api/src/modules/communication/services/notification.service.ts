@@ -51,6 +51,13 @@ import { DISPATCH_LEASE_MS } from '../repositories/notification.repository';
 import { NotificationEvent } from '../domain/notification-event.entity';
 import { BROADCAST_EVENT } from '../repositories/broadcast.repository';
 import { SqlExecutor } from '../../../core/database/unit-of-work';
+// PC-56 NOTIFY-1c · the email's links (D-11: one-click unsubscribe on PROMOTIONAL only; "manage notifications" on every other) and the
+// tenant's own verified sender (D-12, behind `tenant_own_sender`).
+import { EmailLinkConfig, emailLinksFor } from '../domain/unsubscribe-token';
+import { useTenantSender } from '../domain/tenant-sender.state';
+import { TenantSenderRepository } from '../repositories/tenant-sender.repository';
+import { UiMessageRepository } from '../../../core/i18n/ui-message.repository';
+import { pickLang } from '../../../core/i18n/lang-map';
 
 /** STORE-4c · D2: the consent purpose a PROMOTIONAL notice requires (seed 0006's `marketing`). */
 export const PROMOTIONAL_CONSENT_PURPOSE = 'marketing';
@@ -79,6 +86,10 @@ export interface FanoutInput {
 export const ROUTINE_FANOUT_FLAG = 'notification_routine_single_channel';
 /** PC-56 NOTIFY-1a (survey F-5, 0251) · the per-channel DELIVERY kill-switches, OFF by default (Law 10). OFF ⇒ the channel's row is written
  *  `suppressed · channel_off` and nothing is sent on it. `communication` is not a delivery switch (survey C-1). */
+/** PC-56 NOTIFY-1c (founder D-12, 0253) · the dispatch job uses a tenant's OWN verified sender only for a tenant this flag is ON for. */
+export const TENANT_OWN_SENDER_FLAG = 'tenant_own_sender';
+/** PC-56 NOTIFY-1c · the email-link config (AppConfig.notifyLinks), injectable so a spine built by hand can carry it. */
+export const NOTIFY_EMAIL_LINKS = Symbol('NOTIFY_EMAIL_LINKS');
 export const CHANNEL_DELIVERY_FLAGS: Readonly<Partial<Record<NotifChannel, string>>> = { sms: 'notify_sms', email: 'notify_email' };
 
 /** PC-56 NOTIFY-1b · one leased send, prepared in the claiming transaction and carried OUT of it to the provider. */
@@ -119,6 +130,11 @@ export class NotificationService {
     @Optional() @Inject(CHANNEL_ROUTER) private readonly router?: ChannelRouter | null,
     @Optional() @Inject(SMS_BUDGET) private readonly budget?: SmsBudgetGate | null,
     @Optional() @Inject(OPS_NOTICES) private readonly ops?: OpsNoticeSink | null,
+    // PC-56 NOTIFY-1c. Optional ONLY for the hand-built spines in older specs. ABSENT links = no link on a transactional email and a
+    // promotional email REFUSED (never sent without a working unsubscribe); ABSENT senders = the platform sender always.
+    @Optional() @Inject(NOTIFY_EMAIL_LINKS) private readonly links?: EmailLinkConfig | null,
+    @Optional() private readonly senders?: TenantSenderRepository | null,
+    @Optional() private readonly uiMessages?: UiMessageRepository | null,
   ) {}
   private now(): Date { return this.clock ? this.clock() : new Date(); }
 
@@ -365,6 +381,10 @@ export class NotificationService {
     if (!template) return settle(() => n.markFailed('no_template'));
     const contact = await this.notifications.contactFor(tx, p.userId);
     const rendered = template.render(p.payload);
+    const catalogued = await this.events.getByCode(p.eventCode, tx);
+    // D-12 · the tenant's OWN sender: verified AND `tenant_own_sender` ON for this tenant — else the platform sender (D-2). Read once here.
+    const own = p.tenantId && this.senders && (route.channel === 'email' || route.channel === 'sms')
+      ? await this.tenantSenderFor(tx, p.tenantId, route.channel) : null;
     let reservation: SmsReservation | null = null;
     let sms: OutboundSms | undefined; let email: OutboundEmail | undefined;
     if (route.channel === 'sms') {
@@ -372,28 +392,58 @@ export class NotificationService {
       if (route.sender.requiresTemplateRef && !template.providerTemplateRef) return settle(() => n.markFailed('no_template'));
       // D-7 / D-8 · THE DAILY SMS BUDGET. A notice past the cap (or with no price set) is `suppressed`, never sent; a code or a security
       // notice is sent past it. ABSENT gate = refused (fail closed — never "unmetered").
-      const event = await this.events.getByCode(p.eventCode, tx);
       const decision = this.budget
-        ? await this.budget.reserve({ cls: event?.smsBudgetClass ?? 'notice', text: rendered.body, at: now })
+        ? await this.budget.reserve({ cls: catalogued?.smsBudgetClass ?? 'notice', text: rendered.body, at: now })
         : { kind: 'refuse' as const, reason: 'budget' as const };
       if (decision.kind === 'refuse') { this.metrics.inc('comm.sms_budget_refused', { reason: decision.reason }); return settle(() => n.markSuppressed(decision.reason, null)); }
       reservation = decision.reservation;
-      sms = { idempotencyKey: n.id, to: contact.phone, templateRef: template.providerTemplateRef ?? '', variables: template.variables(p.payload) };
+      sms = { idempotencyKey: n.id, to: contact.phone, templateRef: template.providerTemplateRef ?? '', variables: template.variables(p.payload),
+        ...(own?.smsHeader ? { senderId: own.smsHeader } : {}) };
     } else {
       if (!contact?.email) return settle(() => n.markFailed('no_address'));
       if (!contact.emailVerified) return settle(() => n.markFailed('unverified_address'));
       const hash = this.router!.hashEmail(contact.email);
       const sup = await tx.query(`SELECT 1 FROM email_suppressions WHERE address_hash = $1`, [hash]);
       if ((sup.rows ?? []).length > 0) return settle(() => n.markSuppressed('address_suppressed', null));
-      const fromName = this.router!.fromName(await this.notifications.tenantDisplayName(tx, p.tenantId));
-      email = { idempotencyKey: n.id, to: contact.email, fromName, subject: rendered.subject ?? '', body: rendered.body,
-        tags: { notification_id: n.id, event: p.eventCode } };
+      // D-11 · ONLY a promotional email carries the one-click unsubscribe (link + RFC 8058 headers); every other email carries the
+      // "manage notifications" link. A promotional email that cannot carry a working unsubscribe is never sent.
+      const links = this.links
+        ? emailLinksFor(catalogued?.priority ?? 'informational', this.links, { userId: p.userId, tenantId: p.tenantId, lang: p.languageCode ?? 'en', now })
+        : (catalogued?.priority === 'promotional' ? { kind: 'refused' as const } : { kind: 'transactional_unlinked' as const, headers: [] as [] });
+      if (links.kind === 'refused') { this.metrics.inc('comm.promotional_email_refused', { reason: 'no_unsubscribe' }); return settle(() => n.markFailed('channel_unavailable')); }
+      const footer = 'footerKey' in links ? await this.footerLine(tx, links.footerKey, p.languageCode ?? 'en', links.url) : null;
+      const fromName = own?.fromAddress ? own.displayName : this.router!.fromName(await this.notifications.tenantDisplayName(tx, p.tenantId));
+      email = { idempotencyKey: n.id, to: contact.email, fromName, subject: rendered.subject ?? '', body: footer ? `${rendered.body}\n\n--\n${footer}` : rendered.body,
+        tags: { notification_id: n.id, event: p.eventCode },
+        ...(own?.fromAddress ? { fromAddress: own.fromAddress } : {}),
+        ...(links.headers.length > 0 ? { headers: links.headers } : {}) };
     }
     n.reopenForDecision();
     n.beginAttempt();
     n.lease(new Date(now.getTime() + DISPATCH_LEASE_MS));
     await this.notifications.updateDispatched(tx, n);
     return { kind: 'send', id: n.id, createdAt: p.createdAt as Date, attempts: n.attempts, route, sms, email, reservation };
+  }
+
+  /** D-12 · this tenant's verified sender on a channel, only while `tenant_own_sender` is ON for the tenant (the router's rule, one place:
+   *  `useTenantSender`). Returns the From / header to use, or null for the platform sender. */
+  private async tenantSenderFor(tx: TxContext, tenantId: string, channel: 'email' | 'sms'): Promise<{ fromAddress: string | null; displayName: string; smsHeader: string | null } | null> {
+    const flagOn = await this.flags.isEnabled(TENANT_OWN_SENDER_FLAG, { tenantId }).catch(() => false);
+    if (!flagOn) return null;
+    const s = await this.senders!.verifiedFor(tx, tenantId, channel);
+    if (!useTenantSender(s, flagOn)) return null;
+    this.metrics.inc('comm.dispatch.tenant_sender', { channel });
+    return {
+      fromAddress: s!.channel === 'email' && s!.fromDomain && s!.fromLocalPart ? `${s!.fromLocalPart}@${s!.fromDomain}` : null,
+      displayName: s!.displayName.replace(/[\r\n"<>]/g, ' ').trim(),
+      smsHeader: s!.channel === 'sms' ? s!.smsHeader : null,
+    };
+  }
+
+  /** D-11 · the footer line in the email's language (`ui_messages`, 0253); the URL alone when the words are unreadable (never no link). */
+  private async footerLine(tx: TxContext, key: string, lang: string, url: string): Promise<string> {
+    const words = this.uiMessages ? await this.uiMessages.mapsUnder(key, tx).then((m) => m.get(key) ?? null).catch(() => null) : null;
+    return words ? pickLang(words, lang).replace('{url}', url) : url;
   }
 
   /** The provider call — never inside a transaction. A sender never throws (it classifies); anything that does is transient. */

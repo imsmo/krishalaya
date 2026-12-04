@@ -53,7 +53,7 @@ class CapturingPush implements PushSender {
   async send(msg: PushMessage) { this.sent.push(msg); return { sent: msg.tokens.length, invalidTokens: [] }; }
 }
 
-const EVENT = 'order.confirmed';            // important, opt-out-able, default channels push · sms · inapp
+const EVENT = 'order.confirmed';            // important, default channels push · sms · inapp. PC-56 NOTIFY-1c: opt-out-LOCKED since 0253 (own_order), and still a tenant may WORD it (253.7)
 const BODY_GU = 'આનંદ FPO: તમારો ઓર્ડર {{orderNo}} કન્ફર્મ થયો — પિકઅપ વંથલી MCC';
 
 run('TENANT-8a · the override (integration, real Postgres + RLS as kv_app)', () => {
@@ -249,7 +249,9 @@ run('TENANT-8a · the override (integration, real Postgres + RLS as kv_app)', ()
     expect(b.summary.whatsappServing).toBe(0);
     expect(a.summary.overridesServing).toBe(1);
     expect(a.summary.versionsAtProvider).toBe(1);
-    expect(a.summary.lockedEvents).toBe((await admin.query(`SELECT count(*)::int n FROM notification_events WHERE deleted_at IS NULL AND (user_can_opt_out=false OR priority='critical')`)).rows[0].n);
+    // PC-56 NOTIFY-1c (0253 · 253.7, founder D-10): an own_order lock is about the member's opt-out, not the wording — it is not security
+    // copy (the trigger, the review and this count agree), so the live query excludes `opt_out_lock_class = 'own_order'`.
+    expect(a.summary.lockedEvents).toBe((await admin.query(`SELECT count(*)::int n FROM notification_events WHERE deleted_at IS NULL AND (priority='critical' OR (user_can_opt_out=false AND opt_out_lock_class IS DISTINCT FROM 'own_order'))`)).rows[0].n);
     // Keyset: the second page starts strictly after the first page's last slot.
     const p1 = await svc.index(tenantA, checkerActor, { limit: 5 });
     const p2 = await svc.index(tenantA, checkerActor, { limit: 5, cursor: (() => { const l = p1.items[4]; return { e: l.eventCode, c: l.channel, l: l.languageCode }; })() });
