@@ -706,6 +706,10 @@ export interface OrderTracking {
   shipment: TrackingShipment | null;
   shipmentEvents: ShipmentEventPoint[];
 }
+/** NOTIFY-1a — the buyer's delivery code (`GET orders/:id/delivery-code`; the order's own BUYER only, `logistics` flag ON, `no-store`).
+ *  `deliveryCode` is a 6-digit string ONLY while the shipment is out for delivery; null otherwise. Never log it, never cache it. */
+export type OrderDeliveryCodeState = 'out_for_delivery' | 'code_unavailable' | 'not_out_for_delivery' | 'no_shipment';
+export interface OrderDeliveryCode { deliveryCode: string | null; state: OrderDeliveryCodeState; computedAt: string; }
 
 // --- reviews (module 5) ---
 export interface ReviewSummary { averageStars: number; count: number; }

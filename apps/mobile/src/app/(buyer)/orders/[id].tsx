@@ -2,6 +2,8 @@
 // features/orders.getOrder + money breakdown (Law 2), driven by the PURE nextActions(status,'buyer'). Buyer
 // transitions (cancel/complete) are real idempotent calls (server is the authority — a 409/403 is shown, never
 // bypassed); track pushes the shipment timeline. Behind `buyer_app`. Degrade-never-die.
+// NOTIFY-1a: "Your delivery code" card ONLY while the buyer's delivery-code read returns a 6-digit code (out for delivery) —
+// read live after the order (never cached, never logged); any failure → no card, the rest of the screen unchanged.
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Alert, Pressable } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -10,7 +12,7 @@ import { SdkError } from '@krishalaya/sdk-js';
 import { Button, Card, EmptyState, MoneyText, StatusPill, ScreenScaffold, SkeletonCard, Icon, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';
-import { getOrder, completeOrder, cancelOrder } from '../../../features/orders/orders.api';
+import { getOrder, completeOrder, cancelOrder, getOrderDeliveryCode } from '../../../features/orders/orders.api';
 import { nextActions, orderStatusTone, type OrderAction } from '../../../features/orders/order-status';
 import { isolate } from '../../../core/i18n/bidi';
 
@@ -26,11 +28,14 @@ export default function BuyerOrderDetail() {
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState<OrderAction | null>(null);
+  const [deliveryCode, setDeliveryCode] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     if (!id) return;
     setLoading(true); setFailed(false);
     const o = await getOrder(id); setOrder(o); setFailed(!o); setLoading(false);
+    // NOTIFY-1a: best-effort, after the order; null on anything (no card)
+    setDeliveryCode(o ? await getOrderDeliveryCode(id) : null);
   }, [id]);
   useEffect(() => { if (enabled) load(); }, [enabled, load]);
 
@@ -86,6 +91,13 @@ export default function BuyerOrderDetail() {
               </View>
             ))}
           </Card>
+          {deliveryCode ? (
+            <Card style={{ marginTop: space[3] }} testID="delivery-code-card">
+              <Text style={styles.codeTitle} accessibilityRole="header">{t('orders.deliveryCode.title')}</Text>
+              <Text style={styles.code} selectable>{isolate(deliveryCode, lang)}</Text>
+              <Text style={styles.codeShare}>{t('orders.deliveryCode.share')}</Text>
+            </Card>
+          ) : null}
           <Card style={{ marginTop: space[3] }}>
             <Row label={t('orders.subtotal')} minor={order.subtotalMinor} cc={order.currencyCode} lang={lang} />
             <Row label={t('orders.delivery')} minor={order.deliveryFeeMinor} cc={order.currencyCode} lang={lang} />
@@ -128,4 +140,7 @@ const styles = StyleSheet.create({
   brLabel: { fontFamily: font.body, fontSize: font.size.md, color: color.ink500 },
   brLabelStrong: { color: color.ink800, fontWeight: font.weight.semibold },
   actions: { marginTop: space[4], gap: space[3] },
+  codeTitle: { fontFamily: font.body, fontSize: font.size.md, fontWeight: font.weight.semibold, color: color.ink800 },
+  code: { fontFamily: font.body, fontSize: 36, fontWeight: font.weight.bold, letterSpacing: 6, color: color.ink900, marginVertical: space[2], fontVariant: ['tabular-nums'] },
+  codeShare: { fontFamily: font.body, fontSize: font.size.md, color: color.ink700 },
 });

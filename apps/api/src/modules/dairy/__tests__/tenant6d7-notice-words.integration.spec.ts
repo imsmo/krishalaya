@@ -21,6 +21,8 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
+import { fanoutKeyOf } from '../../communication/domain/delivery-log';
+import { allowDeliveryChannels } from '../../../../test/helpers/delivery-channels';
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
 import { ShardRouter } from '../../../core/sharding/shard-router';
@@ -59,9 +61,13 @@ run('PC-56 TENANT-6d-7 · the words that never arrived (integration, real Postgr
   // union with migrant families, and the case a single `languageCode` per fan-out cannot serve.
   const gujarati = randomUUID(); const hindi = randomUUID(); const english = randomUUID();
 
+  let restoreChannels: (() => Promise<void>) | undefined;
   beforeAll(async () => {
     admin = new Pool({ connectionString: ADMIN_URL ?? APP_URL });
     await makeTenant(admin, tenantA, 'A');
+    // PC-56 NOTIFY-1a: this suite asserts the SMS leg's own outcome (`failed · no_template`, 6c-2's DLT ruling) — the SEND path —
+    // so `notify_sms` (shipped OFF) is allow-listed for its tenant and restored in afterAll.
+    restoreChannels = await allowDeliveryChannels(admin, [tenantA]);
     for (const u of [gujarati, hindi, english]) await makeUser(admin, u);
     await admin.query(`UPDATE users SET language_code='gu' WHERE id=$1`, [gujarati]);
     await admin.query(`UPDATE users SET language_code='hi' WHERE id=$1`, [hindi]);
@@ -85,20 +91,24 @@ run('PC-56 TENANT-6d-7 · the words that never arrived (integration, real Postgr
     ui = new UiMessageRepository(replica as never);
   });
 
-  afterAll(async () => { await pools?.onModuleDestroy?.(); await admin?.end(); });
+  afterAll(async () => { await restoreChannels?.(); await pools?.onModuleDestroy?.(); await admin?.end(); });
 
   const registerDevice = (userId: string) => admin.query(
     `INSERT INTO push_devices (user_id, platform, token, is_active) VALUES ($1,'android',$2,true)
      ON CONFLICT (token) DO NOTHING`, [userId, `tok-${randomUUID()}`]);
 
+  // PC-56 NOTIFY-1a: the fan-out now persists only the event's declared variables (+ structural keys and ids), so a test-only
+  // `dedupe` key no longer rides on `notifications.payload`. The rows of one fan-out are found by their delivery instance instead:
+  // `fanout_key = fanoutKeyOf(dedupeKey, user)` — exactly what the spine writes, and no wider.
   const bodiesFor = async (dedupeKey: string) => {
+    const users = (await admin.query<{ user_id: string }>(`SELECT DISTINCT user_id FROM notifications WHERE tenant_id = $1`, [tenantA])).rows.map((u) => u.user_id);
     const r = await admin.query<{ user_id: string; channel: string; language_code: string; status: string; payload: Record<string, unknown>; template_body: string | null }>(
       `SELECT n.user_id, n.channel, n.language_code, n.status, n.payload,
               v.body AS template_body
          FROM notifications n
          LEFT JOIN notification_template_versions v ON v.id = n.template_version_id
-        WHERE n.tenant_id = $1 AND n.payload->>'dedupe' = $2
-        ORDER BY n.user_id, n.channel`, [tenantA, dedupeKey]);
+        WHERE n.tenant_id = $1 AND n.fanout_key = ANY($2::text[])
+        ORDER BY n.user_id, n.channel`, [tenantA, users.map((u) => fanoutKeyOf(dedupeKey, u))]);
     return r.rows;
   };
 

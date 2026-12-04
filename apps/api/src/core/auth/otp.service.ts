@@ -132,7 +132,12 @@ export class OtpService {
 export const OTP_SERVICE = Symbol('OTP_SERVICE');
 
 /** Context for an OTP send — real (DLT) providers template on `code`; never log it. */
-export interface SmsOtpContext { code: string; ttlMin: number; purpose: 'login' | 'change_phone' | 'slot_proposal' | 'parcel_handover' | 'parcel_collect'; locale?: string }
+/** Every purpose an OTP-class SMS is sent for. PC-56 NOTIFY-1a: + `parcel_delivery` (the buyer's delivery code) and `parcel_pickup` (the
+ *  seller's pickup code) — each needs its OWN DLT template under MSG91 (sms.msg91.ts `resolveMsg91TemplateId`, F-11), so a buyer at the door
+ *  never reads the sign-in wording. */
+export const OTP_PURPOSES = ['login', 'change_phone', 'slot_proposal', 'parcel_handover', 'parcel_collect', 'parcel_delivery', 'parcel_pickup'] as const;
+export type OtpPurpose = (typeof OTP_PURPOSES)[number];
+export interface SmsOtpContext { code: string; ttlMin: number; purpose: OtpPurpose; locale?: string }
 
 /**
  * A pluggable SMS sender. `send` delivers a pre-rendered message (used for dev/noop and free-text providers).

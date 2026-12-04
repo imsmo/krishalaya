@@ -4,6 +4,8 @@ const en = {
   'sms.otp_slots': 'Krishalaya code: {code} to answer the pickup windows your cooperative proposed (valid {minutes} min). Do not share.',
   'sms.otp_handover': 'Krishalaya code: {code}. Read it to the driver ONLY once the parcel is in your hands at the drop point (valid {minutes} min).',
   'sms.otp_collect': 'Krishalaya code: {code}. Read it to the drop point ONLY when you collect your parcel (valid {minutes} min).',
+  'sms.otp_delivery': 'Your Krishalaya delivery code is {code}. Share it only with the rider at your door.',
+  'sms.otp_pickup': 'Your Krishalaya pickup code is {code}. Share it only with the driver who collects your goods.',
   'error.BAD_REQUEST': 'Bad request',
   'error.VALIDATION_FAILED': 'Some details are not valid. Please check and try again.',
   'error.UNAUTHORIZED': 'Please sign in to continue.',

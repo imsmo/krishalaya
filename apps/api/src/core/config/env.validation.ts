@@ -101,6 +101,15 @@ export const EnvSchema = z.object({
   MSG91_OTP_TEMPLATE_ID_HI: z.string().prefault(''),
   MSG91_OTP_TEMPLATE_ID_GU: z.string().prefault(''),
   MSG91_OTP_TEMPLATE_ID_EN: z.string().prefault(''),
+  // PC-56 NOTIFY-1a (F-11) · one DLT template PER OTP PURPOSE (DLT scrubs the exact wording). Unset ⇒ outside production the sign-in template
+  // stands in; in production the send is refused, and a missing PARCEL_DELIVERY id refuses boot (assertProductionSecurity) because the
+  // buyer's delivery code rides it (logistics ON at Stage 1, founder D-6). Values are DLT ids registered by the founder — never committed.
+  MSG91_TEMPLATE_ID_CHANGE_PHONE: z.string().prefault(''),
+  MSG91_TEMPLATE_ID_SLOT_PROPOSAL: z.string().prefault(''),
+  MSG91_TEMPLATE_ID_PARCEL_HANDOVER: z.string().prefault(''),
+  MSG91_TEMPLATE_ID_PARCEL_COLLECT: z.string().prefault(''),
+  MSG91_TEMPLATE_ID_PARCEL_DELIVERY: z.string().prefault(''),
+  MSG91_TEMPLATE_ID_PARCEL_PICKUP: z.string().prefault(''),
   MSG91_BASE_URL: z.string().prefault('https://control.msg91.com'),
   TWILIO_ACCOUNT_SID: z.string().prefault(''),
   TWILIO_AUTH_TOKEN: z.string().prefault(''),

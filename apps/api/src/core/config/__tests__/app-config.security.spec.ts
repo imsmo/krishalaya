@@ -23,6 +23,7 @@ const SECURE_RAW: Record<string, string> = {
   MSG91_AUTH_KEY: 'msg91-live-auth-key',
   MSG91_OTP_TEMPLATE_ID: '64a1b2c3template',
   MSG91_SENDER_ID: 'KRSHVR',
+  MSG91_TEMPLATE_ID_PARCEL_DELIVERY: '64a1b2c3delivery',   // PC-56 NOTIFY-1a: the delivery-code DLT template (logistics can be ON)
   EKYC_PROVIDER_KIND: 'digilocker',                 // sandbox is forbidden in prod (fixed-OTP backdoor)
   EKYC_PROVIDER_URL: 'https://ekyc.provider.example.com',
   EKYC_PROVIDER_API_KEY: 'ekyc-live-strong-api-key-0123456789',
@@ -105,6 +106,8 @@ describe('AppConfig.collectProductionProblems (fail-closed)', () => {
     ['masking provider without secret', { MASKING_PROVIDER_URL: 'https://mask.example.com', MASKING_WEBHOOK_SECRET: undefined }, /MASKING_WEBHOOK_SECRET/],
     ['SMS provider noop in prod', { SMS_PROVIDER: 'noop' }, /SMS_PROVIDER must be/],
     ['MSG91 without template', { SMS_PROVIDER: 'msg91', MSG91_OTP_TEMPLATE_ID: undefined }, /MSG91_/],
+    ['MSG91 without the delivery-code template (NOTIFY-1a, D-5)', { MSG91_TEMPLATE_ID_PARCEL_DELIVERY: undefined }, /MSG91_TEMPLATE_ID_PARCEL_DELIVERY/],
+    ['MSG91 with a placeholder delivery-code template (NOTIFY-1a, D-5)', { MSG91_TEMPLATE_ID_PARCEL_DELIVERY: 'placeholder-register-on-dlt' }, /MSG91_TEMPLATE_ID_PARCEL_DELIVERY/],
     ['Twilio without creds', { SMS_PROVIDER: 'twilio', TWILIO_ACCOUNT_SID: undefined }, /TWILIO_/],
     ['eKYC sandbox in prod (fixed-OTP backdoor)', { EKYC_PROVIDER_KIND: 'sandbox' }, /EKYC_PROVIDER_KIND must be a real provider/],
     ['eKYC real provider without url/key', { EKYC_PROVIDER_URL: undefined, EKYC_PROVIDER_API_KEY: undefined }, /EKYC_PROVIDER_URL \+ strong EKYC_PROVIDER_API_KEY/],
@@ -127,6 +130,12 @@ describe('AppConfig.collectProductionProblems (fail-closed)', () => {
     const problems = AppConfig.collectProductionProblems(envWith(overrides));
     expect(problems.length).toBeGreaterThan(0);
     expect(problems.join('; ')).toMatch(pattern as RegExp);
+  });
+
+  // PC-56 NOTIFY-1a: the delivery-code template rule is an MSG91 rule — a Twilio deployment sends free text and needs no DLT id.
+  it('the delivery-code template rule applies to MSG91 only', () => {
+    const problems = AppConfig.collectProductionProblems(envWith({ SMS_PROVIDER: 'twilio', TWILIO_ACCOUNT_SID: 'AC0000', TWILIO_AUTH_TOKEN: 'tok-0000', TWILIO_FROM: 'MG0000', MSG91_TEMPLATE_ID_PARCEL_DELIVERY: undefined }));
+    expect(problems.join('; ')).not.toMatch(/MSG91_TEMPLATE_ID_PARCEL_DELIVERY/);
   });
 
   it('JOBS_ENABLED=false skips the jobs kv_relay check even with a kv_app JOBS_DATABASE_URL', () => {

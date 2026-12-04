@@ -17,6 +17,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
+import { allowDeliveryChannels } from '../../../../test/helpers/delivery-channels';
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
 import { ShardRouter } from '../../../core/sharding/shard-router';
@@ -76,10 +77,13 @@ run('TENANT-8a · the override (integration, real Postgres + RLS as kv_app)', ()
   }
   const pgCode = async (p: Promise<unknown>) => { try { await p; return 'ok'; } catch (e) { return (e as { code?: string }).code ?? String(e); } };
 
+  let restoreChannels: (() => Promise<void>) | undefined;
   beforeAll(async () => {
     admin = new Pool({ connectionString: ADMIN_URL ?? APP_URL });
     app = new Pool({ connectionString: APP_URL });
     await makeTenant(admin, tenantA, 'Anand FPO'); await makeTenant(admin, tenantB, 'B');
+    // PC-56 NOTIFY-1a: this suite's subject is the SMS send path — `notify_sms` (shipped OFF) is allow-listed for its tenants
+    restoreChannels = await allowDeliveryChannels(admin, [tenantA, tenantB]);
     for (const u of [author, checker, memberA, memberB, agentActor.userId]) await makeUser(admin, u);
     await admin.query(`UPDATE users SET full_name = 'Kavita Author' WHERE id = $1`, [author]);
     await admin.query(`UPDATE users SET full_name = 'Rajesh Checker' WHERE id = $1`, [checker]);
@@ -102,7 +106,7 @@ run('TENANT-8a · the override (integration, real Postgres + RLS as kv_app)', ()
       events, templates, new NotificationPreferenceRepository(replica as any), new QuietHoursRepository(replica as any), new NotificationRepository(replica as any),
       new FlagsService(pools, new InMemoryCacheService()), middayIst);
   }, 60000);
-  afterAll(async () => { await pools?.onModuleDestroy(); await app?.end(); await admin?.end(); });
+  afterAll(async () => { await restoreChannels?.(); await pools?.onModuleDestroy(); await app?.end(); await admin?.end(); });
 
   const form = (over: Record<string, string> = {}) => ({ eventCode: EVENT, channel: 'push', languageCode: 'gu', body: BODY_GU, reason: 'our pickup point, in Gujarati', ...over });
 

@@ -5,7 +5,7 @@
 // is NEVER logged.
 import { Logger } from '@nestjs/common';
 import { ResilienceService } from '../resilience/resilience.service';
-import { SmsSender, SmsOtpContext } from './otp.service';
+import { SmsSender, SmsOtpContext, OtpPurpose } from './otp.service';
 
 const DEP = 'sms';
 
@@ -16,7 +16,29 @@ export interface Msg91Config {
   /** Optional per-locale DLT template ids (DLT approves each language's exact text separately). A locale not
    *  present here falls back to `otpTemplateId`. */
   otpTemplateIdByLocale?: Record<string, string>;
+  /** PC-56 NOTIFY-1a (F-11) · the DLT template per OTP PURPOSE (`MSG91_TEMPLATE_ID_<PURPOSE>`). DLT scrubs the exact wording, so a parcel
+   *  code sent under the sign-in template reads "your login code" to a villager at the door. A purpose present here wins over the
+   *  sign-in template; see `resolveMsg91TemplateId`. */
+  templateIdByPurpose?: Partial<Record<OtpPurpose, string>>;
+  /** Outside production only: a purpose with no template of its own falls back to the sign-in template (so dev/staging keep working
+   *  before the DLT registration exists). In production a missing purpose template REFUSES the send rather than send the wrong words. */
+  allowLoginTemplateFallback?: boolean;
   baseUrl: string;
+}
+
+/** The two purposes that ARE sign-in class: they go out under the sign-in template (per locale) by design. */
+const LOGIN_CLASS: ReadonlySet<OtpPurpose> = new Set<OtpPurpose>(['login', 'change_phone']);
+
+/** PURE · which DLT template id an OTP of this purpose and locale is sent under (F-11). Throws — naming the purpose, never the code or
+ *  the phone — when production has no template for a non-sign-in purpose. */
+export function resolveMsg91TemplateId(cfg: Pick<Msg91Config, 'otpTemplateId' | 'otpTemplateIdByLocale' | 'templateIdByPurpose' | 'allowLoginTemplateFallback'>, ctx: Pick<SmsOtpContext, 'purpose' | 'locale'>): string {
+  const own = cfg.templateIdByPurpose?.[ctx.purpose];
+  if (own) return own;
+  if (!LOGIN_CLASS.has(ctx.purpose) && !cfg.allowLoginTemplateFallback) {
+    throw new Error(`Msg91SmsSender: no DLT template configured for OTP purpose "${ctx.purpose}" (MSG91_TEMPLATE_ID_${ctx.purpose.toUpperCase()}) — refusing to send it under the sign-in wording`);
+  }
+  // DLT approves each language's exact SMS text as a SEPARATE template — the sign-in template for the caller's locale, else the default.
+  return (ctx.locale && cfg.otpTemplateIdByLocale?.[ctx.locale]) || cfg.otpTemplateId;
 }
 
 /** MSG91 wants the mobile as countrycode+number with NO leading '+': "+919812345678" -> "919812345678". */
@@ -35,9 +57,8 @@ export class Msg91SmsSender extends SmsSender {
 
   async sendOtp(phone: string, ctx: SmsOtpContext, _renderedMessage: string): Promise<void> {
     const mobile = toMsg91Mobile(phone);
-    // DLT approves each language's exact SMS text as a SEPARATE template — send via the template registered for
-    // the caller's locale; fall back to the default template id when that locale has no dedicated one configured.
-    const templateId = (ctx.locale && this.cfg.otpTemplateIdByLocale?.[ctx.locale]) || this.cfg.otpTemplateId;
+    // The template for this PURPOSE (F-11), else — sign-in class, or outside production — the sign-in template for the caller's locale.
+    const templateId = resolveMsg91TemplateId(this.cfg, ctx);
     await this.resilience.run<void>(DEP, async () => {
       const url = `${this.cfg.baseUrl.replace(/\/$/, '')}/api/v5/otp`;
       const res = await fetch(url, {

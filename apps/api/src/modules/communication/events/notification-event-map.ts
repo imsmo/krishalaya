@@ -46,6 +46,11 @@ export const NOTIFICATION_EVENT_MAP: readonly NotificationMapEntry[] = [
   // aside — and when it is cancelled, with the reason the employer or the desk recorded (catalogue 0187, copy in seed 0007).
   { outboxType: 'labour.roster_confirmed',         eventCode: 'labour.roster_confirmed',  recipientKeys: ['recipientUserIds'] },
   { outboxType: 'labour.booking_cancelled',        eventCode: 'labour.booking_cancelled', recipientKeys: ['recipientUserIds'] },
+  // PC-56 NOTIFY-1a (survey F-16) · `wage.paid` (critical, push + sms, SMS copy hi/gu in seed core/0007) had catalogue rows and NO map row, so
+  // the spine could never send it. Mapped now. HONEST RESIDUAL: today's `labour.wages_paid` payloads name the booking (`bookingId`) or the
+  // assignment's `workerId` (a worker_profiles id — NOT a user id), so this row finds a recipient only once the labour emitter carries the
+  // worker's user id (`workerUserId`) or a `recipientUserIds` list; until then it is fail-closed (no recipient, nothing sent, nobody spammed).
+  { outboxType: 'labour.wages_paid',               eventCode: 'wage.paid',                recipientKeys: ['workerUserId', 'recipientUserIds'] },
   // PC-56 TENANT-11c · every pledger hears what happened to the lot, in their language (W136 "every pledger hears it in their
   // language"). Recipients travel in the payload (`recipientUserIds`); the cancel reason is a per-language map (seed core/0022);
   // a settled notice is ONE event per member, carrying that member's own share. The nudge reaches non-pledgers who grow the crop.

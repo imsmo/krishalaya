@@ -19,6 +19,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
+import { allowDeliveryChannels } from '../../../../test/helpers/delivery-channels';
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
 import { ShardRouter } from '../../../core/sharding/shard-router';
@@ -84,10 +85,13 @@ run('TENANT-8b · the inbox (integration, real Postgres + RLS as kv_app)', () =>
   const fan = (recipients: string[], orderNo: string, tenant = tenantA, event = EVENT) =>
     uow.run(tenant, (tx) => spine.fanout(tx, { tenantId: tenant, eventCode: event, recipients, payload: { orderNo }, dedupeKey: `evt-${randomUUID()}` }));
 
+  let restoreChannels: (() => Promise<void>) | undefined;
   beforeAll(async () => {
     admin = new Pool({ connectionString: ADMIN_URL ?? APP_URL });
     app = new Pool({ connectionString: APP_URL });
     await makeTenant(admin, tenantA, 'Anand FPO'); await makeTenant(admin, tenantB, 'B');
+    // PC-56 NOTIFY-1a: this suite's subject is the SMS send path — `notify_sms` (shipped OFF) is allow-listed for its tenants
+    restoreChannels = await allowDeliveryChannels(admin, [tenantA, tenantB]);
     for (const u of [member, typo, neighbour, memberB]) {
       await makeUser(admin, u);
       await admin.query(`UPDATE users SET language_code = 'en' WHERE id = $1`, [u]);
@@ -118,7 +122,7 @@ run('TENANT-8b · the inbox (integration, real Postgres + RLS as kv_app)', () =>
     freshJob = (at: Date) => new HeldReleaseCadenceJob(metrics,
       new NotificationService(uow, outbox, metrics, gateway, push, devices, events, templates, prefRepo, quiet, repo, new FlagsService(pools, new InMemoryCacheService()), () => at), repo);
   }, 60000);
-  afterAll(async () => { await pools?.onModuleDestroy(); await app?.end(); await admin?.end(); });
+  afterAll(async () => { await restoreChannels?.(); await pools?.onModuleDestroy(); await app?.end(); await admin?.end(); });
 
   it('F-5 + F-4 · at 22:00 IST a member with no window is quiet in the cooperative\'s: push and SMS HELD until 06:00, in-app sent', async () => {
     clock = NIGHT;

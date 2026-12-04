@@ -34,6 +34,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Pool } from 'pg';
 import { bootstrapE2EApp, mintToken } from '../../test/e2e/bootstrap';
 import { makeTenant, makeUser } from '../../test/helpers/fixtures';
+import { allowDeliveryChannels } from '../../test/helpers/delivery-channels';
 import { CACHE_SERVICE, CacheService } from '../core/cache/cache.service';
 import { UNIT_OF_WORK, UnitOfWork } from '../core/database/unit-of-work';
 import { OUTBOX_HANDLER_REGISTRY, OutboxEvent } from '../core/outbox/event-envelope';
@@ -87,6 +88,7 @@ run('PC-56 STORE-4c · notices and preferences (integration, real AppModule over
     `SELECT channel, status::text AS status, suppressed_reason, language_code FROM notifications WHERE user_id = $1 AND event_code = $2 ORDER BY channel, created_at`, [userId, code])).rows;
   const inbox = async (token: string, tenantId = LIVE) => (await request(http).get('/v1/notifications').query({ unreadOnly: 'false' }).set(H(token, tenantId))).body.data as Array<any>;   // eslint-disable-line @typescript-eslint/no-explicit-any
 
+  let restoreChannels: (() => Promise<void>) | undefined;
   beforeAll(async () => {
     process.env.JOBS_ENABLED = 'false'; process.env.RELAY_ENABLED = 'false';
     (BigInt.prototype as unknown as { toJSON: () => string }).toJSON = function () { return this.toString(); };
@@ -98,6 +100,9 @@ run('PC-56 STORE-4c · notices and preferences (integration, real AppModule over
     await admin.query(`UPDATE tenants SET approved_at = now(), region_id = $2 WHERE id = ANY($1::uuid[])`, [[LIVE, BC, UK], JUNAGADH]);
     await admin.query(`UPDATE tenants SET country_code = 'GB' WHERE id = $1`, [UK]);
     liveSlug = (await admin.query(`SELECT slug FROM tenants WHERE id = $1`, [LIVE])).rows[0].slug;
+    // PC-56 NOTIFY-1a: (2) asserts the critical payment notice's SMS leg is never suppressed — that is the SEND path, so `notify_sms`
+    // (shipped OFF) is allow-listed for the live tenant only, before the app boots (its flag cache is cold), and restored in afterAll.
+    restoreChannels = await allowDeliveryChannels(admin, [LIVE]);
     for (const k of ['buyer', 'seller', 'bcBuyer', 'bcAdmin', 'ukBuyer', 'reader', 'payer']) U[k] = await makeUser(admin);
     await admin.query(`UPDATE users SET language_code = 'en' WHERE id = ANY($1::uuid[])`, [Object.values(U)]);
     for (const k of ['buyer', 'reader', 'payer']) await role(U[k], LIVE, 'customer');
@@ -123,6 +128,7 @@ run('PC-56 STORE-4c · notices and preferences (integration, real AppModule over
   }, 240_000);
   afterAll(async () => {
     try { await admin?.query(`UPDATE feature_flags SET is_enabled = false WHERE key = ANY($1::text[])`, [touched]); } catch { /* teardown only */ }
+    await restoreChannels?.().catch(() => undefined);
     await admin?.query(`UPDATE outbox_events SET status='published', published_at=now() WHERE status='pending' AND tenant_id = ANY($1::uuid[])`, [[LIVE, BC, UK]]).catch(() => undefined);
     await Promise.race([app?.close().catch(() => undefined), new Promise((r) => setTimeout(r, 15_000))]);
     await relayPool?.end().catch(() => undefined); await admin?.end();

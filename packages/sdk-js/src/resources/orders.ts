@@ -4,7 +4,7 @@
 // client only reflects what's allowed. Lifecycle POSTs carry an Idempotency-Key (Law 3): a retried "confirm" from a
 // flaky network can't double-apply. Money is bigint minor-unit strings (Law 2).
 import { HttpClient } from '../http';
-import { CheckoutGroupDetail, OrderListItem, OrderDetail, WalletPaymentResult, OrderTracking, OrderBuyerSummary, Page, OrderViewCounts, ConsoleOrderRow, OrderTimelineEvent, OrderMoneyBox, OrderGroup, OrderGroupCounts } from '../types';
+import { CheckoutGroupDetail, OrderListItem, OrderDetail, WalletPaymentResult, OrderTracking, OrderDeliveryCode, OrderBuyerSummary, Page, OrderViewCounts, ConsoleOrderRow, OrderTimelineEvent, OrderMoneyBox, OrderGroup, OrderGroupCounts } from '../types';
 
 export type OrderRole = 'buyer' | 'seller';
 
@@ -35,6 +35,12 @@ export class OrdersResource {
    *  caller shows ETA as unknown rather than fabricating one. */
   async tracking(id: string, signal?: AbortSignal): Promise<OrderTracking> {
     return (await this.http.request<OrderTracking>('GET', `orders/${encodeURIComponent(id)}/tracking`, { signal })).data;
+  }
+  /** NOTIFY-1a — the buyer's 6-digit delivery code for this order, present ONLY while its shipment is out for delivery
+   *  (`deliveryCode: null` otherwise, with the reason in `state`). Buyer-only server-side (seller/staff 403, stranger 404).
+   *  The response is `no-store`: callers must not cache, log or put the code in a URL. */
+  async deliveryCode(id: string, signal?: AbortSignal): Promise<OrderDeliveryCode> {
+    return (await this.http.request<OrderDeliveryCode>('GET', `orders/${encodeURIComponent(id)}/delivery-code`, { signal })).data;
   }
 
   /** Buyer trust summary for the seller's accept/reject decision (seller/moderator only): the buyer's order

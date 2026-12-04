@@ -8,7 +8,7 @@ export type Store4cSurface = Extract<Store4Surface, 'inbox' | 'preferences'>;
 
 export const STORE4C_REFUSALS: readonly Store4Refusal[] = Object.freeze([
   { id: 'delivery_otp', canon: 'W299 empty "Critical events (payment, delivery OTP) always break through" · W302 "Payment & delivery OTP · critical · always on"', surfaces: ['inbox', 'preferences'],
-    key: 'store4c.refusal.deliveryOtp', why: 'founder D1 (Q5): there is no delivery-OTP event (the catalogue holds `auth.otp` only) — named for the logistics wave; the PAYMENT notice is critical and always on (0215)' },
+    key: 'store4c.refusal.deliveryOtp', why: 'NOTIFY-1a: the delivery code is shown on the order page while out for delivery (and also sent by SMS only where `notify_sms` is ON — it ships OFF, so the copy says \'may\') — it is NOT a notice in this inbox or a row in these preferences (the canon\'s "critical · always on" row is not drawn); the PAYMENT notice is critical and always on (0215)' },
   { id: 'price_alert', canon: 'W299 row "Price alert … from your \'Tell me when\' on browse" · W302 "Price alerts · informational · app only"', surfaces: ['inbox', 'preferences'],
     key: 'store4c.refusal.priceAlert', why: 'refused in 2a: no price-alert subscription exists and `price.alert` is not mapped to any emitter' },
   { id: 'transit_sms', canon: 'W299 row "Cumin shipment departed … shipment.in_transit · SMS suppressed (your quiet-channel rule)" · W302 "Transit updates · app only (SMS suppressed by your rule)"', surfaces: ['inbox', 'preferences'],

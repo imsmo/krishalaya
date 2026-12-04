@@ -673,7 +673,7 @@ describe('TENANT-4d-5 · a channel with no address is not a send', () => {
       { providerCode: 'fake', send: async () => ({ sent: 1, invalidTokens: [] }) } as never,
       { activeTokensForUser: async () => [{ token: 'tok', platform: 'android' }], deactivate: async () => 1 } as never,
       { getByCode: async () => NotificationEvent.rehydrate({ code: 'saas.usage_limit_alert', defaultName: 'x', priority: 'important', defaultChannels: ['inapp', 'email'], userCanOptOut: true, batchable: false }) } as never,
-      { tenantLanguageOrder: async () => [], resolve: async (_t: unknown, e: string, ch: string) => NotificationTemplate.rehydrate({ id: `t-${ch}`, eventCode: e, channel: ch as never, languageCode: 'en', tenantId: null, subject: 's', body: 'b', providerTemplateRef: null, isActive: true, versionId: 'v1', versionNo: 1 }) } as never,
+      { allowedPayloadNames: async () => new Set<string>(['pct']), tenantLanguageOrder: async () => [], resolve: async (_t: unknown, e: string, ch: string) => NotificationTemplate.rehydrate({ id: `t-${ch}`, eventCode: e, channel: ch as never, languageCode: 'en', tenantId: null, subject: 's', body: 'b', providerTemplateRef: null, isActive: true, versionId: 'v1', versionNo: 1 }) } as never,
       { listForUser: async () => [], mapForUsers: async () => new Map() } as never,
       { getForUser: async () => null, mapForUsers: async () => new Map(), tenantContext: async () => ({ zone: null, defaultWindow: null }) } as never,
       {
@@ -685,7 +685,8 @@ describe('TENANT-4d-5 · a channel with no address is not a send', () => {
         contactableOn: async (_tx: unknown, _u: string, channel: string) => channel !== 'email',
         insert: async (_tx: unknown, n: { toProps(): { channel: string }; status: string }) => { inserted.push({ channel: n.toProps().channel, status: n.status }); },
       } as never,
-      { isEnabled: async () => false } as never,
+      // PC-56 NOTIFY-1a: the email delivery switch ON — the subject is the missing ADDRESS, which must still be `failed`, never `accepted`
+      { isEnabled: async (k: string) => k === 'notify_email' } as never,
     );
     await svc.fanout({} as never, { tenantId: 't1', eventCode: 'saas.usage_limit_alert', recipients: ['u1'], payload: { pct: 92 }, dedupeKey: 'd1' });
     expect(inserted).toEqual([{ channel: 'inapp', status: 'sent' }, { channel: 'email', status: 'failed' }]);

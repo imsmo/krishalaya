@@ -22,6 +22,8 @@
 //   • PC-56 STORE-SWEEP-b · C2 (founder D1 — canon W292 as a SECTION, DELTA `tracking_route`): "The delivery" (`#tracking`) right after "Where it
 //     stands" — components/sweep/TrackingSection.tsx over `api.orders.tracking(id)` (HOTFIX-9's buyer shape), read ONLY while this store's
 //     `logistics` flag is ON (the 17th allow-listed key; fail-closed); OFF / unreadable / a failed read each say so in the section, never the page.
+//   • NOTIFY-1a: "Your delivery code" (components/sweep/DeliveryCodeCard.tsx) above the delivery section — ONLY while `api.orders.deliveryCode(id)`
+//     returns a 6-digit code (out for delivery; `logistics` ON); any failure draws nothing. Never logged, never in a URL; the page is dynamic.
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
@@ -55,6 +57,8 @@ import { completeOrderAction, raiseDisputeAction } from './actions';
 import { reviewHref } from '../../../../features/store5a/review';
 import { DraftDone } from '../../../../components/drafts/DraftDone';   // PC-56 STORE-6b · D4
 import { TrackingSection } from '../../../../components/sweep/TrackingSection';   // PC-56 STORE-SWEEP-b · D1
+import { DeliveryCodeCard } from '../../../../components/sweep/DeliveryCodeCard';   // NOTIFY-1a
+import { shownDeliveryCode } from '../../../../features/sweep/delivery-code';
 import { logisticsFlag, trackingState, type TrackingLoad } from '../../../../features/sweep/tracking';
 import { ltrText } from '../../../../features/rtl/span';
 
@@ -107,6 +111,9 @@ export default async function TenantOrderPage(
   const logistics = logisticsFlag(flags);
   let tracking: TrackingLoad = null;
   if (logistics === 'on') { try { tracking = { ok: true, data: await api.orders.tracking(order.id) }; } catch { tracking = { ok: false }; } }
+  // NOTIFY-1a: the buyer's delivery code — asked only while `logistics` is ON; any failure (a 403/404, the flag guard, a timeout) → no card, silently
+  let deliveryCode: string | null = null;
+  if (logistics === 'on') { try { deliveryCode = shownDeliveryCode(await api.orders.deliveryCode(order.id)); } catch { deliveryCode = null; } }
 
   const cur = order.currencyCode;
   const money = (minor: string | null | undefined, c: string | null = cur) => moneyText(minor ?? null, c, lang) ?? t.t('money.unavailable');
@@ -158,6 +165,7 @@ export default async function TenantOrderPage(
         {order.status === 'disputed' && <p className="kv-form__notice" data-kv-disputed="review">{t.t('store3a.detail.underReview')}</p>}
       </section>
 
+      <DeliveryCodeCard code={deliveryCode} />
       <TrackingSection state={trackingState(logistics, tracking)} load={tracking} reloadHref={`${orderHref(slug, order.id)}#tracking`} />
 
       {order.status === 'cancelled' && (

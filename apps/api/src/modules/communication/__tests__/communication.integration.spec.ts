@@ -9,6 +9,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
+import { allowDeliveryChannels } from '../../../../test/helpers/delivery-channels';
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
 import { ShardRouter } from '../../../core/sharding/shard-router';
@@ -41,9 +42,12 @@ run('communication spine (integration, real Postgres + RLS + seeded catalog)', (
   let notifications: NotificationService; let prefsSvc: PreferenceService; let notifRepo: NotificationRepository; let inbox: InboxService;
   const tenantA = randomUUID(); const tenantB = randomUUID(); const user = randomUUID();
 
+  let restoreChannels: (() => Promise<void>) | undefined;
   beforeAll(async () => {
     admin = new Pool({ connectionString: ADMIN_URL ?? APP_URL });
     await makeTenant(admin, tenantA, 'A'); await makeTenant(admin, tenantB, 'B'); await makeUser(admin, user);
+    // PC-56 NOTIFY-1a: this suite's subject is the SMS send path — `notify_sms` (shipped OFF) is allow-listed for its tenants
+    restoreChannels = await allowDeliveryChannels(admin, [tenantA, tenantB]);
     const config = new AppConfig({ NODE_ENV: 'test', DATABASE_URL: APP_URL, JWT_ACCESS_SECRET: 'itest-secret-itest-secret', AUTH_HASH_PEPPER: 'itest-pepper-itest-pepper-32x!!', SHARD_COUNT: '1' });
     pools = new PgPoolProvider(config);
     const shards = new ShardRouter(config);
@@ -80,7 +84,7 @@ run('communication spine (integration, real Postgres + RLS + seeded catalog)', (
       `INSERT INTO push_devices (user_id, platform, token, is_active) VALUES ($1,'android',$2,true)
        ON CONFLICT (token) DO NOTHING`, [user, `tok-${randomUUID()}`]);
   }, 30000);
-  afterAll(async () => { await pools?.onModuleDestroy(); await inspect?.end(); await admin?.end(); });
+  afterAll(async () => { await restoreChannels?.(); await pools?.onModuleDestroy(); await inspect?.end(); await admin?.end(); });
 
 
   it('fanout records one row per resolved channel (push+inapp sent, sms failed — no seeded sms template)', async () => {

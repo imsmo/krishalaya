@@ -20,6 +20,11 @@ export interface ShipmentProps {
    *  step cannot exist in this table"; `markFailed(reason)` moved the state and counted NOTHING, so "one"
    *  was an adjective and a fifth failure was indistinguishable from a first. */
   deliveryAttempts: number;
+  /** PC-56 NOTIFY-1a (0251) · the LIVE codes, sealed (core/secrets/secret-envelope; the service seals, this entity never sees a raw code).
+   *  A sealed copy exists only while its code can still be used: the state machine clears it the moment the shipment leaves the state the
+   *  code belongs to (`to()` below), and 0251's CHECKs make that a database fact as well. Optional on input so older fixtures rehydrate. */
+  deliveryOtpSealed?: string | null;
+  pickupOtpSealed?: string | null;
 }
 
 export class Shipment {
@@ -38,7 +43,7 @@ export class Shipment {
       scheduledPickupAt: null, scheduledWindowMins: null, pickedUpAt: null, deliveredAt: null,
       pickupOtpHash: null, deliveryOtpHash: null, podMediaId: null,
       chargeMinor: input.chargeMinor ?? null, codMinor: input.codMinor ?? null, requiresColdChain: input.requiresColdChain ?? false,
-      createdAt: input.now ?? new Date(), deliveryAttempts: 0,
+      createdAt: input.now ?? new Date(), deliveryAttempts: 0, deliveryOtpSealed: null, pickupOtpSealed: null,
     });
     s.events.push({ type: ShipmentEventType.Created, payload: { shipmentId: s.props.id, orderId: s.props.orderId } });
     return s;
@@ -84,10 +89,12 @@ export class Shipment {
    * `pickupOtpHash` is optional so a collection from the tenant's own premises — where there is nobody to
    * hand over — schedules without one. See `pickupOtpRequired` in domain/shipment-readiness.ts.
    */
-  schedulePickup(at: Date, windowMins: number | null, pickupOtpHash?: string | null): void {
+  schedulePickup(at: Date, windowMins: number | null, pickupOtpHash?: string | null, pickupOtpSealed?: string | null): void {
+    if (!!pickupOtpHash !== !!pickupOtpSealed && pickupOtpSealed) throw new InvalidShipmentError('a sealed pickup code needs its hash');
     this.props.scheduledPickupAt = at; this.props.scheduledWindowMins = windowMins;
-    if (pickupOtpHash) this.props.pickupOtpHash = pickupOtpHash;
     this.to('pickup_scheduled', ShipmentEventType.PickupScheduled, { scheduledPickupAt: at.toISOString(), pickupOtpIssued: !!pickupOtpHash });
+    // set AFTER `to()` (which clears the copy of the state being left): hash and sealed copy are issued together (NOTIFY-1a)
+    if (pickupOtpHash) { this.props.pickupOtpHash = pickupOtpHash; this.props.pickupOtpSealed = pickupOtpSealed ?? null; }
   }
   /**
    * Possession passes to the carrier. **VERIFIES THE PICKUP OTP WHEN ONE WAS ISSUED (PC-56 TENANT-5a)**,
@@ -107,13 +114,19 @@ export class Shipment {
   markInTransit(): void { this.to('in_transit', ShipmentEventType.InTransit, {}); }
   markAtHub(): void { this.to('at_hub', ShipmentEventType.AtHub, {}); }
 
-  /** Dispatch for final delivery. The delivery OTP hash (computed by the service from a fresh code)
-   *  is stored now; the raw code is SMS'd to the buyer out-of-band (the service emits the issue event). */
-  markOutForDelivery(deliveryOtpHash: string): void {
+  /** Dispatch for final delivery. The delivery OTP hash (computed by the service from a fresh code) and its SEALED copy are stored now;
+   *  the logistics SMS handler texts the code to the buyer from the sealed copy (the outbox event carries no code — NOTIFY-1a). */
+  markOutForDelivery(deliveryOtpHash: string, deliveryOtpSealed: string | null = null): void {
     if (!deliveryOtpHash) throw new InvalidShipmentError('delivery OTP hash required to dispatch');
-    this.props.deliveryOtpHash = deliveryOtpHash;
     this.to('out_for_delivery', ShipmentEventType.OutForDelivery, {});
+    // PC-56 NOTIFY-1a · RE-ISSUING REPLACES BOTH: a re-dispatch after a failed attempt gets a new hash AND a new sealed copy, so the old code
+    // neither verifies nor can be read back. Set after `to()`, which clears the copy of the state being left.
+    this.props.deliveryOtpHash = deliveryOtpHash;
+    this.props.deliveryOtpSealed = deliveryOtpSealed;
   }
+  /** PC-56 NOTIFY-1a · the sealed live codes (the service opens them; never serialised). */
+  get deliveryOtpSealed(): string | null { return this.props.deliveryOtpSealed ?? null; }
+  get pickupOtpSealed(): string | null { return this.props.pickupOtpSealed ?? null; }
 
   /** Proof-of-delivery: the rider submits the buyer's OTP (already hashed by the service). The hash
    *  must match the issued one in CONSTANT TIME. Optional POD media (signed photo) is recorded. */
@@ -174,6 +187,11 @@ export class Shipment {
 
   private to(status: ShipmentStatus, evt: string, payload: Record<string, unknown>): void {
     assertTransition(this.props.status, status);
+    // **PC-56 NOTIFY-1a · THE CLEAR LIVES HERE, IN THE ONE PLACE EVERY TRANSITION PASSES (Law 5).** A sealed code is readable only while the
+    // shipment is in the state it was issued for: leaving out_for_delivery (delivered · failed) burns the delivery copy, leaving
+    // pickup_scheduled (picked_up · cancelled · failed) burns the pickup copy — in the same transaction as the hop, never by a controller.
+    if (this.props.status === 'out_for_delivery' && status !== 'out_for_delivery') this.props.deliveryOtpSealed = null;
+    if (this.props.status === 'pickup_scheduled' && status !== 'pickup_scheduled') this.props.pickupOtpSealed = null;
     this.props.status = status;
     this.hop = { note: null, reasonCode: null };
     this.events.push({ type: evt, payload: { shipmentId: this.props.id, orderId: this.props.orderId, ...payload } });

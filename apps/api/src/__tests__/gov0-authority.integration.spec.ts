@@ -43,7 +43,8 @@ const pgCode = (p: Promise<unknown>) => p.then(() => 'ok', (e: { code?: string; 
   return m ? m[1] : (e?.code ?? String(e));
 });
 /** The RLS gate after migrate + seeds (HOTFIX-15 1,989 + GOV-0's four parent policies), before any partition sweep. */
-const RLS_POLICIES_AFTER_GOV0 = 697;
+// PC-56 NOTIFY-1a: + 3 — 0251's `shipment_code_sends` (read · insert_own · admin_realm), a new tenant table; nothing else moved.
+const RLS_POLICIES_AFTER_GOV0 = 700;
 // PC-56 TEST-1: the pin counts policies on NON-PARTITION relations. It used to count every policy in the schema (1,993 on a fresh
 // build), which includes the policies cloned onto each monthly partition — so any earlier spec that ran `CALL ensure_partitions(n)`
 // (a dozen do) moved it (2,021 in a full pass) and this spec failed or passed by run order. A new or dropped policy on any real

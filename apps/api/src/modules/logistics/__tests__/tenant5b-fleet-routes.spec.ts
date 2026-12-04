@@ -38,6 +38,9 @@ const veh = (over: Partial<{ isActive: boolean; isRefrigerated: boolean; capacit
   ({ id: 'v1', isActive: true, isRefrigerated: false, capacityKg: 1500, ...over });
 
 /* ---------------------------------------------------------------------------------------------------------- */
+/** PC-56 NOTIFY-1a: the module's eight new constructor deps (uow, shipment repo, orders, users, sms, flags, words, metrics) — inert here. */
+const NOTIFY1A_DEPS = Array.from({ length: 8 }, () => ({}) as never) as [never, never, never, never, never, never, never, never];
+
 describe('TENANT-5b · the RC nothing had ever read', () => {
   it('reads all six document states, and tells absent from expired', () => {
     // The two that look alike and are not: nobody uploaded a document, versus a document that ran out.
@@ -672,8 +675,10 @@ describe('TENANT-5b · the cadence job that was built and never registered', () 
     const slotExpiry = { name: 'logistics-slot-proposal-expiry', intervalMs: 900_000, run: jest.fn() };
     const datasets = { register: jest.fn() }; const trail = { code: 'logistics.cold_chain_trail' }; const breaches = { code: 'logistics.cold_chain_breaches' };
     new LogisticsModule(outbox as never, jobs as never, config as never, orderConfirmed as never, opsAlerts as never, rcParking as never, podAutoClear as never, zones as never, appliers as never,
-      coldWatch as never, slotExpiry as never, datasets as never, trail as never, breaches as never).onModuleInit();
+      coldWatch as never, slotExpiry as never, datasets as never, trail as never, breaches as never, ...NOTIFY1A_DEPS).onModuleInit();
     expect(outbox.register).toHaveBeenCalledWith(orderConfirmed);
+    // PC-56 NOTIFY-1a: + the delivery-code (buyer) and pickup-code (seller) SMS handlers
+    expect(outbox.register.mock.calls.map((c) => (c[0] as { eventType: string }).eventType)).toEqual(['orders.order_confirmed', 'logistics.delivery_otp_issued', 'logistics.pickup_otp_issued']);
     const registered = jobs.register.mock.calls.map((c) => (c[0] as { name: string }).name);
     expect(registered).toEqual(['logistics-cold-chain-watch', 'logistics-slot-proposal-expiry', 'logistics-pod-auto-clear', 'ops-alerts', 'logistics-rc-expiry-parking']);
     expect(datasets.register.mock.calls.map((c) => (c[0] as { code: string }).code)).toEqual(['logistics.cold_chain_trail', 'logistics.cold_chain_breaches']);
@@ -687,7 +692,7 @@ describe('TENANT-5b · the cadence job that was built and never registered', () 
       { eventType: 'x', handle: jest.fn() } as never, { name: 'a', intervalMs: 1, run: jest.fn() } as never, { name: 'b', intervalMs: 1, run: jest.fn() } as never,
       { name: 'logistics-pod-auto-clear', intervalMs: 1, run: jest.fn() } as never, {} as never, { register: jest.fn() } as never,
       { name: 'logistics-cold-chain-watch', intervalMs: 1, run: jest.fn() } as never, { name: 'logistics-slot-proposal-expiry', intervalMs: 1, run: jest.fn() } as never,
-      { register: jest.fn() } as never, {} as never, {} as never).onModuleInit();
+      { register: jest.fn() } as never, {} as never, {} as never, ...NOTIFY1A_DEPS).onModuleInit();
     // the env gate governs the fleet jobs only; the POD clock and SW-e's two clocks are unconditional (their rows exist only with their flags ON)
     expect(jobs.register.mock.calls.map((c) => (c[0] as { name: string }).name)).toEqual(['logistics-cold-chain-watch', 'logistics-slot-proposal-expiry', 'logistics-pod-auto-clear']);
   });

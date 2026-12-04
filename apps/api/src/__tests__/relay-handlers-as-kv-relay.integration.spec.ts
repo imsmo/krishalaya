@@ -34,6 +34,8 @@ import { platform, PlatformAccount } from '../core/wallet/account-codes';
 import { uuidv7 } from '../core/database/uuid.util';
 import { WEBHOOK_CATALOGUE } from '../modules/tenant-webhooks/domain/webhook-catalog';
 import { PARTNER_WEBHOOK_EVENTS } from '../modules/partner-api/domain/partner-webhook.rules';
+import { resolveKek, sealEnvelope } from '../core/secrets/secret-envelope';
+import { ShipmentService } from '../modules/logistics/services/shipment.service';
 
 const APP_URL = process.env.DATABASE_URL;
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL;
@@ -140,11 +142,37 @@ const orderPayload = (w: World, orderId: string, extra: Record<string, unknown> 
   discountMinor: '0', categoryId: w.listing.categoryId, countryCode: 'IN', source: 'direct', ...extra,
 });
 
+/** PC-56 NOTIFY-1a · a shipment holding a SEALED one-time code in its live status (out_for_delivery → delivery code; pickup_scheduled →
+ *  pickup code), sealed with the dev KEK exactly as ShipmentService seals it. The code is a fixture value, never read back. */
+async function makeSealedShipment(w: World, kind: 'delivery' | 'pickup'): Promise<{ shipmentId: string; orderId: string }> {
+  const orderId = await makeOrder(w, kind === 'delivery' ? 'out_for_delivery' : 'confirmed');
+  const shipmentId = uuidv7();
+  const aad = kind === 'delivery' ? ShipmentService.deliveryCodeAad(shipmentId) : ShipmentService.pickupCodeAad(shipmentId);
+  const sealed = sealEnvelope(resolveKek('', false), '482913', aad);
+  await w.admin.query(
+    `INSERT INTO shipments (id, tenant_id, order_id, status, ${kind === 'delivery' ? 'delivery_otp_sealed' : 'pickup_otp_sealed'}, created_at)
+     VALUES ($1,$2,$3,$4::shipment_status,$5, uuid_v7_time($1))`,
+    [shipmentId, w.tenant, orderId, kind === 'delivery' ? 'out_for_delivery' : 'pickup_scheduled', sealed]);
+  return { shipmentId, orderId };
+}
+const codeSendCase = (kind: 'delivery' | 'pickup'): Case => ({
+  depth: 'write',   // notify_sms is OFF (the shipped default) for the gate tenant: the attempt is RECORDED `suppressed · channel_off` as kv_app
+  build: async (w) => {
+    const { shipmentId, orderId } = await makeSealedShipment(w, kind);
+    return { aggregateType: 'shipment', aggregateId: shipmentId, payload: { v: 2, shipmentId, orderId },
+      verify: async (eventId) => expect((await w.admin.query(
+        `SELECT code_kind, recipient_role, outcome, reason FROM shipment_code_sends WHERE tenant_id=$1 AND shipment_id=$2 AND outbox_event_id=$3`,
+        [w.tenant, shipmentId, eventId])).rows).toEqual([{ code_kind: kind, recipient_role: kind === 'delivery' ? 'buyer' : 'seller', outcome: 'suppressed', reason: 'channel_off' }]) };
+  },
+});
+
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // The cases. Exact keys `<eventType> → <identity>`; class-wide keys `* → <identity>` (one class registered per event type).
 // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const CASES: Record<string, Case> = {
   // ── logistics ──
+  'logistics.delivery_otp_issued → modules/logistics/events/handlers/shipment-code-sms.handler#DeliveryCodeSmsHandler': codeSendCase('delivery'),
+  'logistics.pickup_otp_issued → modules/logistics/events/handlers/shipment-code-sms.handler#PickupCodeSmsHandler': codeSendCase('pickup'),
   'orders.order_confirmed → modules/logistics/events/handlers/order-confirmed.handler#OrderConfirmedHandler': {
     depth: 'write',
     build: async (w) => {

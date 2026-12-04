@@ -69,6 +69,14 @@ export class UserRepository {
     const r = await tx.query<Row>(`SELECT ${COLS} FROM users WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, [id]);
     return r.rows[0] ? toDomain(r.rows[0]) : null;
   }
+  /** PC-56 NOTIFY-1a · the phone + language an OTP-class SMS goes to, read in the caller's transaction. An erased person (DPDP-1 writes
+   *  `erased:<id>`) or a phone that is not E.164 has no address. */
+  async smsContactTx(tx: TxContext, id: string): Promise<{ phone: string; languageCode: string } | null> {
+    const r = await tx.query<{ phone: string | null; language_code: string | null }>(`SELECT phone, language_code FROM users WHERE id=$1 AND deleted_at IS NULL`, [id]);
+    const x = r.rows[0];
+    if (!x?.phone || !/^\+\d{8,15}$/.test(x.phone)) return null;
+    return { phone: x.phone, languageCode: x.language_code || 'en' };
+  }
   async findById(tenantId: string, id: string): Promise<User | null> {
     const r = await this.replica.forTenant(tenantId).query<Row>(`SELECT ${COLS} FROM users WHERE id=$1 AND deleted_at IS NULL`, [id]);
     return r.rows[0] ? toDomain(r.rows[0]) : null;

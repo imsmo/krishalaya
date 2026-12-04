@@ -2435,6 +2435,8 @@ const ar: Messages = {
   'orders.cta.rate': 'قيّم ⭐',
   'orders.cta.track': 'تتبّع',
   'orders.delivery': 'التوصيل',
+  'orders.deliveryCode.share': 'شاركه فقط مع شريك التوصيل عند بابك.',
+  'orders.deliveryCode.title': 'رمز التسليم الخاص بك',
   'orders.discount': 'الخصم',
   'orders.empty.message': 'ستظهر هنا الطلبات على منتجاتك.',
   'orders.empty.title': 'لا توجد طلبات بعد',

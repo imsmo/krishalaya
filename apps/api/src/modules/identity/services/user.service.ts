@@ -56,6 +56,12 @@ export class UserService {
     private readonly utr: UserTenantRoleRepository,
   ) {}
 
+  /** PC-56 NOTIFY-1a · identity's PUBLIC answer to "where does an OTP-class SMS for this person go?" (module rule: another module asks this
+   *  service, never the repository). Returns null when the person has no textable phone. The caller must never log what it returns. */
+  smsContactInTx(tx: TxContext, userId: string): Promise<{ phone: string; languageCode: string } | null> {
+    return this.users.smsContactTx(tx, userId);
+  }
+
   async getById(tenantId: string, id: string) {
     const u = await this.users.findById(tenantId, id);
     if (!u) throw new UserNotFoundError(id);

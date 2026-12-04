@@ -94,3 +94,14 @@ export async function getOrderTracking(orderId: string): Promise<OrderTracking |
     return value ?? null;
   } catch { return null; }
 }
+
+/** NOTIFY-1a — the buyer's 6-digit delivery code for this order, ONLY while its shipment is out for delivery (the API returns
+ * `deliveryCode: null` otherwise; the order's own BUYER only; the `logistics` flag is the server's). DELIBERATELY NOT cached (the
+ * response is `no-store`; a code kept on the phone could be shown after it stopped being valid) and never logged. Anything but a
+ * 6-digit string — null, another shape, any failure — degrades to null so the screen draws no card (Law 12). */
+export async function getOrderDeliveryCode(orderId: string): Promise<string | null> {
+  try {
+    const r = await apiClient().orders.deliveryCode(orderId);
+    return typeof r?.deliveryCode === 'string' && /^[0-9]{6}$/.test(r.deliveryCode) ? r.deliveryCode : null;
+  } catch { return null; }
+}

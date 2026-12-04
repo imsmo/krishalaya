@@ -8,6 +8,7 @@
 // (F-1); `listFor()` returned `t.body` — the row, not the serving version — so the API printed as live words that
 // never sent. The tenant realm now writes a DRAFT VERSION (0175 grants the INSERT) and the row's serving pointer moves
 // only by the approval act; every read below takes the words from the SERVING VERSION.
+import { tokensIn } from '../domain/payload-allow-list';
 import { Inject, Injectable } from '@nestjs/common';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
 import { TxContext } from '../../../core/database/unit-of-work';
@@ -89,6 +90,18 @@ export class NotificationTemplateRepository {
     const r = await this.replica.forTenant('').query(
       `SELECT code, name_english, name_native FROM languages WHERE is_active AND deleted_at IS NULL ORDER BY sort_order, code`);
     return r.rows.map((x: any) => ({ code: String(x.code), nameEnglish: String(x.name_english), nameNative: String(x.name_native) }));
+  }
+
+  /** PC-56 NOTIFY-1a (F-8) · what a notice of this event may carry: its DECLARED variables (0122) and the `{{tokens}}` every body it can be
+   *  rendered with uses (platform + this tenant's overrides, every version — RLS scopes the tenant). Top-level names. */
+  async allowedPayloadNames(eventCode: string, tx: TxContext): Promise<Set<string>> {
+    const declared = await tx.query(`SELECT name FROM notification_event_variables WHERE event_code = $1 AND deleted_at IS NULL`, [eventCode]);
+    const bodies = await tx.query(
+      `SELECT subject, body FROM notification_templates WHERE event_code = $1
+       UNION ALL SELECT subject, body FROM notification_template_versions WHERE event_code = $1`, [eventCode]);
+    const out = tokensIn(bodies.rows.flatMap((r: any) => [r.subject as string | null, r.body as string]));
+    for (const r of declared.rows) out.add(String((r as any).name).split('.')[0]);
+    return out;
   }
 
   /** The event's declared variables (0122's contract), required first. */

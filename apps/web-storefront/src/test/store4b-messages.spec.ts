@@ -123,6 +123,7 @@ describe('STORE-4b · the refusal registry', () => {
     // PC-56 STORE-SWEEP-b: + 74 (sweep.tracking.* 21 · sweep.ribbon.* 5 · sweep.language.* 8 · sweep.err.* 14 · sweep.edge.* 3 · sweep.refusal.* 21 · help.link.language · sweep.footer.language) → 2,670
     // PC-56 RTL-1c + 2 keys (lang.draft, rtl.draftBanner) → 2,672 (lead-authorised)
     // PC-56 LEGAL-1: + 20 legal.* (the four policy pages' titles and descriptions, the version line, the states, the footer column) → 2,692
-    expect(Object.keys(en).length).toBe(2692);
+    // NOTIFY-1a: + 3 notify1a.deliveryCode.* (the buyer's delivery-code card) − sweep.refusal.otpHandover (retired) → 2,694
+    expect(Object.keys(en).length).toBe(2694);
   });
 });

@@ -235,6 +235,10 @@ a { color: inherit; text-decoration: none; }
 .kv-order__shipments { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
 .kv-order__shipment { border: 1px solid var(--kv-neutral-100); border-radius: var(--kv-radius); padding: 12px; }
 .kv-order__shipstatus { margin: 0 0 4px; }
+/* NOTIFY-1a · the buyer's delivery code: large, spaced, tabular digits; read left to right in every language (code.kv-mono isolates it) */
+.kv-delivery-code { border: 2px solid var(--kv-brand-500); border-radius: var(--kv-radius); padding: var(--kv-space); }
+.kv-delivery-code__code { margin: 0 0 8px; font-size: 40px; font-weight: 700; letter-spacing: 0.25em; font-variant-numeric: tabular-nums; color: var(--kv-neutral-900); }
+.kv-delivery-code__share { margin: 0; font-weight: 600; }
 
 /* ---- order timeline ---- */
 .kv-timeline { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; margin: var(--kv-space) 0; }

@@ -404,11 +404,11 @@ function spine(o: { event: NotificationEvent; own?: Map<string, { starts: string
     { providerCode: 'f', send: jest.fn(async () => ({ sent: o.dispatch === 'failed' ? 0 : 1, invalidTokens: [], failureReason: o.dispatch === 'failed' ? 'push_unavailable' : undefined })) } as any,
     { activeTokensForUser: jest.fn(async () => [{ token: 't', platform: 'android' }]), deactivate: jest.fn() } as any,
     { getByCode: jest.fn(async () => o.event) } as any,
-    { resolve: jest.fn(async (_t: unknown, e: string, ch: NotifChannel) => NotificationTemplate.rehydrate({ id: `t-${ch}`, eventCode: e, channel: ch, languageCode: 'en', tenantId: null, subject: null, body: 'b', providerTemplateRef: null, isActive: true })), tenantLanguageOrder: jest.fn(async () => []) } as any,
+    { allowedPayloadNames: jest.fn(async () => new Set<string>()), resolve: jest.fn(async (_t: unknown, e: string, ch: NotifChannel) => NotificationTemplate.rehydrate({ id: `t-${ch}`, eventCode: e, channel: ch, languageCode: 'en', tenantId: null, subject: null, body: 'b', providerTemplateRef: null, isActive: true })), tenantLanguageOrder: jest.fn(async () => []) } as any,
     { mapForUsers: jest.fn(async () => new Map()) } as any,
     { mapForUsers: jest.fn(async () => o.own ?? new Map()), tenantContext: jest.fn(async () => ({ zone: o.zone === undefined ? IST : o.zone, defaultWindow: o.tenantDefault === undefined ? { starts: '21:00', ends: '06:00' } : o.tenantDefault })) } as any,
     { insert: jest.fn(async (_tx: unknown, n: Notification) => { inserted.push(n); }), profilesFor: jest.fn(async (_tx: unknown, ids: string[]) => new Map(ids.map((id) => [id, { languageCode: 'en', hasEmail: true, hasPhone: true }]))) } as any,
-    { isEnabled: jest.fn(async () => o.routine ?? false) } as any,
+    { isEnabled: jest.fn(async (key?: string) => (key === 'notify_sms' || key === 'notify_email' ? true : (o.routine ?? false))) } as any,   // NOTIFY-1a: delivery switches ON
     () => o.clock,
   );
   return { svc, inserted, metrics };

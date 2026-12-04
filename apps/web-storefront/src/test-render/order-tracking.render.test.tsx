@@ -7,6 +7,8 @@
 //   • `logistics` OFF → "This organisation does not record deliveries here", and the read is never asked; the flag unreadable → said (never ON);
 //   • the read failing → the section's own sentence while the REST of the order page renders (Law 12);
 //   • the W292 refusals printed by name; no "Loading", no map, no person.
+//   • NOTIFY-1a: "Your delivery code" ONLY for a 6-digit code from the buyer's read (logistics ON) — a null code, a malformed one, a refused read or
+//     the flag OFF draw no card and never break the page; the code never appears in an href; the section says how the code reaches the buyer.
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -36,6 +38,13 @@ jest.mock('../lib/api-client', () => {
         if (v instanceof Error || v === undefined) throw new (jest.requireActual('@krishalaya/sdk-js').SdkError)('UNAVAILABLE', 503, 'down');
         return v;
       };
+      // NOTIFY-1a: the buyer's delivery-code read (`C.deliveryCode[id]`: a body, an Error → refused, undefined → 503)
+      c.orders.deliveryCode = async (id: string) => {
+        f.C.calls.push(['orders.deliveryCode', id]);
+        const v = (f.C as unknown as { deliveryCode: Record<string, unknown> }).deliveryCode?.[id];
+        if (v instanceof Error || v === undefined) throw new (jest.requireActual('@krishalaya/sdk-js').SdkError)('ORDER_FORBIDDEN', 403, 'no');
+        return v;
+      };
       return c;
     },
   };
@@ -49,7 +58,7 @@ import { text } from './store1b-harness';
 import { C, reset, DETAIL, SLUG, OID } from './store3a-fixtures';
 import { sweepRefusalKeys } from '../features/sweep/refusals';
 
-const T = C as unknown as { tracking: Record<string, unknown> };
+const T = C as unknown as { tracking: Record<string, unknown>; deliveryCode: Record<string, unknown> };
 const RIDER = '0210f000-0000-7000-8000-00000000d41e';
 const LEAKY = (over: Record<string, unknown> = {}) => ({
   orderId: OID.cod, status: 'confirmed', createdAt: '2026-10-15T11:42:00.000Z', completedAt: null,
@@ -65,7 +74,7 @@ const LEAKY = (over: Record<string, unknown> = {}) => ({
 });
 const page = async (id: string) => renderToStaticMarkup(await TenantOrderPage({ params: Promise.resolve({ tenantSlug: SLUG, id }), searchParams: Promise.resolve({}) }));
 const section = (h: string) => h.slice(h.indexOf('<section class="kv-order__section" aria-labelledby="tracking-h"'), h.indexOf('</section>', h.indexOf('kv-refused-tracking')) + 10);
-beforeEach(() => { reset(); T.tracking = {}; C.orders[OID.cod] = DETAIL(OID.cod, { status: 'confirmed' }); });
+beforeEach(() => { reset(); T.tracking = {}; T.deliveryCode = {}; C.orders[OID.cod] = DETAIL(OID.cod, { status: 'confirmed' }); });
 
 describe('STORE-SWEEP-b · W292 the delivery section (logistics ON)', () => {
   it('the journey: the status chip, each milestone with its time, assigned (never who), the attempts, the partner\'s reference', async () => {
@@ -154,5 +163,68 @@ describe('STORE-SWEEP-b · W292 behind the organisation\'s `logistics` flag', ()
     expect(w).toContain(hi['sweep.tracking.title']);
     expect(w).toContain(hi['sweep.tracking.assigned']);
     expect(w).toContain(hi['sweep.tracking.status.in_transit']);
+  });
+});
+
+describe('NOTIFY-1a · the buyer\'s delivery code on the order page', () => {
+  const CODE = '305718';
+  const AT = '2026-12-04T10:00:00.000Z';
+  const card = (h: string) => { const i = h.indexOf('data-kv-delivery-code="shown"'); return i < 0 ? '' : h.slice(h.lastIndexOf('<section', i), h.indexOf('</section>', i) + 10); };
+  it('out for delivery → the card: the heading, the code, "share it only with the rider"; asked once; never in an href', async () => {
+    C.flags = { ...C.flags, logistics: true }; T.tracking[OID.cod] = LEAKY({ status: 'out_for_delivery' });
+    T.deliveryCode[OID.cod] = { deliveryCode: CODE, state: 'out_for_delivery', computedAt: AT };
+    const h = await page(OID.cod); const k = card(h); const w = text(k);
+    expect(k).not.toBe('');
+    expect(w).toContain(en['notify1a.deliveryCode.title']);
+    expect(w).toContain(CODE);
+    expect(w).toContain(en['notify1a.deliveryCode.share']);
+    expect(C.calls.filter((c) => c[0] === 'orders.deliveryCode')).toEqual([['orders.deliveryCode', OID.cod]]);
+    expect([...h.matchAll(/href="([^"]*)"/g)].some((m) => m[1].includes(CODE))).toBe(false);
+    expect(h.indexOf('data-kv-delivery-code="shown"')).toBeLessThan(h.indexOf('id="tracking"'));
+  });
+  it('a null code (not out for delivery / no shipment / unavailable) → no card', async () => {
+    C.flags = { ...C.flags, logistics: true }; T.tracking[OID.cod] = LEAKY();
+    for (const state of ['not_out_for_delivery', 'no_shipment', 'code_unavailable']) {
+      T.deliveryCode[OID.cod] = { deliveryCode: null, state, computedAt: AT };
+      const h = await page(OID.cod);
+      expect([state, h.includes('data-kv-delivery-code="shown"')]).toEqual([state, false]);
+      expect(text(h)).not.toContain(en['notify1a.deliveryCode.title']);
+    }
+  });
+  it('a malformed code is never printed', async () => {
+    C.flags = { ...C.flags, logistics: true }; T.tracking[OID.cod] = LEAKY();
+    for (const bad of ['30571', '3057189', '30a718', ' 305718', 42]) {
+      T.deliveryCode[OID.cod] = { deliveryCode: bad, state: 'out_for_delivery', computedAt: AT };
+      expect([bad, (await page(OID.cod)).includes('data-kv-delivery-code="shown"')]).toEqual([bad, false]);
+    }
+  });
+  it('the read refused or failing → no card, and the rest of the page (the delivery section, the money) renders', async () => {
+    C.flags = { ...C.flags, logistics: true }; T.tracking[OID.cod] = LEAKY(); T.deliveryCode[OID.cod] = new Error('refused');
+    const h = await page(OID.cod);
+    expect(h).not.toContain('data-kv-delivery-code="shown"');
+    expect(h).toContain('data-kv-tracking="journey"');
+    expect(h).toContain('aria-labelledby="money-h"');
+  });
+  it('`logistics` OFF or unreadable → the code is never asked and no card is drawn; the how-sentence only while ON', async () => {
+    T.deliveryCode[OID.cod] = { deliveryCode: CODE, state: 'out_for_delivery', computedAt: AT };
+    C.flags = { ...C.flags, logistics: false };
+    let h = await page(OID.cod);
+    expect(h).not.toContain('data-kv-delivery-code="shown"');
+    expect(h).not.toContain(CODE);
+    expect(text(section(h))).not.toContain(en['notify1a.deliveryCode.how']);
+    C.flags = new Error('down');
+    h = await page(OID.cod);
+    expect(h).not.toContain(CODE);
+    expect(C.calls.some((c) => c[0] === 'orders.deliveryCode')).toBe(false);
+    C.flags = { logistics: true }; T.tracking[OID.cod] = LEAKY();
+    expect(text(section(await page(OID.cod)))).toContain(en['notify1a.deliveryCode.how']);
+  });
+  it('in Hindi: the card in Hindi', async () => {
+    C.lang = 'hi'; C.flags = { ...C.flags, logistics: true }; T.tracking[OID.cod] = LEAKY({ status: 'out_for_delivery' });
+    T.deliveryCode[OID.cod] = { deliveryCode: CODE, state: 'out_for_delivery', computedAt: AT };
+    const w = text(card(await page(OID.cod)));
+    expect(w).toContain(hi['notify1a.deliveryCode.title']);
+    expect(w).toContain(hi['notify1a.deliveryCode.share']);
+    expect(w).toContain(CODE);
   });
 });

@@ -174,7 +174,7 @@ describe('STORE-4c · D2 the fan-out writes `no_consent` (one place — the broa
       { send: jest.fn(async () => ({ sent: 1, invalidTokens: [] })) } as never,
       { activeTokensForUser: jest.fn(async () => [{ token: 't', platform: 'android' }]) } as never,
       { getByCode: jest.fn(async () => o.event) } as never,
-      { resolve: jest.fn(async (_t: unknown, _e: string, channel: NotifChannel) => NotificationTemplate.rehydrate({ id: `tm-${channel}`, eventCode: o.event.code, channel, languageCode: 'en', tenantId: null, subject: '{{title}}', body: '{{body}}', providerTemplateRef: null, isActive: true, versionId: `v-${channel}` })), tenantLanguageOrder: jest.fn(async () => []) } as never,
+      { allowedPayloadNames: jest.fn(async () => new Set<string>()), resolve: jest.fn(async (_t: unknown, _e: string, channel: NotifChannel) => NotificationTemplate.rehydrate({ id: `tm-${channel}`, eventCode: o.event.code, channel, languageCode: 'en', tenantId: null, subject: '{{title}}', body: '{{body}}', providerTemplateRef: null, isActive: true, versionId: `v-${channel}` })), tenantLanguageOrder: jest.fn(async () => []) } as never,
       { mapForUsers: jest.fn(async () => prefMap) } as never,
       { mapForUsers: jest.fn(async () => new Map()), tenantContext: jest.fn(async () => ({ zone: null, defaultWindow: null })) } as never,
       { insert: jest.fn(async (_tx: unknown, n: Notification) => { inserted.push(n); }), profilesFor: jest.fn(async (_tx: unknown, ids: readonly string[]) => new Map(ids.map((id) => [id, { languageCode: 'en', hasEmail: true, hasPhone: true }]))) } as never,

@@ -85,7 +85,7 @@ describe('STORE-SWEEP-a · the registries', () => {
       for (const c of Object.values(CATS)) expect([r.key, typeof c[r.key]]).toEqual([r.key, 'string']);
       expect([r.key, /\bnot\b|\bno\b|\bnever\b|\bnothing\b|\bnone\b|\bnobody\b/i.test(en[r.key])]).toEqual([r.key, true]);
     }
-    expect(SWEEP_REFUSALS.length).toBe(57);   // PC-56 STORE-SWEEP-b: + 22 (tracking 11 · language 4 · errors 2 · empty 1 · degraded 4)
+    expect(SWEEP_REFUSALS.length).toBe(56);   // NOTIFY-1a: − otp_handover (retired: the delivery code is built) · PC-56 STORE-SWEEP-b: + 22 (tracking 11 · language 4 · errors 2 · empty 1 · degraded 4)
     expect(sweepRefusalKeys('help').length).toBe(9);
     expect(sweepRefusalKeys('contact').length).toBe(7);
     expect(sweepRefusalKeys('contact_store').length).toBe(6);

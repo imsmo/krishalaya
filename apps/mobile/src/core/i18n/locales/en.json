@@ -2420,6 +2420,8 @@
   "orders.cta.rate": "Rate ⭐",
   "orders.cta.track": "Track",
   "orders.delivery": "Delivery",
+  "orders.deliveryCode.share": "Share it only with the rider at your door.",
+  "orders.deliveryCode.title": "Your delivery code",
   "orders.discount": "Discount",
   "orders.empty.message": "Orders for your produce will appear here.",
   "orders.empty.title": "No orders yet",

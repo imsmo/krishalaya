@@ -7,9 +7,11 @@ export const ShipmentEventType = {
   InTransit:       'logistics.shipment_in_transit',
   AtHub:           'logistics.shipment_at_hub',
   OutForDelivery:  'logistics.shipment_out_for_delivery',
-  DeliveryOtpIssued: 'logistics.delivery_otp_issued',   // carries the OTP for the (deferred) SMS relay — internal only
-  // PC-56 TENANT-5a · the pickup half of the two-way possession proof. Same shape and same warning as the
-  // delivery one: carries the raw code for the SMS relay and must never leave the internal outbox.
+  // PC-56 NOTIFY-1a · {v:2, shipmentId, orderId} — NO CODE. The code is sealed on the shipment (0251); the logistics SMS handler opens it
+  // and texts the BUYER. (v1 carried the raw `otp`; 0251 redacted every such row.)
+  DeliveryOtpIssued: 'logistics.delivery_otp_issued',
+  // PC-56 TENANT-5a · the pickup half of the two-way possession proof. Same shape as the delivery one since NOTIFY-1a: no code; the
+  // handler texts the SELLER from the sealed copy.
   PickupOtpIssued: 'logistics.pickup_otp_issued',
   Delivered:       'logistics.shipment_delivered',      // → orders marks the order delivered (downstream)
   Failed:          'logistics.shipment_failed',

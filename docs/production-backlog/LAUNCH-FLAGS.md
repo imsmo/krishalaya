@@ -30,10 +30,12 @@ wallet, so it is harmless but useless; switch it OFF for Stage 1 so no screen of
 |---|---|---|
 | `support` | Grievances must have a working door (IT Rules / DPDP); tickets + SLA + escalation (the worker's escalation job already runs) | a support helpline number in platform facts |
 | `reviews` | Trust on a new marketplace; verified-purchase only | — |
-| `communication` | Order updates to buyers and sellers | **blocker 6**: a notification gateway and an email provider. Without them this ON still records preferences but delivers nothing — turn ON only after the provider is live |
+| `communication` | Chat, calls, broadcasts and push registration (the interactive features) | **Correction (PC-56 NOTIFY-1a):** this flag is NOT the delivery switch. Notices are written (in-app inbox) whatever it says; SMS and email DELIVERY are `notify_sms` / `notify_email` below. Turn ON per the chat/broadcast decision |
 | `cms` | Organisations publish their own refund/shipping policies (the LEGAL-1 pages read the tenant's own version first) | LEGAL-1 shipped |
-| `logistics` | The order page's delivery section and OTP proof of delivery | decide: seller-delivered orders work without it; ON gives buyers tracking. **Recommended ON** |
+| `logistics` | The order page's delivery section and OTP proof of delivery | **ON at Stage 1 (founder D-6).** PC-56 NOTIFY-1a is a **launch blocker** for it: before 1a the buyer never received the delivery code (it sat in the outbox payload, sent to no one). Since 1a the buyer reads it on their order page (always) and by SMS when `notify_sms` is ON |
 | `traceability` + `certificates_public` | Farm-to-fork QR is a differentiator and moves no money | per organisation (tenant allow-list), not global |
+| `notify_sms` | SMS DELIVERY kill-switch (0251, OFF). OFF ⇒ every SMS notice is written `suppressed · channel_off` and nothing is sent; the delivery-code SMS is recorded suppressed (the buyer still reads the code on the order page). Sign-in OTPs are NOT behind it | MSG91 live + a DLT-registered template per purpose: **`MSG91_TEMPLATE_ID_PARCEL_DELIVERY` is required at boot** with `SMS_PROVIDER=msg91`; slot-proposal / handover / collect / pickup refuse to send in production until their own id is set. Turn ON per tenant (allow-list) first |
+| `notify_email` | EMAIL DELIVERY kill-switch (0251, OFF). OFF ⇒ every email notice is written `suppressed · channel_off` | the email provider (Amazon SES ap-south-1, founder D-1) arrives in NOTIFY-1b — keep OFF until then |
 
 ### Stage 2 — turn ON only after the named review (MONEY)
 | Flag | What it does | Blocked by |

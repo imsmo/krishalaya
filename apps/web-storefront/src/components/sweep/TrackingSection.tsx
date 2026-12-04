@@ -8,7 +8,9 @@
 //   • journey  → the status chip, the milestones with their times (features/sweep/tracking.ts `journeyRows` — status + time ONLY), "a delivery
 //                partner is assigned" (never who), the count of attempts that did not succeed (no price, no ladder), the partner's reference when set.
 // Refused by name below (RefusalList `tracking`): the map and any position, the person, phone and call, the vehicle and plate, the arrival time and
-// slot, the handover code, text messages, re-attempt pricing, a refund on return, stop reasons, store settings and "Loading".
+// slot, text messages, re-attempt pricing, a refund on return, stop reasons, store settings and "Loading".
+// NOTIFY-1a: the handover code is no longer refused — while `logistics` is ON the section says how the code reaches the buyer
+// (`notify1a.deliveryCode.how`), and the page prints the code itself in DeliveryCodeCard only while the shipment is out for delivery.
 import { formatNumber } from '@krishalaya/i18n';
 import { getTranslator, getLang } from '../../lib/i18n';
 import { when } from '../OrderTimeline';
@@ -37,6 +39,7 @@ export function TrackingSection({ state, load, reloadHref }: { state: TrackingSt
         </div>
       )}
       {state === 'pending' && <p className="kv-detail__muted" data-kv-state="empty">{t.t('sweep.tracking.pending')}</p>}
+      {(state === 'pending' || state === 'journey' || state === 'error') && <p className="kv-detail__muted" data-kv-delivery-code-how="sms">{t.t('notify1a.deliveryCode.how')}</p>}
       {state === 'journey' && (
         <>
           <p>

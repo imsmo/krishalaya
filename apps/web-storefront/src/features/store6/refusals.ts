@@ -51,7 +51,7 @@ export const STORE6A_REFUSALS: readonly Store6Refusal[] = Object.freeze([
   { id: 'qr_phone_line', canon: 'W319 "Your QR codes and order numbers (for the phone line)"', surfaces: ['install'],
     key: 'store6.refusal.qrPhoneLine', why: 'the phone line is refused (1a/1b); the buyer holds no QR on the storefront' },
   { id: 'otp_handover', canon: 'W319 "Needs signal: OTP delivery handover"', surfaces: ['install'],
-    key: 'store6.refusal.otpHandover', why: 'no delivery code is handed over on the storefront (4c delivery_otp carried)' },
+    key: 'store6.refusal.otpHandover', why: 'NOTIFY-1a: the delivery code IS shown (order page, while out for delivery) — but never kept offline: the order pages are never cacheable (sw-rules) and the read is no-store; it needs a connection' },
   { id: 'clears_photos', canon: 'W319 "One tap clears cached photos; orders, drafts and queued actions are never cleared by cleanup"', surfaces: ['install'],
     key: 'store6.refusal.clearsPhotos', why: 'photos are never kept (founder D3) — there is nothing to clear and no such button' },
   // ── W3127–W3130 (the offline form chain — DECOR: the act is refused) ──

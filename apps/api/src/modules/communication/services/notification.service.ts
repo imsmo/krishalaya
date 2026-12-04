@@ -38,6 +38,7 @@ import { CommForbiddenError } from '../domain/communication.errors';
 import { fallbackChain, LAST_RESORT_LANGUAGE } from '../domain/fallback-languages';
 import { EffectiveWindow, effectiveWindow, parseWindowSetting, isWithinWindow, windowEndAfter } from '../domain/quiet-window';
 import { fallbackAction, fanoutKeyOf, releaseDecision, suppressionRows, SuppressedReason } from '../domain/delivery-log';
+import { allowPayload } from '../domain/payload-allow-list';
 // PC-56 STORE-4c · B3 (founder D2): the `marketing` consent is IDENTITY's record — read through identity's public service (the module rule:
 // never another module's repository), in ONE batched query per fan-out page.
 import { ConsentService } from '../../identity/services/consent.service';
@@ -67,6 +68,9 @@ export interface FanoutInput {
  *  standing "feature-flagged by default" rule. Flip OFF at any time is the kill-switch back to the pre-existing
  *  multi-channel-for-everything behavior (zero code branch needed — same flag, same rows, same tests). */
 export const ROUTINE_FANOUT_FLAG = 'notification_routine_single_channel';
+/** PC-56 NOTIFY-1a (survey F-5, 0251) · the per-channel DELIVERY kill-switches, OFF by default (Law 10). OFF ⇒ the channel's row is written
+ *  `suppressed · channel_off` and nothing is sent on it. `communication` is not a delivery switch (survey C-1). */
+export const CHANNEL_DELIVERY_FLAGS: Readonly<Partial<Record<NotifChannel, string>>> = { sms: 'notify_sms', email: 'notify_email' };
 
 /** Deterministic notification id (stable across relay retries → gateway dedups). */
 function deriveId(dedupeKey: string, userId: string, channel: string): string {
@@ -111,6 +115,11 @@ export class NotificationService {
     if (!event) { this.metrics.inc('comm.fanout.unknown_event', { event: input.eventCode }); return; }   // fail-closed: never spam an uncatalogued event
     const recipients = [...new Set(input.recipients.filter(Boolean))];
     if (recipients.length === 0) return;
+    // PC-56 NOTIFY-1a (F-8) · ONLY DECLARED VARIABLES ARE PERSISTED AND SENT: the payload every row of this fan-out stores (the inbox
+    // history) and the gateway receives is cut to the event's declared variables + the tokens its bodies use + structural keys and ids.
+    const cut = allowPayload(input.payload, await this.templates.allowedPayloadNames(event.code, tx));
+    if (cut.dropped.length > 0) this.metrics.inc('comm.payload_keys_dropped', { event: event.code });
+    input = { ...input, payload: cut.payload };
     // --------------------------------------------------------------------------------------------------------
     // [PC-56 TENANT-6d-7] **THE LANGUAGE WAS NEVER READ, AND EVERY VERNACULAR PROMISE IN THE CANON WAS ENGLISH.**
     //
@@ -267,8 +276,13 @@ export class NotificationService {
    *  morning release obeys exactly the rules a daytime send does (template, address, device, notifier). */
   private async dispatchInto(tx: TxContext, n: Notification, a: Pick<DeliverCtx, 'tenantId' | 'userId' | 'event' | 'channel' | 'lang' | 'payload' | 'profile'>, template: NotificationTemplate | null): Promise<void> {
     const rendered = template ? template.render(a.payload) : { subject: null, body: '' };
+    const channelFlag = CHANNEL_DELIVERY_FLAGS[a.channel];
     if (a.channel === 'inapp') {
       n.markSent(null, null);   // the inbox row IS the in-app item; nothing to send externally
+    } else if (channelFlag && !(await this.flags.isEnabled(channelFlag, { tenantId: a.tenantId ?? undefined }).catch(() => false))) {
+      // PC-56 NOTIFY-1a (F-5) · the channel's delivery switch is OFF: recorded, never dispatched (W433's `channel_off`, reserved since 0176).
+      n.markSuppressed('channel_off', null);
+      this.metrics.inc('comm.channel_off', { event: a.event, channel: a.channel });
     } else if (!template) {
       n.markFailed('no_template');   // can't send an empty external message — record + skip (fail-closed)
       this.metrics.inc('comm.no_template', { event: a.event, channel: a.channel });

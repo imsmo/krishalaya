@@ -2420,6 +2420,8 @@
   "orders.cta.rate": "રેટ કરો ⭐",
   "orders.cta.track": "ટ્રૅક કરો",
   "orders.delivery": "ડિલિવરી",
+  "orders.deliveryCode.share": "તે ફક્ત તમારા દરવાજે આવેલા ડિલિવરી ભાગીદારને જ જણાવો.",
+  "orders.deliveryCode.title": "તમારો ડિલિવરી કોડ",
   "orders.discount": "છૂટ",
   "orders.empty.message": "તમારી ઉપજના ઑર્ડર અહીં દેખાશે.",
   "orders.empty.title": "હજી કોઈ ઑર્ડર નથી",

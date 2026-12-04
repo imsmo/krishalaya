@@ -3,6 +3,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createHmac } from 'node:crypto';
+import { openEnvelope, resolveKek } from '../../../core/secrets/secret-envelope';
 import {
   DEAD_ORDER_STATUSES, FREE_REATTEMPTS, MONEY_GATED_ACTIONS, PRE_MONEY_ORDER_STATUSES, SHIPMENT_TABS,
   failureOutcome, isMoneyGated, isShipmentTab, nextMilestone, pickupOtpRequired, possessionProof,
@@ -468,8 +469,18 @@ describe('TENANT-5a · the gate, run rather than read', () => {
   }
   const boss = { userId: 'ops-1', canManage: true };
   const member = { userId: 'staff-2', canManage: false };
-  const otpOf = (outbox: { write: jest.Mock }, type: string) =>
-    (outbox.write.mock.calls.find((c) => (c[1] as { eventType: string }).eventType === type)?.[1] as { payload: { otp: string } } | undefined)?.payload.otp;
+  // PC-56 NOTIFY-1a: the issue event NO LONGER carries the code (it sat there in plaintext, unread, since 0007). The code is read the way the
+  // SMS handler reads it: from the shipment's SEALED copy, opened under its own AAD — and the event is asserted code-free on the way.
+  const otpOf = (h: { outbox: { write: jest.Mock }; s: Shipment }, type: string): string | undefined => {
+    const ev = h.outbox.write.mock.calls.find((c) => (c[1] as { eventType: string }).eventType === type)?.[1] as { payload: Record<string, unknown> } | undefined;
+    if (!ev) return undefined;
+    expect(ev.payload).not.toHaveProperty('otp');
+    expect(JSON.stringify(ev.payload)).not.toMatch(/"\d{6}"/);
+    const p = h.s.toProps();
+    const pickup = type === 'logistics.pickup_otp_issued';
+    const sealed = pickup ? p.pickupOtpSealed : p.deliveryOtpSealed;
+    return sealed ? openEnvelope(resolveKek('', false), sealed, pickup ? ShipmentService.pickupCodeAad(p.id) : ShipmentService.deliveryCodeAad(p.id)) : undefined;
+  };
 
   it('refuses to assign a driver to a shipment whose order was cancelled', async () => {
     const h = harness({ orderStatus: 'cancelled' });
@@ -508,10 +519,10 @@ describe('TENANT-5a · the gate, run rather than read', () => {
     expect(h.metrics.inc).not.toHaveBeenCalledWith('logistics.transport_refused', expect.anything());
   });
 
-  it('stores the pickup code as an HMAC and puts the RAW code only on the relay event', async () => {
+  it('stores the pickup code as an HMAC and a SEALED copy — the raw code never on the relay event (NOTIFY-1a)', async () => {
     const h = harness();
     await h.svc.schedulePickup('t1', boss, 's1', { scheduledPickupAt: '2026-08-20T05:30:00.000Z', windowMins: 30 } as never, null);
-    const code = otpOf(h.outbox, 'logistics.pickup_otp_issued');
+    const code = otpOf(h, 'logistics.pickup_otp_issued');
     expect(code).toMatch(/^\d{6}$/);
     // The stored value is the hash of that code — not the code, and not something else's hash.
     expect(h.s.toProps().pickupOtpHash).toBe(hash(code!));
@@ -534,7 +545,7 @@ describe('TENANT-5a · the gate, run rather than read', () => {
     // An unreadable flag must not silently ENABLE a feature: no code is issued, nothing claims one was, and
     // the shipment keeps reporting the possession it can actually prove.
     expect(broken.s.toProps().pickupOtpHash).toBeNull();
-    expect(otpOf(broken.outbox, 'logistics.pickup_otp_issued')).toBeUndefined();
+    expect(otpOf(broken, 'logistics.pickup_otp_issued')).toBeUndefined();
     const ev = broken.outbox.write.mock.calls.map((c) => c[1] as { eventType: string; payload: Record<string, unknown> })
       .find((e) => e.eventType === 'logistics.shipment_pickup_scheduled')!;
     expect(ev.payload.pickupOtpIssued).toBe(false);
@@ -550,7 +561,8 @@ describe('TENANT-5a · the gate, run rather than read', () => {
     expect((row!.newValue as { deliveryOtpIssued: boolean }).deliveryOtpIssued).toBe(true);
     // The code itself lives on two phones and nowhere else. An audit row carrying it would put a live
     // delivery OTP on every console that can read audit history.
-    const code = otpOf(h.outbox, 'logistics.delivery_otp_issued')!;
+    const code = otpOf(h, 'logistics.delivery_otp_issued')!;
+    expect(code).toMatch(/^\d{6}$/);
     expect(JSON.stringify(row)).not.toContain(code);
     expect(JSON.stringify(row)).not.toMatch(/"otp"/);
   });

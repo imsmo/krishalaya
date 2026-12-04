@@ -148,7 +148,12 @@ run('PC-56 TENANT-SW-a · commission, zones, COD, POD (integration, real Postgre
     await ships.assign(tA, mgr(a1), s.id, { riderUserId: rider } as never, IP);
     await ships.markPickedUp(tA, { userId: rider, canManage: false }, s.id, null, IP);
     await ships.markOutForDelivery(tA, mgr(dispatcher), s.id, IP);
-    const otp = (await q1(`SELECT payload->>'otp' otp FROM outbox_events WHERE aggregate_id::text=$1 AND event_type='logistics.delivery_otp_issued' ORDER BY created_at DESC LIMIT 1`, [s.id])).otp as string;
+    // PC-56 NOTIFY-1a: the code is no longer in the outbox (it sat there in plaintext since 0007). It is read the way the buyer reads it —
+    // on their own order page (founder D-4), through the service's buyer-only read of the sealed copy.
+    const read = await ships.deliveryCodeForBuyer(tA, buyer, orderId, IP);
+    expect(read.state).toBe('out_for_delivery');
+    const otp = read.deliveryCode as string;
+    expect(otp).toMatch(/^\d{6}$/);
     return { id: s.id, otp };
   }
 

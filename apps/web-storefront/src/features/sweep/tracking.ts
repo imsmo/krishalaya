@@ -72,6 +72,6 @@ export function partnerLine(shipment: TrackingRead['shipment'] | null | undefine
 
 /** The canon W292 claims the section refuses by name (features/sweep/refusals.ts, surface `tracking`). */
 export const TRACKING_REFUSED = Object.freeze([
-  'map_position', 'delivery_person', 'vehicle_plate', 'eta_slot', 'otp_handover', 'transit_sms', 'reattempt_price', 'returned_refund', 'stop_reasons',
+  'map_position', 'delivery_person', 'vehicle_plate', 'eta_slot', 'transit_sms', 'reattempt_price', 'returned_refund', 'stop_reasons',
   'store_settings', 'loading',
 ] as const);

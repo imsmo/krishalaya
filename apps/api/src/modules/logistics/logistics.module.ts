@@ -83,6 +83,16 @@ import { ColdChainWatchJob, SlotProposalExpiryJob } from './jobs/logistics-ops.j
 import { ColdChainBreachesDataset, ColdChainTrailDataset } from './exports/cold-chain.datasets';
 import { ColdChainService as ColdChainSvc } from './services/cold-chain.service';
 import { UiMessageRepository } from '../../core/i18n/ui-message.repository';
+// PC-56 NOTIFY-1a · the delivery / pickup code SMS (identity's public UserService for the phone; orders' public OrderService for the party)
+import { IdentityModule } from '../identity/identity.module';
+import { UserService } from '../identity/services/user.service';
+import { OrderService } from '../orders/services/order.service';
+import { UNIT_OF_WORK, UnitOfWork } from '../../core/database/unit-of-work';
+import { SMS_SENDER, SmsSender } from '../../core/auth/otp.service';
+import { TranslationService } from '../../core/i18n/translation.service';
+import { resolveKek } from '../../core/secrets/secret-envelope';
+import { DeliveryCodeSmsHandler, PickupCodeSmsHandler } from './events/handlers/shipment-code-sms.handler';
+import { BuyerDeliveryCodeController } from './controllers/v1/buyer-delivery-code.controller';
 
 @Module({
   // PC-56 TENANT-5a · the money gate needs the ORDERS module's public service (OrderService.transportStatus)
@@ -90,9 +100,10 @@ import { UiMessageRepository } from '../../core/i18n/ui-message.repository';
   // blueprint's rule holds: another module's PUBLIC SERVICE, never its repositories.
   // PC-56 TENANT-SW-a: PaymentsModule for SettlementHoldService (a flagged POD / a COD shortfall holds settlement) and DisputesModule for the
   // POD-rejection dispute — both PUBLIC services. Neither imports logistics (no cycle).
-  imports: [OrdersModule, PaymentsModule, DisputesModule, TwinModule],
+  // PC-56 NOTIFY-1a: + IdentityModule (UserService — the code SMS's phone). Identity imports nothing of logistics (no cycle).
+  imports: [OrdersModule, PaymentsModule, DisputesModule, TwinModule, IdentityModule],
   controllers: [ShipmentsController, PartnersController, VehiclesController, PickupSlotsController, ZonesController, RoutesController, ColdChainController, FreightController, LogisticsDeskController, CodController, PodController,
-    PickupSlotDeskController, MyPickupSlotProposalsController, PickupSlotProposalLinkController, VillageRunController, MyColdChainOffersController, ColdChainIngestController],
+    PickupSlotDeskController, MyPickupSlotProposalsController, PickupSlotProposalLinkController, VillageRunController, MyColdChainOffersController, ColdChainIngestController, BuyerDeliveryCodeController],
   providers: [
     ShipmentService, ShipmentRepository, OrderConfirmedHandler,
     LogisticsPartnerService, VehicleService, PickupSlotService,
@@ -143,6 +154,14 @@ export class LogisticsModule implements OnModuleInit {
     @Inject(DATASET_REGISTRY) private readonly datasets: DatasetRegistry,
     private readonly trailDataset: ColdChainTrailDataset,
     private readonly breachesDataset: ColdChainBreachesDataset,
+    @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
+    private readonly shipmentRepo: ShipmentRepository,
+    private readonly orderService: OrderService,
+    private readonly users: UserService,
+    @Inject(SMS_SENDER) private readonly sms: SmsSender,
+    private readonly flags: FlagsService,
+    private readonly words: TranslationService,
+    @Inject(METRICS) private readonly metrics: Metrics,
   ) {}
   onModuleInit(): void {
     // PC-56 TENANT-SW-e: the cold-chain watch (silence > 15 min, the buyer's 15-minute offer) and the 7-day slot-proposal clock —
@@ -158,6 +177,11 @@ export class LogisticsModule implements OnModuleInit {
     this.appliers.register(this.zones);
     // auto-create a shipment when an order is confirmed (orders.order_confirmed → pending shipment)
     this.registry.register(this.orderConfirmed);
+    // PC-56 NOTIFY-1a · the delivery code to the BUYER, the pickup code to the SELLER — registered unconditionally (the events exist only
+    // with `logistics` / `logistics_pickup_otp` ON; `notify_sms` decides whether anything is sent).
+    const kek = resolveKek(this.config.webhookSigningKek, this.config.isProd);
+    this.registry.register(new DeliveryCodeSmsHandler(this.uow, this.shipmentRepo, this.orderService, this.users, this.sms, this.flags, this.words, kek, this.metrics));
+    this.registry.register(new PickupCodeSmsHandler(this.uow, this.shipmentRepo, this.orderService, this.users, this.sms, this.flags, this.words, kek, this.metrics));
     if (this.config.jobs.logisticsFleet.enabled) {
       // **PC-56 TENANT-5b · `OpsAlertsCadenceJob` WAS CONSTRUCTED HERE AND NEVER REGISTERED.** The factory
       // above it has always built the object — with a comment reading "Every 10 minutes: fast enough that a

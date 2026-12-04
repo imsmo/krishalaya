@@ -49,7 +49,8 @@ function harness(opts: HarnessOpts) {
     }),
   };
   const events = { getByCode: jest.fn(async () => opts.event) };
-  const templates = { resolve: jest.fn(async (_t: any, _e: string, channel: NotifChannel) => template(channel)), tenantLanguageOrder: jest.fn(async () => [] as string[]) };
+  // PC-56 NOTIFY-1a: + the payload allow-list's read
+  const templates = { allowedPayloadNames: jest.fn(async () => new Set<string>()), resolve: jest.fn(async (_t: any, _e: string, channel: NotifChannel) => template(channel)), tenantLanguageOrder: jest.fn(async () => [] as string[]) };
   const prefs = {
     listForUser: jest.fn(async () => opts.prefs ?? []),
     mapForUsers: jest.fn(async (ids: readonly string[]) => new Map(ids.map((id) =>
@@ -69,7 +70,8 @@ function harness(opts: HarnessOpts) {
     contactableOn: jest.fn(async () => true),
     profilesFor: jest.fn(async (_tx: unknown, ids: readonly string[]) => new Map(ids.map((id) => [id, { languageCode: 'en', hasEmail: true, hasPhone: true }]))),
     getForUserUpdate: jest.fn(async () => null), update: jest.fn(), getByProviderRef: jest.fn() };
-  const flags = { isEnabled: jest.fn(async (key: string) => (key === ROUTINE_FANOUT_FLAG ? (opts.routineFlagOn ?? false) : false)) };
+  // PC-56 NOTIFY-1a: notify_sms / notify_email ON (the routine rule's SMS fallback is the subject here, not the delivery switch)
+  const flags = { isEnabled: jest.fn(async (key: string) => (key === ROUTINE_FANOUT_FLAG ? (opts.routineFlagOn ?? false) : key === 'notify_sms' || key === 'notify_email')) };
   const svc = new NotificationService(uow as any, outbox as any, metrics as any, gateway as any, pushSender as any, devices as any, events as any, templates as any, prefs as any, quiet as any, notifications as any, flags as any, undefined, consents as any);
   return { svc, tx, gateway, pushSender, notifications, inserted, metrics, flags };
 }

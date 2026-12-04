@@ -2,10 +2,11 @@
 // Shipment lifecycle use-cases. Every write: one ACID tx (UoW), status via the machine (Law 5),
 // outbox events in the SAME tx (Law 4), audit on the proof-of-delivery / failure / cancel actions.
 // Money (charge/COD) is bigint minor units (no movement here — COD settlement is a payments concern).
-// Proof-of-delivery is OTP-gated: the service generates a fresh code, stores ONLY its HMAC hash
-// (server pepper) on the shipment, and hands the raw code to the (deferred) SMS relay via an outbox
-// event; delivery verifies the submitted code's hash in constant time (in the entity). No version
-// column → mutations lock the row FOR UPDATE.
+// Proof-of-delivery is OTP-gated: the service generates a fresh code, stores its HMAC hash (server pepper) AND a copy SEALED with
+// core/secrets/secret-envelope (PC-56 NOTIFY-1a, 0251) on the shipment, and emits an outbox event that carries NO code ({v:2, shipmentId,
+// orderId}); the logistics handler (events/handlers/shipment-code-sms.handler.ts) opens the sealed copy and texts it to the BUYER, and the
+// buyer reads it on their own order page (`deliveryCodeForBuyer`). Delivery verifies the submitted code's hash in constant time (in the
+// entity). No version column → mutations lock the row FOR UPDATE.
 import { Inject, Injectable } from '@nestjs/common';
 import { createHmac, randomInt } from 'node:crypto';
 import { UNIT_OF_WORK, UnitOfWork, TxContext } from '../../../core/database/unit-of-work';
@@ -15,6 +16,7 @@ import { METRICS, Metrics, timed } from '../../../core/observability/metrics';
 import { AuditWriter } from '../../../core/audit/audit.writer';
 import { AppConfig } from '../../../core/config/app-config';
 import { uuidv7 } from '../../../core/database/uuid.util';
+import { openEnvelope, resolveKek, sealEnvelope } from '../../../core/secrets/secret-envelope';
 import { Shipment } from '../domain/shipment.entity';
 import { DomainEvent, ShipmentEventType } from '../domain/logistics.events';
 import { ShipmentNotFoundError, ShipmentForbiddenError, ShipmentExistsError, InvalidShipmentError } from '../domain/logistics.errors';
@@ -34,6 +36,8 @@ import { CodLedgerService } from './cod-ledger.service';
 import { PodReviewService } from './pod-review.service';
 
 export interface ShipmentActor { userId: string; canManage: boolean; }
+/** PC-56 NOTIFY-1a · what the buyer's code read says about the shipment (the SDK's `OrderDeliveryCode.state`). */
+export type DeliveryCodeState = 'out_for_delivery' | 'code_unavailable' | 'not_out_for_delivery' | 'no_shipment';
 
 
 @Injectable()
@@ -63,7 +67,15 @@ export class ShipmentService {
     private readonly cod: CodLedgerService,
     /** PC-56 TENANT-SW-a · D1 — the POD review row, written IN the delivery transaction (pod_review). */
     private readonly pod: PodReviewService,
-  ) {}
+  ) {
+    // PC-56 NOTIFY-1a · the KEK that seals the live codes (the same key and rule as every other sealed secret: production without one
+    // refuses to start — resolveKek).
+    this.kek = resolveKek(this.config?.webhookSigningKek, this.config?.isProd ?? false);
+  }
+  private readonly kek: Buffer;
+  /** AAD binds a sealed code to ITS shipment: a copy moved onto another row does not open. */
+  static deliveryCodeAad(shipmentId: string): string { return `delivery_otp:${shipmentId}`; }
+  static pickupCodeAad(shipmentId: string): string { return `pickup_otp:${shipmentId}`; }
 
   private hashOtp(code: string): string { return createHmac('sha256', this.config.auth.hashPepper).update(code).digest('hex'); }
 
@@ -129,8 +141,8 @@ export class ShipmentService {
   }
   /**
    * Schedule the collection — and issue the PICKUP OTP, which nothing on this platform has ever done
-   * (see `Shipment.schedulePickup`). The raw code goes to the SMS relay on the outbox exactly as the
-   * delivery code does; only the hash is stored.
+   * (see `Shipment.schedulePickup`). Exactly as the delivery code: the hash and a SEALED copy are stored, the outbox event carries no code,
+   * and the logistics SMS handler texts it to the SELLER (PC-56 NOTIFY-1a).
    *
    * `fromOwnPremises` says there is nobody to hand over (a collection from the tenant's own yard), and it is
    * the caller's fact to state — the entity cannot know it.
@@ -148,12 +160,14 @@ export class ShipmentService {
       manager: true,
       emit: code
         ? async (tx, s) => {
+            // PC-56 NOTIFY-1a · NO CODE IN THE OUTBOX: the handler reads the sealed copy off the shipment (v2).
             await this.outbox.write(tx, { tenantId: t, aggregateType: 'shipment', aggregateId: id,
               eventType: ShipmentEventType.PickupOtpIssued,
-              payload: { v: 1, shipmentId: id, orderId: s.orderId, otp: code } });
+              payload: { v: 2, shipmentId: id, orderId: s.orderId } });
           }
         : undefined,
-    }, (s) => s.schedulePickup(new Date(dto.scheduledPickupAt), dto.windowMins ?? null, code ? this.hashOtp(code) : null), _ip);
+    }, (s) => s.schedulePickup(new Date(dto.scheduledPickupAt), dto.windowMins ?? null,
+      code ? this.hashOtp(code) : null, code ? sealEnvelope(this.kek, code, ShipmentService.pickupCodeAad(id)) : null), _ip);
   }
   /** Possession passes to the carrier. The seller's pickup OTP is verified when one was issued. */
   markPickedUp(t: string, a: ShipmentActor, id: string, otp: string | null, ip: string | null) {
@@ -185,8 +199,7 @@ export class ShipmentService {
   }
   cancel(t: string, a: ShipmentActor, id: string, ip: string | null) { return this.mutate(t, a, id, 'cancel', { manager: true, audit: true }, (s) => s.cancel(), ip); }
 
-  /** Dispatch for final delivery: generate the OTP, store its hash, emit the OTP to the (deferred) SMS relay. */
-  /** Dispatch for final delivery: generate the OTP, store its hash, emit the OTP to the (deferred) SMS relay.
+  /** Dispatch for final delivery: generate the OTP, store its hash and its sealed copy, emit a code-free event for the SMS handler (NOTIFY-1a).
    *
    * **AND AUDIT IT (PC-56 TENANT-5a).** `ip` was accepted here and never used, so issuing a buyer's one-time
    * code — the act that decides whether a delivery can be proved at all — left no audit row, while `deliver`,
@@ -200,12 +213,14 @@ export class ShipmentService {
         this.assertManagerOrRider(actor, s);
         const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
         const from = s.status;
-        s.markOutForDelivery(this.hashOtp(code));
+        // PC-56 NOTIFY-1a · the hash proves the code at the door; the SEALED copy is how it reaches the buyer (SMS handler + order page)
+        s.markOutForDelivery(this.hashOtp(code), sealEnvelope(this.kek, code, ShipmentService.deliveryCodeAad(id)));
         await this.repo.update(tx, s, from);
         // PC-56 TENANT-SW-a · D1: the dispatcher is recorded — nobody who dispatched it may review its proof of delivery
         await this.repo.setDispatchedByTx(tx, tenantId, id, actor.userId);
-        // hand the raw OTP to the SMS relay (notifications module — deferred). Internal outbox row only.
-        await this.outbox.write(tx, { tenantId, aggregateType: 'shipment', aggregateId: id, eventType: ShipmentEventType.DeliveryOtpIssued, payload: { v: 1, shipmentId: id, orderId: s.orderId, otp: code } });
+        // PC-56 NOTIFY-1a · the event NAMES the shipment and carries no code (v2): the logistics SMS handler opens the sealed copy, resolves the
+        // BUYER through the orders module's public service, and texts it. The plaintext code was in this payload, unread, since 0007.
+        await this.outbox.write(tx, { tenantId, aggregateType: 'shipment', aggregateId: id, eventType: ShipmentEventType.DeliveryOtpIssued, payload: { v: 2, shipmentId: id, orderId: s.orderId } });
         // The CODE never reaches the audit log — only the fact that one was issued. An audit row carrying a
         // live OTP would put a buyer's delivery code on every console that can read audit history.
         await this.audit.write(tx, { tenantId, actorUserId: actor.userId, action: 'shipment.out_for_delivery', entityType: 'shipment', entityId: id, oldValue: { status: from }, newValue: { status: s.status, deliveryOtpIssued: true }, ip });
@@ -372,6 +387,32 @@ export class ShipmentService {
         await this.flush(tx, tenantId, id, s.pullEvents());
         return this.serialize(s.toProps());
       }, { userId: actor.userId }));
+  }
+
+  /**
+   * **PC-56 NOTIFY-1a · THE BUYER READS THEIR OWN DELIVERY CODE (founder D-4).** Only the order's own BUYER (the orders module's answer,
+   * through its public service: a stranger — another member of this organisation, or anyone in another one — gets the order's 404; the
+   * seller, staff, a rider get 403), and only while the shipment is out for delivery: the sealed copy is opened here and nowhere is it
+   * stored, logged or audited. EVERY read is audited as a fact (state + whether a code was shown), never the code.
+   */
+  async deliveryCodeForBuyer(tenantId: string, viewerUserId: string, orderId: string, ip: string | null): Promise<{ deliveryCode: string | null; state: DeliveryCodeState; computedAt: string }> {
+    const viewer = await this.orders.viewerOf(tenantId, { userId: viewerUserId, canModerate: false }, orderId);
+    if (viewer.role !== 'buyer' || viewer.buyerUserId !== viewerUserId) {
+      this.metrics.inc('logistics.delivery_code_refused', { reason: 'not_buyer' });
+      throw new ShipmentForbiddenError('only the order\'s buyer may read its delivery code');
+    }
+    return this.uow.run(tenantId, async (tx) => {
+      const s = await this.repo.forOrderTx(tx, tenantId, orderId);
+      let state: DeliveryCodeState; let deliveryCode: string | null = null;
+      if (!s) state = 'no_shipment';
+      else if (s.status !== 'out_for_delivery') state = 'not_out_for_delivery';
+      else if (!s.deliveryOtpSealed) state = 'code_unavailable';   // dispatched before 0251: only the hash exists
+      else { deliveryCode = openEnvelope(this.kek, s.deliveryOtpSealed, ShipmentService.deliveryCodeAad(s.id)); state = 'out_for_delivery'; }
+      await this.audit.write(tx, { tenantId, actorUserId: viewerUserId, action: 'shipment.delivery_code_read', entityType: s ? 'shipment' : 'order', entityId: s ? s.id : orderId,
+        newValue: { orderId, state, codeShown: deliveryCode !== null }, ip });
+      this.metrics.inc('logistics.delivery_code_read', { state });
+      return { deliveryCode, state, computedAt: new Date().toISOString() };
+    }, { userId: viewerUserId });
   }
 
   /** PC-54 W54-2 `cod-recon` read-model (logistics.manage — money oversight is an ops power). */

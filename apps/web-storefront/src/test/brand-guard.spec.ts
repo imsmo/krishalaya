@@ -131,8 +131,10 @@ describe('STORE-1a · brand guard', () => {
   // word, never the brand); the middleware's words name nobody at all.
   it.each(Object.entries(CATS))('%s: no store-rendered SWEEP-b value carries the platform\'s name or {platform}', (_l, cat) => {
     const storeRefusals = SWEEP_REFUSALS.filter((r) => r.surfaces.some((x) => STORE_RENDERED_SURFACES_B.includes(x))).map((r) => r.key);
-    const keys = [...Object.keys(cat).filter((k) => /^sweep\.(tracking|language|err|edge|ribbon)\./.test(k)), ...storeRefusals];
-    expect(keys.length).toBe(66);   // tracking 21 · language 8 · err 14 · edge 3 · ribbon 5 · the 15 refusals printed on tracking / language
+    // PC-56 NOTIFY-1a: − sweep.refusal.otpHandover (retired: the code IS shown now) + the 3 notify1a.deliveryCode.* words printed in the
+    // same delivery section under the store's chrome → 68
+    const keys = [...Object.keys(cat).filter((k) => /^(sweep\.(tracking|language|err|edge|ribbon)|notify1a\.deliveryCode)\./.test(k)), ...storeRefusals];
+    expect(keys.length).toBe(68);   // tracking 21 · language 8 · err 14 · edge 3 · ribbon 5 · notify1a.deliveryCode 3 · the 14 refusals printed on tracking / language
     for (const k of keys) {
       const v = (cat as Record<string, string>)[k];
       for (const lit of PLATFORM_LITERALS) expect([k, v.includes(lit)]).toEqual([k, false]);

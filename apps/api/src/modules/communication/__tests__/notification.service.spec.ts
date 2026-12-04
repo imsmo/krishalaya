@@ -21,7 +21,8 @@ function harness(opts: { event?: NotificationEvent | null; prefs?: NotificationP
   const metrics = { inc: jest.fn(), observe: jest.fn() };
   const gateway = { providerCode: 'fake', dispatch: jest.fn(async () => ({ status: opts.gatewayStatus ?? 'accepted', providerMsgRef: 'pmr-1', costMinor: 12 })) };
   const events = { getByCode: jest.fn(async () => (opts.event === undefined ? catalog() : opts.event)) };
-  const templates = { resolve: jest.fn(async (_t: any, _e: string, channel: NotifChannel) => template(channel)), tenantLanguageOrder: jest.fn(async () => [] as string[]) };
+  // PC-56 NOTIFY-1a: + the payload allow-list's read (no declared variables here: ids and structural keys pass)
+  const templates = { allowedPayloadNames: jest.fn(async () => new Set<string>()), resolve: jest.fn(async (_t: any, _e: string, channel: NotifChannel) => template(channel)), tenantLanguageOrder: jest.fn(async () => [] as string[]) };
   // [PC-56 TENANT-6d-7] The fan-out now asks ONE question per concern for the whole recipient set, and asks the
   // one it never asked before: what language does this person read? A fake that answers `listForUser` cannot notice
   // that nobody reads a language — which is part of why the defect survived four waves that each promised Gujarati.
@@ -43,7 +44,8 @@ function harness(opts: { event?: NotificationEvent | null; prefs?: NotificationP
     getForUserUpdate: jest.fn(async () => null), update: jest.fn(), getByProviderRef: jest.fn() };
   // DEV-07/Q24: default OFF (Golden Law 8) unless a test opts in — preserves every pre-existing assertion in
   // this file untouched (they exercise the pre-DEV-07 multi-channel behavior, exactly as before this batch).
-  const flags = { isEnabled: jest.fn(async () => opts.routineFlagOn ?? false) };
+  // PC-56 NOTIFY-1a: the per-channel delivery switches (notify_sms / notify_email) ON here — this spine's subject is the send, not the switch
+  const flags = { isEnabled: jest.fn(async (key?: string) => (key === 'notify_sms' || key === 'notify_email' ? true : (opts.routineFlagOn ?? false))) };
   const svc = new NotificationService(uow as any, outbox as any, metrics as any, gateway as any, pushSender as any, devices as any, events as any, templates as any, prefs as any, quiet as any, notifications as any, flags as any);
   return { svc, tx, gateway, pushSender, devices, notifications, inserted, metrics, flags };
 }

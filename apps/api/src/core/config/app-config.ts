@@ -122,6 +122,12 @@ export class AppConfig {
     // --- SMS/OTP: a real provider must be wired (noop drops messages → no real user can log in) ---
     if (env.SMS_PROVIDER === 'noop') p.push('SMS_PROVIDER must be msg91 or twilio in production (noop drops OTP texts — login impossible)');
     if (env.SMS_PROVIDER === 'msg91' && (!env.MSG91_AUTH_KEY || !env.MSG91_OTP_TEMPLATE_ID || !env.MSG91_SENDER_ID)) p.push('MSG91_AUTH_KEY + MSG91_OTP_TEMPLATE_ID + MSG91_SENDER_ID required when SMS_PROVIDER=msg91');
+    // PC-56 NOTIFY-1a (founder D-5/D-6) · the buyer's DELIVERY CODE goes out on its own DLT template ("Share it only with the rider at your
+    // door"). `logistics` is a database flag an operator can turn on at any moment without a deploy, so at boot it is always reachable: a
+    // production MSG91 deployment without a real delivery template id would refuse every delivery-code SMS (sms.msg91.ts) — refuse to boot.
+    if (env.SMS_PROVIDER === 'msg91' && (!env.MSG91_TEMPLATE_ID_PARCEL_DELIVERY || /placeholder|change-?me|^DLT_|^todo/i.test(env.MSG91_TEMPLATE_ID_PARCEL_DELIVERY))) {
+      p.push('MSG91_TEMPLATE_ID_PARCEL_DELIVERY (the DLT-approved "delivery code" OTP template id, not a placeholder) required when SMS_PROVIDER=msg91 — logistics can be ON, and the buyer\'s delivery code must not go out under the sign-in wording');
+    }
     if (env.SMS_PROVIDER === 'twilio' && (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_FROM)) p.push('TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_FROM required when SMS_PROVIDER=twilio');
 
     // --- eKYC: the sandbox provider accepts a FIXED test OTP — it must NEVER run in production (identity backdoor).
@@ -396,6 +402,17 @@ export class AppConfig {
           ...(this.env.MSG91_OTP_TEMPLATE_ID_HI ? { hi: this.env.MSG91_OTP_TEMPLATE_ID_HI } : {}),
           ...(this.env.MSG91_OTP_TEMPLATE_ID_GU ? { gu: this.env.MSG91_OTP_TEMPLATE_ID_GU } : {}),
         },
+        // PC-56 NOTIFY-1a (F-11): the template per OTP purpose; outside production a missing one falls back to the sign-in template.
+        templateIdByPurpose: {
+          ...(this.env.MSG91_TEMPLATE_ID_CHANGE_PHONE ? { change_phone: this.env.MSG91_TEMPLATE_ID_CHANGE_PHONE } : {}),
+          ...(this.env.MSG91_TEMPLATE_ID_SLOT_PROPOSAL ? { slot_proposal: this.env.MSG91_TEMPLATE_ID_SLOT_PROPOSAL } : {}),
+          ...(this.env.MSG91_TEMPLATE_ID_PARCEL_HANDOVER ? { parcel_handover: this.env.MSG91_TEMPLATE_ID_PARCEL_HANDOVER } : {}),
+          ...(this.env.MSG91_TEMPLATE_ID_PARCEL_COLLECT ? { parcel_collect: this.env.MSG91_TEMPLATE_ID_PARCEL_COLLECT } : {}),
+          // a placeholder (the .env.example value, D-5) is NOT a template id: treated as absent, so dev falls back and prod refuses
+          ...(this.env.MSG91_TEMPLATE_ID_PARCEL_DELIVERY && !/placeholder|change-?me|^DLT_|^todo/i.test(this.env.MSG91_TEMPLATE_ID_PARCEL_DELIVERY) ? { parcel_delivery: this.env.MSG91_TEMPLATE_ID_PARCEL_DELIVERY } : {}),
+          ...(this.env.MSG91_TEMPLATE_ID_PARCEL_PICKUP ? { parcel_pickup: this.env.MSG91_TEMPLATE_ID_PARCEL_PICKUP } : {}),
+        },
+        allowLoginTemplateFallback: !this.isProd,
         baseUrl: this.env.MSG91_BASE_URL,
         configured: this.env.MSG91_AUTH_KEY.length > 0 && this.env.MSG91_OTP_TEMPLATE_ID.length > 0,
       },

@@ -35,7 +35,7 @@ describe('STORE-SWEEP-b · the registry', () => {
         expect([k, SAYS_NO.test(en[k as keyof typeof en] as string)]).toEqual([k, true]);
       }
     }
-    expect(sweepRefusalKeys('tracking')).toHaveLength(11);
+    expect(sweepRefusalKeys('tracking')).toHaveLength(10);   // NOTIFY-1a: otp_handover retired (the delivery code is built)
     expect(sweepRefusalKeys('language')).toHaveLength(4);
     expect(sweepRefusalKeys('errors')).toHaveLength(3);      // auto_retry, role_request + phone_line (carried)
     expect(sweepRefusalKeys('empty')).toHaveLength(2);       // escrow_every_order (carried) + closest_matches (2a's key)

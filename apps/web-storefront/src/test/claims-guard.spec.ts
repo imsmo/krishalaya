@@ -528,7 +528,7 @@ describe('STORE-SWEEP-a · claims guard (help, about, press, the sweep pages)', 
   ];
   it.each(Object.entries(CATS))('%s: none of the canon\'s false literals in any help / about / press / sweep value', (_l, cat) => {
     const keys = Object.keys(cat).filter((k) => SCOPE.test(k));
-    expect(keys.length).toBe(255);   // help.* 44 (33 new + the 11 reworded) · about.* 18 (12 new + 6 kept / reworded) · press.* 4 · sweep.* 115 · PC-56 STORE-SWEEP-b: + 74 (help.link.language · sweep.* 73)
+    expect(keys.length).toBe(254);   // NOTIFY-1a: − sweep.refusal.otpHandover (retired: the delivery code is built) · help.* 44 (33 new + the 11 reworded) · about.* 18 (12 new + 6 kept / reworded) · press.* 4 · sweep.* 115 · PC-56 STORE-SWEEP-b: + 74 (help.link.language · sweep.* 73)
     for (const k of keys) {
       const v = (cat as Record<string, string>)[k];
       for (const re of FORBIDDEN) expect([k, re.toString(), re.test(v)]).toEqual([k, re.toString(), false]);
@@ -542,7 +542,7 @@ describe('STORE-SWEEP-a · claims guard (help, about, press, the sweep pages)', 
   });
   it('every English sweep refusal says no / not / never / nothing / none / nobody (35 keys; STORE-SWEEP-b: 56)', () => {
     const r = Object.entries(en).filter(([k]) => k.startsWith('sweep.refusal.'));
-    expect(r.length).toBe(56);   // PC-56 STORE-SWEEP-b: + 21 sweep.refusal.* (tracking 11 · language 4 · errors 2 · degraded 4; W317's closest_matches carries 2a's key)
+    expect(r.length).toBe(55);   // NOTIFY-1a: − otpHandover (retired: the delivery code is built) · PC-56 STORE-SWEEP-b: + 21 sweep.refusal.* (tracking 11 · language 4 · errors 2 · degraded 4; W317's closest_matches carries 2a's key)
     for (const [k, v] of r) expect([k, /\bnot\b|\bno\b|\bnever\b|\bnothing\b|\bnone\b|\bnobody\b/i.test(v)]).toEqual([k, true]);
   });
   it('no mailbox and no brand domain in the sweep\'s code (screens, routes, helpers) — the five mailboxes come ONLY from the facts read (D7)', () => {

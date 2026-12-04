@@ -16,7 +16,8 @@ export interface CodOutstandingRow { riderUserId: string | null; shipments: numb
 
 const COLS = `id, tenant_id, order_id, partner_id, vehicle_id, rider_user_id, status, awb_no, pickup_address_id,
   drop_address_id, scheduled_pickup_at, scheduled_window_mins, picked_up_at, delivered_at, pickup_otp_hash,
-  delivery_otp_hash, pod_media_id, charge_minor, cod_minor, requires_cold_chain, created_at, delivery_attempts`;
+  delivery_otp_hash, pod_media_id, charge_minor, cod_minor, requires_cold_chain, created_at, delivery_attempts,
+  delivery_otp_sealed, pickup_otp_sealed`;
 const PRUNE = `created_at >= uuid_v7_time($1) - interval '5 seconds' AND created_at < uuid_v7_time($1) + interval '5 seconds'`;
 const big = (v: any) => (v == null ? null : BigInt(v));
 function toDomain(r: any): Shipment {
@@ -27,6 +28,7 @@ function toDomain(r: any): Shipment {
     pickupOtpHash: r.pickup_otp_hash, deliveryOtpHash: r.delivery_otp_hash, podMediaId: r.pod_media_id,
     chargeMinor: big(r.charge_minor), codMinor: big(r.cod_minor), requiresColdChain: r.requires_cold_chain, createdAt: r.created_at,
     deliveryAttempts: Number(r.delivery_attempts ?? 0),
+    deliveryOtpSealed: r.delivery_otp_sealed ?? null, pickupOtpSealed: r.pickup_otp_sealed ?? null,
   });
 }
 export interface ShipmentListQuery { status?: string; orderId?: string; riderUserId?: string; cursor?: { c: string; id: string }; limit: number; }
@@ -101,11 +103,13 @@ export class ShipmentRepository {
       // a counter that is not persisted counts to one for ever.
       `UPDATE shipments SET partner_id=$4, vehicle_id=$5, rider_user_id=$6, status=$7, awb_no=$8,
          scheduled_pickup_at=$9, scheduled_window_mins=$10, picked_up_at=$11, delivered_at=$12,
-         delivery_otp_hash=$13, pod_media_id=$14, pickup_otp_hash=$15, delivery_attempts=$16, updated_at=now()
+         delivery_otp_hash=$13, pod_media_id=$14, pickup_otp_hash=$15, delivery_attempts=$16,
+         delivery_otp_sealed=$17, pickup_otp_sealed=$18, updated_at=now()
         WHERE id=$1 AND tenant_id=$2 AND created_at=$3`,
+      // PC-56 NOTIFY-1a: the sealed copies travel with the state they belong to (the entity clears them on the hop; 0251 CHECKs agree)
       [p.id, p.tenantId, p.createdAt, p.partnerId, p.vehicleId, p.riderUserId, p.status, p.awbNo,
        p.scheduledPickupAt, p.scheduledWindowMins, p.pickedUpAt, p.deliveredAt, p.deliveryOtpHash, p.podMediaId,
-       p.pickupOtpHash, p.deliveryAttempts]);
+       p.pickupOtpHash, p.deliveryAttempts, p.deliveryOtpSealed ?? null, p.pickupOtpSealed ?? null]);
     // `rowCount` is null for statements the driver cannot count; only a definite ZERO is treated as a lost update.
     if (res.rowCount === 0) throw new ShipmentUpdateLostError(p.id);
     if (fromStatus !== p.status) {
@@ -114,6 +118,23 @@ export class ShipmentRepository {
       const ann = s.pendingEventAnnotation();
       await this.recordEvent(tx, p.tenantId, p.id, p.status, ann.note, ann.reasonCode);
     }
+  }
+
+  /** PC-56 NOTIFY-1a · the shipment for an order (the buyer's code read). One shipment per order (existsForOrder); newest first if ever two. */
+  async forOrderTx(tx: TxContext, tenantId: string, orderId: string): Promise<Shipment | null> {
+    const r = await tx.query(`SELECT ${COLS} FROM shipments WHERE tenant_id=$1 AND order_id=$2 ORDER BY created_at DESC LIMIT 1`, [tenantId, orderId]);
+    return r.rows[0] ? toDomain(r.rows[0]) : null;
+  }
+  /** PC-56 NOTIFY-1a · 0251 `shipment_code_sends`: one attempt to text a code. NEVER the code, NEVER the phone. */
+  async recordCodeSendTx(tx: TxContext, row: { tenantId: string; shipmentId: string; outboxEventId: string; codeKind: 'delivery' | 'pickup'; recipientRole: 'buyer' | 'seller'; outcome: 'sent' | 'suppressed' | 'failed'; reason: string | null }): Promise<void> {
+    await tx.query(
+      `INSERT INTO shipment_code_sends (tenant_id, shipment_id, outbox_event_id, code_kind, recipient_role, outcome, reason) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [row.tenantId, row.shipmentId, row.outboxEventId, row.codeKind, row.recipientRole, row.outcome, row.reason]);
+  }
+  /** Idempotency for an at-least-once relay: was THIS event's code already texted? */
+  async codeSentForEventTx(tx: TxContext, tenantId: string, outboxEventId: string): Promise<boolean> {
+    const r = await tx.query(`SELECT 1 FROM shipment_code_sends WHERE tenant_id=$1 AND outbox_event_id=$2 AND outcome='sent' LIMIT 1`, [tenantId, outboxEventId]);
+    return (r.rowCount ?? 0) > 0;
   }
 
   async recordEvent(tx: TxContext, tenantId: string, shipmentId: string, status: ShipmentStatus, note: string | null, reasonCode: string | null = null): Promise<void> {
