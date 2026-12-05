@@ -33,9 +33,9 @@ export default async function DairyPosPage(
   const lang = await getLang();
   const client = opsClient();
 
-  let members: DairyMembership[] = [];
+  let members: DairyMembership[] = []; let membersFailed = false;
   try { members = (await client.dairy.listMemberships({ box: 'all', limit: 100 })).items; }
-  catch { /* a failed read leaves the list empty (PC-56 LINT-3: the flag set here was never read) */ }
+  catch { membersFailed = true; }   // PC-56 FOLLOW-9 F-1: said on the page (Law 12), as the slips and bills reads already are
 
   const slipMember = (searchParams.slipMember ?? '').trim();
   const slipFrom = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.slipFrom ?? '') ? String(searchParams.slipFrom) : '';
@@ -69,6 +69,7 @@ export default async function DairyPosPage(
           only the centre in your custody by member code and bounds the day. This page keeps the member's pours, the bills and the cards. */}
       <p className="kv-statement" data-kv-statement="ops3.pos.dairyMoved">{t.t('ops3.pos.dairyMoved')} <Link href="/pos/home" className="kv-btn--link" data-kv-real="pos">{t.t('ops3.pos.dairyMovedLink')}</Link></p>
 
+      {membersFailed ? <p className="kv-error" role="alert" data-kv-members-failed>{t.t('dairy.loadError')}</p> : null}
       <h2>{t.t('dairy.slips')}</h2>
       <form method="get" action="/dairy" className="kv-inline-form" role="search" aria-label={t.t('dairy.slips')}>
         <label htmlFor="sl-member" className="kv-field__label">{t.t('dairy.member')}</label>
