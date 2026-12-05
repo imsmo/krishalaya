@@ -47,7 +47,9 @@ export type SubmitRefusalCode =
   | 'NO_PERMISSION' | 'SUBJECT_KIND_INVALID' | 'SUBJECT_REQUIRED' | 'SUBJECT_NOT_MEMBER' | 'DOC_TYPE_REQUIRED' | 'DOC_TYPE_UNKNOWN'
   | 'DOC_TYPE_NOT_FOR_SUBJECT' | 'EVIDENCES_NO_HELD_ROLE' | 'ROLE_NOT_EVIDENCED' | 'MEDIA_REQUIRED' | 'MEDIA_UNKNOWN'
   | 'MEDIA_KIND_MISMATCH' | 'MEDIA_INFECTED' | 'DOC_NO_NOT_MASKED' | 'TOO_LONG' | 'TEXT_HAS_MARKUP' | 'DATE_INVALID'
-  | 'VALID_UNTIL_REQUIRED' | 'ALREADY_LAPSED' | 'VALIDITY_ORDER' | 'VALID_FROM_FUTURE' | 'RENEWAL_NOT_LATER' | 'DUPLICATE_OPEN_SUBMISSION';
+  | 'VALID_UNTIL_REQUIRED' | 'ALREADY_LAPSED' | 'VALIDITY_ORDER' | 'VALID_FROM_FUTURE' | 'RENEWAL_NOT_LATER' | 'DUPLICATE_OPEN_SUBMISSION'
+  // PC-56 KYC-1a (founder D-6): an Aadhaar card IMAGE is never accepted — Aadhaar is checked only through DigiLocker (0254 underneath)
+  | 'AADHAAR_IMAGE_REFUSED';
 
 export interface SubmitRefusal { field: SubmitField | null; code: SubmitRefusalCode }
 export interface ReviewField { name: SubmitField; entered: string | null; stored: string | null; normalised: boolean }
@@ -73,10 +75,21 @@ const MARKUP = /[<>]/;
 const MASK_RUN = /[•*Xx]{2,}/;
 const LONG_DIGITS = /\d{5,}/;
 
+/** PC-56 KYC-1a (founder D-7): an Aadhaar number is shown as its LAST 4 DIGITS ONLY — eight mask characters then four digits, spaces
+ *  and dashes ignored (`XXXX-XXXX-1234`, `XXXXXXXX1234`). `1234XXXX5678` (8 of 12 digits visible) is refused. 0254 says the same. */
+const AADHAAR_LAST4 = /^[Xx•*]{8}\d{4}$/;
+const AADHAAR_SHAPED = /^[\dXx•*]{12}$/;
+const compact = (v: string) => v.replace(/[\s-]/g, '');
+export function isAadhaarLast4Only(v: string): boolean { return AADHAAR_LAST4.test(compact(v)); }
+
 /** Masked enough to store: a run of ≥2 mask characters AND no run of 5+ visible digits (`1072••••••0143` passes,
- *  `107212340143` does not). The raw number never leaves the person's hands (DPDP); this refuses transport of one. */
-export function isMasked(v: string): boolean {
-  return MASK_RUN.test(v) && !LONG_DIGITS.test(v);
+ *  `107212340143` does not). The raw number never leaves the person's hands (DPDP); this refuses transport of one.
+ *  PC-56 KYC-1a (D-7): a value SHAPED like an Aadhaar number (12 digit-or-mask characters once spaces and dashes are dropped) must
+ *  show its last 4 digits only, and a value filed as an `aadhaar` document always must — `1234XXXX5678` is refused either way. */
+export function isMasked(v: string, docTypeCode?: string | null): boolean {
+  if (!(MASK_RUN.test(v) && !LONG_DIGITS.test(v))) return false;
+  if (docTypeCode === 'aadhaar' || AADHAAR_SHAPED.test(compact(v))) return isAadhaarLast4Only(v);
+  return true;
 }
 
 const clean = (v: string | null | undefined): string | null => {
@@ -119,11 +132,13 @@ export function buildSubmitReview(input: SubmitInput, f: SubmitFacts): SubmitRev
   else if (!f.media) no('mediaId', 'MEDIA_UNKNOWN');
   else if (!IMAGE_OR_DOC.includes(f.media.kind)) no('mediaId', 'MEDIA_KIND_MISMATCH');
   else if (f.media.scanStatus === 'infected' || f.media.scanStatus === 'failed') no('mediaId', 'MEDIA_INFECTED');
+  // D-6: no Aadhaar card image, on any manual path (the member's own, the desk's on their behalf). Refused whatever the file is.
+  if (code === 'aadhaar' && mediaId) no('mediaId', 'AADHAAR_IMAGE_REFUSED');
 
   const docNo = clean(input.docNoMasked);
   if (docNo !== null) {
     if (docNo.length > MAX_DOC_NO) no('docNoMasked', 'TOO_LONG');
-    else if (!isMasked(docNo)) no('docNoMasked', 'DOC_NO_NOT_MASKED');
+    else if (!isMasked(docNo, code)) no('docNoMasked', 'DOC_NO_NOT_MASKED');
   }
   const issuedBy = clean(input.issuedBy);
   if (issuedBy !== null) {

@@ -71,6 +71,13 @@ export class UserRepository {
   }
   /** PC-56 NOTIFY-1a · the phone + language an OTP-class SMS goes to, read in the caller's transaction. An erased person (DPDP-1 writes
    *  `erased:<id>`) or a phone that is not E.164 has no address. */
+  /** PC-56 KYC-1a (E-7) · the person's name AS THE PLATFORM HOLDS IT — what an identity provider's name match is run against (never a
+   *  name the client typed). Null when no name is on file (and then nothing can match: the result goes to the desk). */
+  async fullNameTx(tx: TxContext, id: string): Promise<string | null> {
+    const r = await tx.query<{ full_name: string | null }>(`SELECT full_name FROM users WHERE id=$1`, [id]);
+    const n = r.rows[0]?.full_name;
+    return typeof n === 'string' && n.trim().length > 0 ? n.trim() : null;
+  }
   async smsContactTx(tx: TxContext, id: string): Promise<{ phone: string; languageCode: string } | null> {
     const r = await tx.query<{ phone: string | null; language_code: string | null }>(`SELECT phone, language_code FROM users WHERE id=$1 AND deleted_at IS NULL`, [id]);
     const x = r.rows[0];

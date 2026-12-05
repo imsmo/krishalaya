@@ -89,7 +89,7 @@ failure).
 | 6 | Webhook replay no-op | **no API call** — a before/after ledger-zero-sum comparison via `GET /v1/recon/overview` (admin-api), bracketing a **manual** Razorpay-dashboard "resend delivery" action | idempotency of a real redelivered webhook — see "Check 6" below for why this can't be triggered from outside |
 | 7 | Notification recorded | `GET /v1/notifications` | the order-confirmed event fanned out to the seller's inbox for real (communication flag + real relay) |
 | 8 | ₹1 refund + reconciliation | `POST /v1/payments/:id/refund`, poll `GET /v1/payments/:id`, `GET /v1/recon/overview` (admin-api, if configured) | the refund endpoint reverses the escrow leg for real money, and the platform ledger still nets to zero afterwards |
-| 9 | eKYC session start | `POST /v1/kyc/ekyc/start` (+ human-typed provider OTP -> `POST /v1/kyc/ekyc/verify`), only if `EKYC_TEST_ID_NUMBER` is set | a real Aadhaar/PAN goes through the real eKYC provider adapter (`HttpEkycProvider`) end-to-end; otherwise documents the manual mobile/web KYC screen as the way to prove this |
+| 9 | eKYC session start | `POST /v1/kyc/ekyc/start` (+ human-typed provider OTP -> `POST /v1/kyc/ekyc/verify`), only if `EKYC_TEST_ID_NUMBER` is set | PC-56 KYC-1a: there is NO vendor adapter until KYC-1b (`HttpEkycProvider` was removed; staging runs `EKYC_PROVIDER_KIND=none`), so the expected answer today is the named refusal `EKYC_NOT_OFFERED` (503) — with `kyc_ekyc` OFF or no provider alike. After KYC-1b a synthetic test identity goes through the vendor's sandbox |
 
 ## Check 6 in detail — why there's no "replay" endpoint to call
 

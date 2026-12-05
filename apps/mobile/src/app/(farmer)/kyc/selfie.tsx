@@ -9,7 +9,9 @@
 // match (Law 11 — the server/provider is the authority). So we capture + upload the selfie as a KYC document and
 // let the server verify; we never show a fake "match ✓". The selfie is filed under a seeded selfie/photo doc-type
 // (selfieDocType) — if the catalogue has none, we honestly degrade (disabled capture + note), never file it under a
-// wrong type. All guidance/checklist/privacy copy is fixed chrome. "Not stored permanently" is the server's policy.
+// wrong type. All guidance/checklist/privacy copy is fixed chrome. PC-56 KYC-1a: the rendered copy no longer says "we'll match
+// this with your Aadhaar photo" nor "not stored permanently" — neither was true (no face-match exists; a filed selfie is a KYC
+// document kept until erasure). It now says a reviewer looks at it with your documents, and who sees it.
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -83,7 +85,7 @@ export default function VerifySelfie() {
         </View>
 
         <Text style={styles.take}>{t('kycSelfie.takeTitle')}</Text>
-        <Text style={styles.takeSub}>{t('kycSelfie.takeSub')}</Text>
+        <Text style={styles.takeSub}>{t('kycSelfie.takeSubTrue')}</Text>
 
         {/* Checklist */}
         <View style={styles.tips}>
@@ -101,7 +103,7 @@ export default function VerifySelfie() {
         {/* Privacy note */}
         <View style={styles.safe}>
           <Text style={styles.safeIcon}>🔒</Text>
-          <Text style={styles.safeTxt}>{t('kycSelfie.privacy')}</Text>
+          <Text style={styles.safeTxt}>{t('kycSelfie.privacyTrue')}</Text>
         </View>
       </ScrollView>
     </ScreenScaffold>

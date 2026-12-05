@@ -1,7 +1,7 @@
 // apps/mobile/src/features/onboarding/profile-setup.api.ts · data layer for screen 05 (Set Up Profile). Keeps the
 // screen thin (guide §3). Executes the REAL writes the backend exposes today and is explicit about the gap:
 //   • Full name (+ uploaded avatar) → PATCH /users/me (apiClient().users.updateMe) — PII-minimal, server-validated.
-//   • UPI ID → POST /bank-accounts (a VPA is a public payment address, not a secret; its own vaultRef). Idempotent (Law 3).
+//   • UPI ID → POST /bank-accounts (UPI ID only; the SERVER derives the reference — KYC-1a E-6). Idempotent (Law 3).
 //   • Photo → core/media uploadPickedImage (presign → PUT → confirm); if offline it queues and mediaId is null
 //     (we simply omit photoMediaId — the farmer never loses the rest of the form).
 //   • Village / Pincode / Farm Size / GPS → there is NO profile-write contract for these yet (updateMe is
@@ -48,10 +48,10 @@ export async function submitProfileSetup(form: ProfileSetupForm, picked?: Picked
   // 2) Profile (real). PATCH /users/me — name (+ photo). Throws on failure.
   await apiClient().users.updateMe(writes.profilePatch!);
 
-  // 3) UPI payout method (real, idempotent). A VPA is a public address → it is its own vaultRef.
+  // 3) UPI payout method (real, idempotent). UPI ID only — the server derives the reference (KYC-1a E-6).
   if (writes.upiId) {
     await apiClient().bankAccounts.add(
-      { accountKind: 'upi', upiId: writes.upiId, vaultRef: `upi:${writes.upiId}`, holderName: writes.profilePatch!.fullName, isPrimary: true },
+      { accountKind: 'upi', upiId: writes.upiId, holderName: writes.profilePatch!.fullName, isPrimary: true },
       newId(),
     );
   }

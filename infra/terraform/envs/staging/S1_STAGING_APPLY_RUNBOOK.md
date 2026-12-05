@@ -195,7 +195,7 @@ boot with `FATAL: insecure production config -> ...`, it does not silently start
 | 8 | `MEDIA_SCAN_SECRET` | ≥16 chars, strong | You generate |
 | 9 | `RAZORPAY_KEY_ID` + `RAZORPAY_WEBHOOK_SECRET` | key set (test mode OK), webhook secret ≥16 chars strong | S0 checklist #2 (test keys) |
 | 10 | `SMS_PROVIDER` | `msg91` or `twilio`, never `noop` | See §6.2 stopgap |
-| 11 | `EKYC_PROVIDER_KIND` | a real provider name, **never** the literal `"sandbox"` | See §6.2 — this is a genuine sequencing gate |
+| 11 | `EKYC_PROVIDER_KIND` | `none` (eKYC not offered — no URL, no key) until KYC-1b ships a vendor adapter; **never** `"sandbox"` | See §6.2 (PC-56 KYC-1a) |
 | 12 | `BANK_VAULT_KIND` | `razorpayx` (never `"sandbox"`), + `RAZORPAYX_KEY_ID`/`RAZORPAYX_KEY_SECRET` if so | See §6.2 |
 | 13 | `PAYMENTS_DEFAULT_PROVIDER` | never `"sandbox"` | Set to your real gateway id |
 | 14 | `OPENSEARCH_*` | **N/A at pilot** — leave `OPENSEARCH_URL` unset entirely (the check only fires "if configured") | Consistent with OpenSearch not being deployed |
@@ -210,9 +210,9 @@ unset**, and then rejects `"sandbox"` unconditionally in production — there is
 Because every chart's `values.yaml` already hardcodes `NODE_ENV: production` (this is true in staging too — see
 the table in §0, and it's exactly what lets you run the §7 fail-closed test against a realistic environment), the
 `api`/`admin-api` pods **will crash-loop on boot in staging** until:
-- `EKYC_PROVIDER_KIND` is set to the real provider identifier (e.g. `digilocker`) with its **sandbox/UAT** URL +
-  API key — S0 checklist item #8 already scopes obtaining "sandbox + prod keys" from the same signed agreement, so
-  you do not need full production eKYC activation, just the agreement signed far enough to get sandbox creds.
+- `EKYC_PROVIDER_KIND=none` (PC-56 KYC-1a): eKYC is honestly NOT OFFERED — no URL, no key; every eKYC route refuses
+  `EKYC_NOT_OFFERED` and the review desk carries KYC. Any other kind except the vendor adapter KYC-1b adds is refused at
+  boot by name (the old generic `http` adapter spoke an invented contract no vendor implements and has been removed).
 - `BANK_VAULT_KIND=razorpayx` with RazorpayX **test-mode** key/secret — same story as the Razorpay payments keys.
 
 **Practical sequencing implication:** WS2 (provider wiring, `01_SPRINT_SEQUENCE.md`) needs to progress far enough

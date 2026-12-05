@@ -22,6 +22,8 @@ without putting money on a path nobody has signed off.
 `group_lots` · `kyc` · `listing_boost` · `notification_routine_single_channel` · `org_self_signup` · `product_batches` ·
 `selfserve_onboarding` · `storefront_browse` · `storefront_cart` · `storefront_pwa`
 
+**PC-56 KYC-1a:** the provider eKYC path needs `kyc` AND its own switch `kyc_ekyc` (Stage 2, below), so the desk can stay ON while the paid checks stay OFF.
+
 **Check before launch:** `listing_boost` is a PAID feature (wallet-funded). With `online_payments` OFF nobody can fund a
 wallet, so it is harmless but useless; switch it OFF for Stage 1 so no screen offers a paid boost that cannot be paid.
 
@@ -46,6 +48,8 @@ wallet, so it is harmless but useless; switch it OFF for Stage 1 so no screen of
 | `disputes` + `dispute_refunds` | Disputes with an escrow → buyer refund | dispute moderators staffed · refund path review |
 | `document_pdfs` | Invoice / statement PDFs to S3 | GST invoice format reviewed by a CA |
 | `promotions` | Coupons | a promotion budget decision |
+| `kyc_ekyc` | PC-56 KYC-1a (0254, OFF): the provider eKYC path (`/v1/kyc/ekyc/*`) and the app's Aadhaar screen — separate from `kyc` (the desk + self-submission). OFF ⇒ every eKYC route refuses `EKYC_NOT_OFFERED` and the app says verification is not available yet. A PAID check per start | **KYC-1b**: the Karza DigiLocker adapter + `EKYC_PROVIDER_KIND` set to it (production boots only with `none` until then) · the lawyer's KYC consent wording published · `kyc.daily_cap_paise` + `kyc.price_paise.*` set from the vendor contract (while NULL a paid check is refused `KYC_PRICE_UNSET`). Turn ON per tenant first |
+| `kyc_bank_validation` | PC-56 KYC-1a (0254, OFF): the ₹1 bank-account check (RazorpayX Fund Account Validation). Nothing reads it ON yet; a bank account added today is saved NOT YET VERIFIED, so **no batch payout can pass approval** until it runs | **KYC-1b** (0255): the FAV call + the name match against the KYC name · RazorpayX FAV enabled on the account |
 
 ### Stays OFF at launch (Phase 2+ or not built for launch)
 `auctions` · `offers` · `requirements` · `fintech` · `insurance` · `pmfby_sync` · `surveyor_dispatch` ·

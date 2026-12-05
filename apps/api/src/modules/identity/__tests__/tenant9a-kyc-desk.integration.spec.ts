@@ -17,6 +17,10 @@
 //   7. F-3 · the idempotent replay: one key → one document, one decision row, one audit row;
 //   8. F-7 · the queue's keyset loses no row written in the same millisecond;
 //   9. F-15 · the four kyc.* events are catalogued with serving en/hi/gu templates.
+// PC-56 KYC-1a (0254) changed four facts this spec stood on, each a founder decision: an Aadhaar eKYC now ALSO counts toward the
+// farmer role (D-4 — but a farmer needs land too, so the settlement gate still stays shut); an Aadhaar card IMAGE is refused (D-6 —
+// the desk's member-document cases use a PAN now); an organisation's own staff can no longer certify it (D-10 — the coordinator's
+// organisation verifies are made by a reviewer holding no role in the tenant); and eKYC needs the `kyc_ekyc` flag + the KYC consent.
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
@@ -48,6 +52,11 @@ import { GoLiveReadModel } from '../../tenancy/read-models/go-live.read-model';
 import { AuditService } from '../../audit/services/audit.service';
 import { AuditReadLogRepository } from '../../audit/repositories/audit-read-log.repository';
 import { AuditorClockRepository } from '../../audit/repositories/auditor-clock.repository';
+import { FlagsService } from '../../../core/feature-flags/flags.service';
+import { InMemoryCacheService } from '../../../core/cache/cache.service.in-memory';
+import { ConsentRepository } from '../repositories/consent.repository';
+import { KycSpendService } from '../services/kyc-spend.service';
+import { allowFlags, grantKycConsent } from '../../../../test/helpers/kyc1a';
 
 const APP_URL = process.env.DATABASE_URL;
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL;
@@ -62,6 +71,10 @@ run('TENANT-9a · the KYC desk (integration, real Postgres + RLS as kv_app)', ()
   const tenantA = randomUUID(); const tenantB = randomUUID();
   const adminU = randomUUID(); const coordU = randomUUID(); const wageWorker = randomUUID(); const renewer = randomUUID();
   const lapser = randomUUID(); const staffB = randomUUID(); const plainCoord = randomUUID();
+  // KYC-1a (D-10): a reviewer who holds NO role in tenantA — the only kind of person who may decide the organisation's own documents
+  const outsider = randomUUID();
+  let restoreFlags: (() => Promise<void>) | undefined;
+  let ekycDeps: () => [FlagsService, ConsentRepository, KycSpendService];
   let adminPerms: Set<string>; let coordPerms: Set<string>; let plainPerms: Set<string>;
   const actor = (userId: string, permissions: Set<string>): DeskActor => ({ userId, permissions, ip: '203.0.113.9', requestId: 'req-9a' });
 
@@ -105,10 +118,10 @@ run('TENANT-9a · the KYC desk (integration, real Postgres + RLS as kv_app)', ()
     admin = new Pool({ connectionString: ADMIN_URL ?? APP_URL });
     app = new Pool({ connectionString: APP_URL });
     await makeTenant(admin, tenantA, 'Anand FPO'); await makeTenant(admin, tenantB, 'B');
-    for (const u of [adminU, coordU, wageWorker, renewer, lapser, staffB, plainCoord]) await makeUser(admin, u);
+    for (const u of [adminU, coordU, wageWorker, renewer, lapser, staffB, plainCoord, outsider]) await makeUser(admin, u);
     await role(adminU, 'tenant_admin'); await role(coordU, 'fpo_coordinator'); await role(plainCoord, 'fpo_coordinator');
     await role(wageWorker, 'worker'); await role(wageWorker, 'farmer');
-    await role(renewer, 'worker'); await role(lapser, 'worker'); await role(lapser, 'farmer', tenantA, 'verified');
+    await role(renewer, 'vyapari'); await role(lapser, 'worker'); await role(lapser, 'farmer', tenantA, 'verified');
     await role(staffB, 'tenant_admin', tenantB);
     adminPerms = await permsOf('tenant_admin');
     plainPerms = await permsOf('fpo_coordinator');
@@ -130,20 +143,24 @@ run('TENANT-9a · the KYC desk (integration, real Postgres + RLS as kv_app)', ()
       return { mediaId, url: `https://signed.example/${mediaId}`, expiresInSec: 900 };
     } };
     desk = new KycDeskService(uow, outbox, audit, idem, kycRepo, utrRepo, readModel, ui, fakeMedia as any, new VerificationTeamRepository(replica as any));   // PC-56 SW-c: recusal + claims
-    ekyc = new EkycService(uow, outbox, new SandboxEkycProvider(), audit, new EkycSessionRepository(replica as any), new UserRepository(replica as any), kycRepo, utrRepo);
+    restoreFlags = await allowFlags(admin, [tenantA], ['kyc_ekyc']);
+    ekycDeps = () => [new FlagsService(pools, new InMemoryCacheService()), new ConsentRepository(replica as any), new KycSpendService(uow)];
+    ekyc = new EkycService(uow, outbox, new SandboxEkycProvider(), audit, new EkycSessionRepository(replica as any), new UserRepository(replica as any), kycRepo, utrRepo, ...ekycDeps());
     expiry = new KycDocumentExpiryJob(uow, outbox, audit, kycRepo, utrRepo, ui);
     reminders = new KycExpiryRemindersJob(uow, outbox, kycRepo, ui);
     payouts = new PayoutRepository(replica as any);
   }, 60000);
 
-  afterAll(async () => { await pools?.onModuleDestroy(); await admin?.end(); await app?.end(); });
+  afterAll(async () => { await restoreFlags?.(); await pools?.onModuleDestroy(); await admin?.end(); await app?.end(); });
 
   it('F-1 · a wage-role eKYC verifies the WORKER only and does NOT open the farmer settlement payout gate', async () => {
+    await grantKycConsent(admin, wageWorker);
     const started = await ekyc.start(tenantA, wageWorker, { docType: 'aadhaar', idNumber: VALID_AADHAAR });
     await ekyc.verify(tenantA, wageWorker, { sessionId: started.id, otp: SANDBOX_EKYC_OTP });
-    expect([await roleStatus(wageWorker, 'worker'), await roleStatus(wageWorker, 'farmer')]).toEqual(['verified', 'none']);
+    // KYC-1a (D-4): the identity now counts toward the farmer role too — which reads PENDING (awaiting its land record), never verified
+    expect([await roleStatus(wageWorker, 'worker'), await roleStatus(wageWorker, 'farmer')]).toEqual(['verified', 'pending']);
     const settlement = await settlementGate(wageWorker);
-    expect(settlement).toMatchObject({ allowed: false, reason: 'eligible_role_unverified', decidingRole: 'farmer', decidingStatus: 'none' });
+    expect(settlement).toMatchObject({ allowed: false, reason: 'eligible_role_unverified', decidingRole: 'farmer', decidingStatus: 'pending' });
     expect(await wageGate(wageWorker)).toMatchObject({ allowed: true, decidingRole: 'worker' });
     const d = (await admin.query(`SELECT status, reviewed_by, verify_method, doc_type_code FROM kyc_documents WHERE tenant_id=$1 AND user_id=$2`, [tenantA, wageWorker])).rows;
     expect(d).toEqual([{ status: 'verified', reviewed_by: null, verify_method: 'ekyc:sandbox', doc_type_code: 'aadhaar' }]);
@@ -156,9 +173,9 @@ run('TENANT-9a · the KYC desk (integration, real Postgres + RLS as kv_app)', ()
   });
 
   it('F-1 · an eKYC whose NAME does not match verifies nothing — it is filed pending for the desk', async () => {
-    const u = randomUUID(); await makeUser(admin, u); await role(u, 'worker');
+    const u = randomUUID(); await makeUser(admin, u); await role(u, 'worker'); await grantKycConsent(admin, u);
     class Mismatch extends SandboxEkycProvider { async verify(i: any) { return { ...(await super.verify(i)), nameMatch: false }; } }
-    const e2 = new EkycService(uow, new PgOutboxWriter(), new Mismatch(), new AuditWriter(pools), new EkycSessionRepository(new PgReadReplicaProvider(pools, new ShardRouter(new AppConfig({ NODE_ENV: 'test', DATABASE_URL: APP_URL, JWT_ACCESS_SECRET: 'itest-secret-itest-secret', AUTH_HASH_PEPPER: 'itest-pepper-itest-pepper-32x!!', SHARD_COUNT: '1' }))) as any), new UserRepository(new PgReadReplicaProvider(pools, new ShardRouter(new AppConfig({ NODE_ENV: 'test', DATABASE_URL: APP_URL, JWT_ACCESS_SECRET: 'itest-secret-itest-secret', AUTH_HASH_PEPPER: 'itest-pepper-itest-pepper-32x!!', SHARD_COUNT: '1' }))) as any), kycRepo, utrRepo);
+    const e2 = new EkycService(uow, new PgOutboxWriter(), new Mismatch(), new AuditWriter(pools), new EkycSessionRepository(new PgReadReplicaProvider(pools, new ShardRouter(new AppConfig({ NODE_ENV: 'test', DATABASE_URL: APP_URL, JWT_ACCESS_SECRET: 'itest-secret-itest-secret', AUTH_HASH_PEPPER: 'itest-pepper-itest-pepper-32x!!', SHARD_COUNT: '1' }))) as any), new UserRepository(new PgReadReplicaProvider(pools, new ShardRouter(new AppConfig({ NODE_ENV: 'test', DATABASE_URL: APP_URL, JWT_ACCESS_SECRET: 'itest-secret-itest-secret', AUTH_HASH_PEPPER: 'itest-pepper-itest-pepper-32x!!', SHARD_COUNT: '1' }))) as any), kycRepo, utrRepo, ...ekycDeps());
     const s1 = await e2.start(tenantA, u, { docType: 'aadhaar', idNumber: VALID_AADHAAR });
     await e2.verify(tenantA, u, { sessionId: s1.id, otp: SANDBOX_EKYC_OTP });
     expect(await roleStatus(u, 'worker')).toBe('pending');
@@ -167,25 +184,26 @@ run('TENANT-9a · the KYC desk (integration, real Postgres + RLS as kv_app)', ()
   });
 
   it('F-2 · a renewal is a NEW document: the old one stays verified, the role stays verified, nothing pauses; 0180 refuses a direct downgrade', async () => {
+    // KYC-1a (D-6): an Aadhaar card image is refused, so the renewal is proven on a PAN (a one-document role, vyapari) — same rules
     const m1 = await media();
-    const first = await desk.submit(tenantA, actor(adminU, adminPerms), { subjectKind: 'user', userId: renewer, docTypeCode: 'aadhaar', mediaId: m1, validUntil: '2099-01-31' }, randomUUID());
-    expect(first).toMatchObject({ status: 'pending', evidences: ['worker'], follows: null });
-    expect(await roleStatus(renewer, 'worker')).toBe('pending');
+    const first = await desk.submit(tenantA, actor(adminU, adminPerms), { subjectKind: 'user', userId: renewer, docTypeCode: 'pan', mediaId: m1, validUntil: '2099-01-31' }, randomUUID());
+    expect(first).toMatchObject({ status: 'pending', evidences: ['vyapari'], follows: null });
+    expect(await roleStatus(renewer, 'vyapari')).toBe('pending');
     await desk.act(tenantA, actor(coordU, coordPerms), first.id, 'reveal', { note: 'checking the photo against the member register' }, randomUUID());
     await desk.act(tenantA, actor(coordU, coordPerms), first.id, 'verify', {}, randomUUID());
-    expect(await roleStatus(renewer, 'worker')).toBe('verified');
+    expect(await roleStatus(renewer, 'vyapari')).toBe('verified');
 
     const m2 = await media();
-    const renewal = await desk.submit(tenantA, actor(adminU, adminPerms), { subjectKind: 'user', userId: renewer, docTypeCode: 'aadhaar', mediaId: m2, validUntil: '2099-12-31' }, randomUUID());
+    const renewal = await desk.submit(tenantA, actor(adminU, adminPerms), { subjectKind: 'user', userId: renewer, docTypeCode: 'pan', mediaId: m2, validUntil: '2099-12-31' }, randomUUID());
     expect(renewal).toMatchObject({ status: 'pending', follows: { id: first.id, kind: 'renewal' }, roleWrites: [] });
     const both = (await admin.query(`SELECT id, status, supersedes_id FROM kyc_documents WHERE tenant_id=$1 AND user_id=$2 ORDER BY created_at`, [tenantA, renewer])).rows;
     expect(both).toEqual([{ id: first.id, status: 'verified', supersedes_id: null }, { id: renewal.id, status: 'pending', supersedes_id: first.id }]);
-    expect(await roleStatus(renewer, 'worker')).toBe('verified');
+    expect(await roleStatus(renewer, 'vyapari')).toBe('verified');
     // the old way (every role → pending) as kv_app, underneath the service:
     const direct = await asApp(tenantA, (q) => pgCode(q(`UPDATE user_tenant_roles SET kyc_status='pending' WHERE tenant_id=$1 AND user_id=$2`, [tenantA, renewer])));
     expect(direct).toBe('23514');
     // a second open submission of the same type is refused (review + 0180's partial unique index)
-    expect(await refusals(desk.submit(tenantA, actor(adminU, adminPerms), { subjectKind: 'user', userId: renewer, docTypeCode: 'aadhaar', mediaId: m2, validUntil: '2099-12-31' }, randomUUID()))).toEqual(['DUPLICATE_OPEN_SUBMISSION']);
+    expect(await refusals(desk.submit(tenantA, actor(adminU, adminPerms), { subjectKind: 'user', userId: renewer, docTypeCode: 'pan', mediaId: m2, validUntil: '2099-12-31' }, randomUUID()))).toEqual(['DUPLICATE_OPEN_SUBMISSION']);
   });
 
   it('F-3 · the gate reads validity before the job runs; the expiry job flips the document, the role reads expired, the gate closes', async () => {
@@ -216,8 +234,9 @@ run('TENANT-9a · the KYC desk (integration, real Postgres + RLS as kv_app)', ()
   it('F-3 · a reminder goes ONCE, with the document named per language', async () => {
     const m = await media();
     const lic = await desk.submit(tenantA, actor(adminU, adminPerms), { subjectKind: 'organisation', docTypeCode: 'fssai_licence', mediaId: m, validUntil: await (async () => (await admin.query(`SELECT (kyc_tenant_today($1) + 10)::text AS d`, [tenantA])).rows[0].d)() }, randomUUID());
-    await desk.act(tenantA, actor(coordU, coordPerms), lic.id, 'reveal', { note: 'reading the licence number and its date' }, randomUUID());
-    await desk.act(tenantA, actor(coordU, coordPerms), lic.id, 'verify', {}, randomUUID());
+    // KYC-1a (D-10): the organisation's licence is decided by a reviewer outside it
+    await desk.act(tenantA, actor(outsider, coordPerms), lic.id, 'reveal', { note: 'reading the licence number and its date' }, randomUUID());
+    await desk.act(tenantA, actor(outsider, coordPerms), lic.id, 'verify', {}, randomUUID());
     const first = await reminders.runForTenant(tenantA, 30);
     const second = await reminders.runForTenant(tenantA, 30);
     expect([first >= 1, second]).toEqual([true, 0]);
@@ -226,7 +245,7 @@ run('TENANT-9a · the KYC desk (integration, real Postgres + RLS as kv_app)', ()
     expect(evt[0].payload).toMatchObject({ notifyUserId: adminU, docTypeCode: 'fssai_licence', document: { en: 'FSSAI licence' } });
   });
 
-  it('F-4/F-5 · the organisation verifies on its REQUIRED types, by somebody who is not its admin; SQL and TS agree', async () => {
+  it('F-4/F-5 · the organisation verifies on its REQUIRED types, by somebody OUTSIDE it (KYC-1a D-10: not its admin, not its staff); SQL and TS agree', async () => {
     const before = await readModel.organisationStatusSql(tenantA);
     expect(before).toMatchObject({ verified: false, required: 2, satisfied: 0 });
     const reg = await desk.submit(tenantA, actor(adminU, adminPerms), { subjectKind: 'organisation', docTypeCode: 'society_registration', mediaId: await media(), docNoMasked: 'GUJ/AND/2019/00••4' }, randomUUID());
@@ -238,11 +257,15 @@ run('TENANT-9a · the KYC desk (integration, real Postgres + RLS as kv_app)', ()
     expect(await asApp(tenantA, (q) => pgCode(q(`UPDATE kyc_documents SET status='verified', reviewed_by=$2, reviewed_at=now() WHERE id=$1`, [reg.id, admin2])))).toBe('23514');
     // maker ≠ checker as kv_app too
     expect(await asApp(tenantA, (q) => pgCode(q(`UPDATE kyc_documents SET status='verified', reviewed_by=$2, reviewed_at=now() WHERE id=$1`, [reg.id, adminU])))).toBe('23514');
-    // evidence before decision: the coordinator has not opened it yet
-    expect(await refusals(desk.act(tenantA, actor(coordU, coordPerms), reg.id, 'verify', {}, randomUUID()))).toEqual(['EVIDENCE_NOT_REVEALED']);
+    // evidence before decision: the outside reviewer has not opened it yet
+    expect(await refusals(desk.act(tenantA, actor(outsider, coordPerms), reg.id, 'verify', {}, randomUUID()))).toEqual(['EVIDENCE_NOT_REVEALED']);
+    // KYC-1a (D-10): the organisation's own coordinator — staff, not its admin — can no longer certify it, by name and underneath as kv_app
+    await desk.act(tenantA, actor(coordU, coordPerms), reg.id, 'reveal', { note: 'the coordinator opening the certificate' }, randomUUID());
+    expect(await refusals(desk.act(tenantA, actor(coordU, coordPerms), reg.id, 'verify', {}, randomUUID()))).toEqual(['ORG_STAFF_SELF_CERTIFICATION']);
+    expect(await asApp(tenantA, (q) => pgCode(q(`UPDATE kyc_documents SET status='verified', reviewed_by=$2, reviewed_at=now() WHERE id=$1`, [reg.id, coordU])))).toBe('23514');
     for (const d of [reg, pan]) {
-      await desk.act(tenantA, actor(coordU, coordPerms), d.id, 'reveal', { note: 'reading the certificate before deciding' }, randomUUID());
-      await desk.act(tenantA, actor(coordU, coordPerms), d.id, 'verify', {}, randomUUID());
+      await desk.act(tenantA, actor(outsider, coordPerms), d.id, 'reveal', { note: 'reading the certificate before deciding' }, randomUUID());
+      await desk.act(tenantA, actor(outsider, coordPerms), d.id, 'verify', {}, randomUUID());
     }
     const after = await readModel.organisationStatusSql(tenantA);
     const org = await readModel.organisation(tenantA);

@@ -2,52 +2,64 @@
 // the Aadhaar-number entry + "why verify" benefits + a data-safety note, then "Send OTP" → the REAL eKYC start
 // (startAadhaarEkyc → session id, idempotent Law 3). The RAW Aadhaar is held ONLY in component state and sent ONLY
 // to start(); it is NEVER logged/cached/persisted, and the server returns a MASKED id (§4/DPDP). FLAG_SECURE (KYC
-// surface). Behind the `kyc` flag. Degrade-never-die: inline validation + friendly error; a designed "OTP sent"
+// surface). Behind the `kyc` flag AND the `kyc_ekyc` flag (PC-56 KYC-1a, OFF): while `kyc_ekyc` is OFF the screen says plainly that
+// Aadhaar verification is not available yet and collects nothing. When ON, the person must first agree to the KYC consent notice
+// (purpose `kyc_identity_verification`, recorded server-side) — the server refuses a start without it (EKYC_CONSENT_REQUIRED) and
+// matches the name ON FILE (the app sends none). Degrade-never-die: inline validation + friendly error; a designed "OTP sent"
 // confirmation state (the OTP-entry step is screen 73). Client-side Verhoeff check is UX-only — the server + UIDAI
 // are the authority (a patched APK can't self-verify).
 //
-// §13: every label here is fixed UI chrome (headings, the "why verify" benefits, the RBI/₹-threshold policy copy,
-// the safety note) — none of it is per-user data, so it lives in i18n, not the DB. The only dynamic value is the
+// §13: every label here is fixed UI chrome (headings, the "why verify" benefits, the consent notice, the safety note). PC-56 KYC-1a
+// replaced the false sentences (no "UIDAI XML API", no "RBI-compliant", no ₹2,000/₹50,000 wallet limits, no PM-KISAN
+// auto-eligibility, no buyer-facing badge — none of those existed) — none of it is per-user data, so it lives in i18n, not the DB. The only dynamic value is the
 // masked Aadhaar the SERVER echoes back after start() (never fabricated locally).
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
-import { SdkError } from '@krishalaya/sdk-js';
-import { Button, Card, EmptyState, Input, ScreenScaffold, color, font, space, radius } from '@krishalaya/ui-native';
+import { Button, Card, EmptyState, Input, ScreenScaffold, Toggle, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';
 import { useSecureScreen } from '../../../core/security/screen-guard';
-import { startAadhaarEkyc } from '../../../features/kyc/kyc.api';
+import { startAadhaarEkyc, KYC_CONSENT_PURPOSE } from '../../../features/kyc/kyc.api';
+import { setConsent } from '../../../features/system/system.api';
+import { ekycErrorKey } from '../../../features/kyc/ekyc-refusal';
 import { normalizeAadhaar, formatAadhaar, isAadhaarComplete, isValidAadhaar, maskAadhaar } from '../../../features/kyc/aadhaar';
 
-const BENEFITS = ['limits', 'schemes', 'trust', 'loans'] as const;
+const BENEFITS = ['payout', 'land'] as const;
+
 
 export default function VerifyAadhaar() {
   useSecureScreen();
   const { t } = useTranslation();
   const router = useRouter();
   const enabled = useFlag('kyc');
+  const offered = useFlag('kyc_ekyc');
+  const [agreed, setAgreed] = useState(false);
   const [digits, setDigits] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
   if (!enabled) return <ScreenScaffold title={t('kycAadhaar.title')}><EmptyState title={t('kyc.unavailable')} /></ScreenScaffold>;
+  // PC-56 KYC-1a (E-1): eKYC not offered — say so, collect nothing.
+  if (!offered) return <ScreenScaffold title={t('kycAadhaar.title')}><EmptyState title={t('kycAadhaar.notOffered.title')} message={t('kycAadhaar.notOffered.body')} /></ScreenScaffold>;
 
   const complete = isAadhaarComplete(digits);
 
   const onSend = async () => {
     if (!isValidAadhaar(digits)) { setError(t('kycAadhaar.invalid')); return; }
+    if (!agreed) { setError(t('kycAadhaar.consent.required')); return; }
     setBusy(true); setError(undefined);
     try {
+      // E-3: the consent is recorded server-side BEFORE the number leaves the phone; a failed grant stops here.
+      const c = await setConsent(KYC_CONSENT_PURPOSE, true);
+      if (!c.ok) { setError(t('kycAadhaar.failed')); return; }
       const masked = maskAadhaar(digits); // derive the mask BEFORE we clear the raw value
       const res = await startAadhaarEkyc(normalizeAadhaar(digits)); // raw sent ONLY here; never logged/persisted
       setDigits(''); // clear the raw number from state as soon as it's handed off (§4)
       // On to the OTP step (screen 73). We forward only the session id + a MASKED reference — never the raw number.
       router.push({ pathname: '/(farmer)/kyc/verify-otp', params: { sessionId: res.id, masked: res.maskedId || masked } });
     } catch (e) {
-      setError(e instanceof SdkError && (e.isValidation || e.status === 422) ? t('kycAadhaar.invalid')
-        : e instanceof SdkError && e.status === 429 ? t('kycAadhaar.tooMany')
-        : t('kycAadhaar.failed'));
+      setError(t(ekycErrorKey(e)));
     } finally { setBusy(false); }
   };
 
@@ -55,7 +67,7 @@ export default function VerifyAadhaar() {
     <View style={styles.footer}>
       <Button title={t('kycAadhaar.skip')} variant="ghost" onPress={() => router.back()} />
       <View style={{ flex: 1 }}>
-        <Button title={t('kycAadhaar.sendOtp')} onPress={onSend} loading={busy} disabled={!complete || busy} fullWidth />
+        <Button title={t('kycAadhaar.sendOtp')} onPress={onSend} loading={busy} disabled={!complete || !agreed || busy} fullWidth />
       </View>
     </View>
   );
@@ -65,7 +77,7 @@ export default function VerifyAadhaar() {
       <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: space[4] }}>
         <Text style={styles.heading}>{t('kycAadhaar.heading')}</Text>
         <Text style={styles.headingVern}>{t('kycAadhaar.headingVern')}</Text>
-        <Text style={styles.subtitle}>{t('kycAadhaar.subtitle')}</Text>
+        <Text style={styles.subtitle}>{t('kycAadhaar.subtitleTrue')}</Text>
 
         <View style={styles.field}>
           <Input
@@ -97,8 +109,14 @@ export default function VerifyAadhaar() {
         {/* Data-safety note */}
         <View style={styles.safe}>
           <Text style={styles.safeTitle}>{t('kycAadhaar.safeTitle')}</Text>
-          <Text style={styles.safeBody}>{t('kycAadhaar.safeBody')}</Text>
+          <Text style={styles.safeBody}>{t('kycAadhaar.safeBodyTrue')}</Text>
         </View>
+
+        {/* E-3 · the KYC consent notice (DRAFT wording, lawyer-owed) — agreed BEFORE the number is sent */}
+        <Card>
+          <Text style={styles.benefitDesc}>{t('kycAadhaar.consent.notice')}</Text>
+          <Toggle label={t('kycAadhaar.consent.agree')} value={agreed} onValueChange={(v) => { setAgreed(v); if (error) setError(undefined); }} />
+        </Card>
       </ScrollView>
     </ScreenScaffold>
   );

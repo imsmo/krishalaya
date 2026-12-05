@@ -77,10 +77,11 @@ describe('STORE-4a · W300 the account — the profile', () => {
 });
 
 describe('STORE-4a · W300 business details (founder D5) · methods (D6) · wallet (D8)', () => {
-  it('VERIFIED → the masked GSTIN, "Verified" and "on every invoice automatically"', async () => {
+  // PC-56 KYC-1a (E-11): "printed on every tax invoice automatically" was false (only a mask is held; invoices carry no buyer GSTIN)
+  it('VERIFIED → the masked GSTIN, "Verified" and, said truly, NOT yet on tax invoices', async () => {
     const h = await page();
     expect(h).toContain('data-kv-business="verified"'); expect(h).toContain('24AAACS••••F1Z5');
-    expect(h).toContain('data-kv-on-invoice'); expect(text(h)).toContain(en['store4a.business.onInvoice']);
+    expect(h).not.toContain('data-kv-on-invoice'); expect(h).toContain('data-kv-not-on-invoice'); expect(text(h)).toContain(en['store4a.business.gstinNotOnInvoicesYet']);
     expect(h).toContain('data-kv-refusal="kyc_auctions"'); expect(h).toContain('data-kv-refusal="licence"');
   });
   it('PENDING → "Under review" and NOT on invoices; the switch OFF (404) → said; an error → said, never "none"', async () => {

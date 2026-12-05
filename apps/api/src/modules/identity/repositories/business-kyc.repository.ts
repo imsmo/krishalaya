@@ -12,17 +12,19 @@ export interface BusinessKycRow {
   gstinMasked: string | null; panMasked: string | null; docMediaIds: string[];
   status: BusinessKycStatus; reviewedBy: string | null; reviewedAt: Date | null; rejectReason: string | null;
   createdAt: Date; updatedAt: Date | null;
+  /** Who submitted it (the upsert's first writer — always the subject today). PC-56 KYC-1a: the review's maker ≠ checker reads it. */
+  createdBy: string | null;
 }
 
 const COLS = `id, tenant_id, user_id, business_type, legal_name, gstin_masked, pan_masked, doc_media_ids,
-  status, reviewed_by, reviewed_at, reject_reason, created_at, updated_at`;
+  status, reviewed_by, reviewed_at, reject_reason, created_at, updated_at, created_by`;
 
 function toRow(r: any): BusinessKycRow {
   return {
     id: r.id, tenantId: r.tenant_id, userId: r.user_id, businessType: r.business_type, legalName: r.legal_name,
     gstinMasked: r.gstin_masked, panMasked: r.pan_masked, docMediaIds: r.doc_media_ids ?? [],
     status: r.status, reviewedBy: r.reviewed_by, reviewedAt: r.reviewed_at, rejectReason: r.reject_reason,
-    createdAt: r.created_at, updatedAt: r.updated_at,
+    createdAt: r.created_at, updatedAt: r.updated_at, createdBy: r.created_by ?? null,
   };
 }
 

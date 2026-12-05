@@ -6,7 +6,8 @@ export const StartEkycSchema = z.object({
   docType: z.enum(['aadhaar', 'pan']),
   // 12 digits (optionally space-grouped) for Aadhaar, or a 10-char PAN. Checksum validated in the domain layer.
   idNumber: z.string().trim().min(10).max(20),
-  fullName: z.string().trim().max(140).optional(),
+  // PC-56 KYC-1a (E-7): no `fullName` — the provider's name match runs against the platform's own record (users.full_name), never a
+  // name the client types (.strict(): a body that still sends one is refused, so no caller believes it is used).
 }).strict();
 export type StartEkycDto = z.infer<typeof StartEkycSchema>;
 

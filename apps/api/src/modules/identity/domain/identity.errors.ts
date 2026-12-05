@@ -133,6 +133,46 @@ export class EkycVerificationFailedError extends DomainError {
 export class EkycTooManyAttemptsError extends DomainError {
   constructor() { super('EKYC_TOO_MANY_ATTEMPTS', 'Too many failed attempts; start a new verification', 429); }
 }
+// --- PC-56 KYC-1a · every eKYC refusal by name (i18n `error.<CODE>` in core/i18n/locales en/hi/gu) ---
+/** E-1 · eKYC is not offered: no vendor is configured (`no_provider`) or the founder's switch `kyc_ekyc` is OFF (`switched_off`).
+ *  Refused BEFORE a session, an outbox row, a counter tick or a provider call exists. */
+export type EkycNotOfferedReason = 'no_provider' | 'switched_off';
+export class EkycNotOfferedError extends DomainError {
+  constructor(reason: EkycNotOfferedReason) { super('EKYC_NOT_OFFERED', 'Identity verification through a provider is not offered yet. Your cooperative can check your documents instead.', 503, { reason }); }
+}
+/** E-3 · no current consent (purpose `kyc_identity_verification`, latest decision a grant) — nothing is sent to any provider. */
+export const KYC_CONSENT_PURPOSE = 'kyc_identity_verification';
+export class EkycConsentRequiredError extends DomainError {
+  constructor() { super('EKYC_CONSENT_REQUIRED', 'Agree to the identity-check notice first. Nothing was sent.', 403, { purposeCode: KYC_CONSENT_PURPOSE }); }
+}
+/** E-10 · the per-person daily start limit (setting `kyc.max_ekyc_starts_per_user_per_day`, 3) is reached for this IST day. */
+export class EkycDailyLimitError extends DomainError {
+  constructor(limit: number) { super('EKYC_DAILY_LIMIT', `You can start identity verification ${limit} times a day. Try again tomorrow.`, 429, { limit }); }
+}
+/** D-2 · a PAID check cannot run: its price is unset, the cap is unset, or the day's cap is reached. By name — never by guessing a price. */
+export type KycSpendRefusal = 'kyc_price_unset' | 'kyc_cap_unset' | 'kyc_budget_exhausted';
+export class KycSpendRefusedError extends DomainError {
+  constructor(reason: KycSpendRefusal) { super(reason.toUpperCase(), `This check cannot run today (${reason}). Nothing was sent.`, 503, { reason }); }
+}
+/** E-6 · a payout destination is never created from a vault reference the CLIENT supplies — only from the server's own tokenisation. */
+export class BankVaultRefFromClientError extends DomainError {
+  constructor() { super('BANK_VAULT_REF_FROM_CLIENT', 'A payout account is added only through the server\'s own tokenisation; a client-supplied vault reference is refused.', 422); }
+}
+/** E-6 · a BANK account is added through POST /v1/bank-accounts/tokenise (the server tokenises it), never through the plain add. */
+export class BankAccountNeedsTokeniseError extends DomainError {
+  constructor() { super('BANK_ACCOUNT_NEEDS_TOKENISE', 'Add a bank account with its account number and IFSC; the server tokenises it.', 422); }
+}
+/** E-6 · a UPI destination needs a valid UPI ID (the server derives its own reference from it). */
+export class BankUpiIdInvalidError extends DomainError {
+  constructor() { super('BANK_UPI_ID_INVALID', 'Enter a valid UPI ID.', 422); }
+}
+/** E-8 · business KYC: nobody reviews their own profile, and the submitter is never its checker. Every refusal at once. */
+export type BusinessKycReviewRefusal = 'OWN_PROFILE' | 'MAKER_IS_CHECKER';
+export class BusinessKycReviewRefusedError extends DomainError {
+  constructor(readonly refusals: BusinessKycReviewRefusal[]) {
+    super('BUSINESS_KYC_REVIEW_REFUSED', `refused: ${refusals.join(', ')}`, 422, { refusals });
+  }
+}
 export class IllegalEkycTransitionError extends DomainError {
   constructor(from: string, to: string) { super('EKYC_ILLEGAL_TRANSITION', `Cannot move eKYC session ${from}→${to}`, 409, { from, to }); }
 }

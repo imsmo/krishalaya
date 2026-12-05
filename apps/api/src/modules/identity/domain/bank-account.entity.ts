@@ -1,6 +1,10 @@
 // modules/identity/domain/bank-account.entity.ts · tokenised payout destination.
 // The full account number / VPA is NEVER stored — only last4 + the gateway fund-account
-// token (vault_ref). Penny-verification gates payouts (set by the payments flow).
+// token (vault_ref). `penny_verified_at` gates batch payouts — and NOTHING WRITES IT YET: the ₹1 bank-account check (RazorpayX Fund
+// Account Validation) arrives in PC-56 KYC-1b, so every account is "not yet verified" until then (survey C-4).
+//
+// PC-56 KYC-1a (E-6) · the vault reference is ALWAYS the server's own: a bank account's is the gateway fund-account id the server's
+// tokenise call returned; a UPI destination's is derived by the server from the VPA (`upiVaultRef`). A client never supplies one.
 import { DomainError } from '../../../shared/errors/app-error';
 export interface BankAccountProps {
   id: string; userId: string | null; tenantId: string | null;
@@ -27,3 +31,9 @@ export class BankAccount {
   }
   markVerified(now: Date = new Date()): void { this.props.pennyVerifiedAt = now; }
 }
+
+/** PC-56 KYC-1a (E-6) · a UPI ID the server accepts (the app's own check, mirrored). A VPA is a public payment address, not a secret. */
+export const UPI_ID_RE = /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9.\-_]{1,63}$/;
+/** The server's own reference for a UPI destination — derived from the VPA, never sent by a client. NOT a gateway token: a UPI
+ *  destination is unverified until KYC-1b's VPA validation, and the payout path's `penny_verified_at` gate keeps it unpaid until then. */
+export function upiVaultRef(upiId: string): string { return `upi:${upiId.trim().toLowerCase()}`; }

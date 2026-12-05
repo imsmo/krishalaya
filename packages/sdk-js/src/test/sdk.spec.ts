@@ -1427,6 +1427,18 @@ describe('HttpClient via resources', () => {
     expect(r.id).toBe('ba1');
   });
 
+  it('KYC-1a · bankAccounts.add sends a UPI ID and NO vaultRef; addFull sends no accountType; startEkyc sends no name', async () => {
+    const { fn, calls } = fakeFetch(() => ({ body: { data: { id: 'ba1', sessionId: 's1', otpRequired: true } } }));
+    const c = createClient({ ...base, fetchImpl: fn, getToken: () => 'tok' });
+    await c.bankAccounts.add({ accountKind: 'upi', upiId: 'farm@okaxis', isPrimary: true }, 'idem-upi-1');
+    await c.bankAccounts.addFull({ accountNumber: '000111222333', ifsc: 'HDFC0001234', holderName: 'Test Holder' }, 'idem-bank-2');
+    await c.kyc.startEkyc({ docType: 'aadhaar', idNumber: '999999990019' }, 'idem-ek-2');
+    expect(calls[0].url).toBe('https://api.test/v1/bank-accounts');
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ accountKind: 'upi', upiId: 'farm@okaxis', isPrimary: true });
+    expect(Object.keys(JSON.parse(String(calls[1].init.body))).sort()).toEqual(['accountNumber', 'holderName', 'ifsc']);
+    expect(Object.keys(JSON.parse(String(calls[2].init.body))).sort()).toEqual(['docType', 'idNumber']);
+  });
+
   it('ambassadors.createListingOnBehalf POSTs the on-behalf path with an idempotency key (P1-16)', async () => {
     const { fn, calls } = fakeFetch(() => ({ body: { data: { id: 'lst1' } } }));
     const c = createClient({ ...base, fetchImpl: fn, getToken: () => 'tok' });

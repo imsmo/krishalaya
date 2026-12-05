@@ -27,9 +27,16 @@ data-protection sign-off is a verification — not a discovery. Endpoints are ve
 - **Admin oversight / approvals:** admin-api `compliance-ops` (migration 0034) governs DSR + breach workflows.
 
 ## 3. PII minimisation & masking (DPDP §8)
-- Aadhaar/PAN/bank are **never** stored raw — only vault refs + last-4, masked in every response (enforced in
-  the identity/kyc/payouts code; covered by module unit suites). Verified by `app-config.security` (no static
-  keys) + the masking guarantees in the KYC/bank flows.
+- **Typed numbers:** an Aadhaar/PAN/bank number typed into the platform is never stored raw — only a vault ref + the
+  last 4, masked in every response (identity/kyc/payouts code; module unit suites; `app-config.security`). Since
+  PC-56 KYC-1a (0254) an Aadhaar mask shows the **last four digits only** (`XXXXXXXX1234`); a mask that shows more
+  (e.g. `1234XXXX5678`) is refused by the API and by the database.
+- **NOT true of document images (corrected 2026-12-05, PC-56 KYC-1a).** Until 0254 a member or the desk could upload an
+  **Aadhaar card image** as a KYC document; that image carries the full number and sits in S3, and DPDP erasure
+  soft-deletes the media row but does **not** delete the S3 object (no purge path yet). 0254 refuses any NEW Aadhaar
+  image (API `AADHAAR_IMAGE_REFUSED` + a database trigger); the images ALREADY stored were counted when 0254 ran and
+  are **deleted from storage in PC-56 KYC-1c**. Other KYC images (land record, PAN card, licences) are kept until
+  erasure, and their S3 deletion is the same KYC-1c gap. A retention schedule for KYC records is a **lawyer item**.
 - PII / OTP / tokens are **never logged** (proven for SMS by `sms-provider.spec.ts`; structured logs carry
   `request_id` only).
 

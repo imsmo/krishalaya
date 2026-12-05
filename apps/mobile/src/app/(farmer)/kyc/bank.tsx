@@ -1,6 +1,8 @@
-// apps/mobile/src/app/(farmer)/kyc/bank.tsx · screen 74 (Add Bank Account — penny-drop). Thin screen (guide §3):
-// collect holder name + account number (+ confirm) + IFSC + account type, then "Verify Account" → the REAL
-// server-side tokenise (addBankAccountFull → gateway penny-drop, idempotent Law 3). The RAW account number is held
+// apps/mobile/src/app/(farmer)/kyc/bank.tsx · screen 74 (Add Bank Account). Thin screen (guide §3):
+// collect holder name + account number (+ confirm) + IFSC, then "Add account" → the REAL server-side tokenise
+// (addBankAccountFull → the gateway stores the account, idempotent Law 3). PC-56 KYC-1a: NO account check runs yet —
+// the account is saved NOT YET VERIFIED (the ₹1 deposit check is KYC-1b, flag `kyc_bank_validation`, OFF); the
+// Savings/Current selector is gone (E-5: the server's `.strict()` schema has no account type, and sending one was a 422). The RAW account number is held
 // ONLY in component state and sent ONCE; the server persists ONLY a vault ref + last-4 (§4/DPDP — never
 // stored/logged). FLAG_SECURE (bank surface). Behind the `kyc` flag. Degrade-never-die: inline field validation +
 // friendly server error. A "Verify via UPI" alternative routes to the UPI destination flow.
@@ -8,17 +10,17 @@
 // §13 (NOT faked): the design resolves a valid IFSC to "State Bank of India, Anand Branch", but there's NO
 // IFSC→bank/branch NAME lookup contract on mobile — only the deterministic 4-letter bank CODE is derivable
 // (bankCodeFromIfsc). So on a valid IFSC we confirm the real bank code + "valid IFSC", never a fabricated brand +
-// branch name. The Savings/Current choice is a real user input sent to tokenise; all labels/notes are fixed chrome.
+// branch name. All labels/notes are fixed chrome.
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SdkError } from '@krishalaya/sdk-js';
-import { Button, Card, EmptyState, Input, SegmentedControl, ScreenScaffold, color, font, space, radius } from '@krishalaya/ui-native';
+import { Button, Card, EmptyState, Input, ScreenScaffold, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';
 import { useSecureScreen } from '../../../core/security/screen-guard';
 import { addBankAccountFull } from '../../../features/profile/profile.api';
-import { normalizeIfsc, normalizeAccountNumber, isValidIfsc, validateBankForm, type AccountType } from '../../../features/kyc/bank-setup';
+import { normalizeIfsc, normalizeAccountNumber, isValidIfsc, validateBankForm } from '../../../features/kyc/bank-setup';
 import { bankCodeFromIfsc } from '../../../features/profile/profile';
 import { isolate } from '../../../core/i18n/bidi';
 
@@ -32,7 +34,6 @@ export default function AddBankAccount() {
   const [account, setAccount] = useState('');
   const [confirm, setConfirm] = useState('');
   const [ifsc, setIfsc] = useState('');
-  const [accountType, setAccountType] = useState<AccountType>('savings');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | undefined>();
 
@@ -42,14 +43,14 @@ export default function AddBankAccount() {
   const bankCode = bankCodeFromIfsc(ifsc);
 
   const onVerify = async () => {
-    const v = validateBankForm({ holderName, accountNumber: account, confirmAccountNumber: confirm, ifsc, accountType });
+    const v = validateBankForm({ holderName, accountNumber: account, confirmAccountNumber: confirm, ifsc });
     if (!v.ok) {
       setError(t(v.reason === 'name' ? 'kycBank.err.name' : v.reason === 'account' ? 'kycBank.err.account' : v.reason === 'mismatch' ? 'kycBank.err.mismatch' : 'kycBank.err.ifsc'));
       return;
     }
     setBusy(true); setError(undefined);
     try {
-      await addBankAccountFull({ ...v.input, isPrimary: true }); // raw account sent ONCE; server tokenises + penny-drops
+      await addBankAccountFull({ ...v.input, isPrimary: true }); // raw account sent ONCE; the server tokenises (no account check yet — KYC-1b)
       setAccount(''); setConfirm(''); // clear the raw number from state on hand-off (§4)
       router.replace('/(farmer)/kyc');
     } catch (e) {
@@ -61,7 +62,7 @@ export default function AddBankAccount() {
   const footer = (
     <View style={styles.footer}>
       <Button title={t('kycBank.skip')} variant="ghost" onPress={() => router.back()} />
-      <View style={{ flex: 1 }}><Button title={t('kycBank.verify')} onPress={onVerify} loading={busy} fullWidth /></View>
+      <View style={{ flex: 1 }}><Button title={t('kycBank.save')} onPress={onVerify} loading={busy} fullWidth /></View>
     </View>
   );
 
@@ -94,28 +95,20 @@ export default function AddBankAccount() {
           {error ? <Text style={styles.error}>{error}</Text> : null}
         </Card>
 
-        <Text style={styles.section}>{t('kycBank.typeTitle')}</Text>
-        <SegmentedControl
-          options={[{ value: 'savings', label: t('kycBank.type.savings') }, { value: 'current', label: t('kycBank.type.current') }]}
-          value={accountType}
-          onChange={(v) => setAccountType(v as AccountType)}
-          accessibilityLabel={t('kycBank.typeTitle')}
-        />
-
-        {/* OR — verify via UPI (routes to the UPI destination flow) */}
+        {/* OR — a UPI ID instead (routes to the UPI destination flow) */}
         <View style={styles.orRow}><View style={styles.orLine} /><Text style={styles.orText}>{t('kycBank.or')}</Text><View style={styles.orLine} /></View>
         <Card>
-          <Text style={styles.upiTitle}>{t('kycBank.upiTitle')}</Text>
-          <Text style={styles.upiDesc}>{t('kycBank.upiDesc')}</Text>
+          <Text style={styles.upiTitle}>{t('kycBank.upiTitleTrue')}</Text>
+          <Text style={styles.upiDesc}>{t('kycBank.upiDescTrue')}</Text>
           <View style={{ marginTop: space[2] }}>
-            <Button title={t('kycBank.upiCta')} variant="outline" onPress={() => router.push('/(farmer)/profile/bank')} />
+            <Button title={t('kycBank.upiCtaTrue')} variant="outline" onPress={() => router.push('/(farmer)/profile/bank')} />
           </View>
         </Card>
 
-        {/* Penny-drop note */}
+        {/* The account-check note — said truly: not checked yet; the ₹1 is DEPOSITED (D-3), never "returned" */}
         <View style={styles.safe}>
           <Text style={styles.safeIcon}>🔒</Text>
-          <Text style={styles.safeBody}><Text style={styles.safeBold}>{t('kycBank.pennyTitle')} </Text>{t('kycBank.pennyBody')}</Text>
+          <Text style={styles.safeBody}><Text style={styles.safeBold}>{t('kycBank.checkTitle')} </Text>{t('kycBank.checkBody')}</Text>
         </View>
       </ScrollView>
     </ScreenScaffold>

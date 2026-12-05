@@ -119,6 +119,12 @@ export class UserTenantRoleRepository {
     return r.rowCount ?? 0;
   }
 
+  /** PC-56 KYC-1a (founder D-10) · does this person hold ANY active role in this organisation (i.e. are they its staff or member)? */
+  async isActiveMemberTx(tx: TxContext, tenantId: string, userId: string): Promise<boolean> {
+    const r = await tx.query(
+      `SELECT 1 FROM user_tenant_roles WHERE tenant_id=$1 AND user_id=$2 AND is_active AND deleted_at IS NULL LIMIT 1`, [tenantId, userId]);
+    return (r.rowCount ?? 0) > 0;
+  }
   /** Does this person hold an ACTIVE `tenant_admin` role here? (W121: "the organisation's admin never certifies it".) */
   async isTenantAdmin(tx: TxContext, tenantId: string, userId: string): Promise<boolean> {
     const r = await tx.query(

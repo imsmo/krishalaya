@@ -10,7 +10,8 @@ export const EKYC_PROVIDER = Symbol('EKYC_PROVIDER');
 
 export type EkycDocType = 'aadhaar' | 'pan';
 
-export interface EkycStartInput { docType: EkycDocType; idNumber: string; fullName?: string | null; }
+/** `fullName` is the SERVER's record of the person's name (users.full_name) — never a client-typed value (KYC-1a E-7). */
+export interface EkycStartInput { docType: EkycDocType; idNumber: string; fullName: string | null; }
 export interface EkycStartResult {
   providerRef: string;        // opaque session/transaction id at the provider (we bind it to the user)
   otpRequired: boolean;       // Aadhaar OTP flow → true; some PAN NSDL checks verify synchronously → false
@@ -21,13 +22,18 @@ export interface EkycVerifyResult {
   verified: boolean;
   vaultRef?: string;          // opaque token for the verified id (what we persist) — present iff verified
   maskedId?: string;          // provider-masked id for display (we also compute our own mask defensively)
-  nameMatch?: boolean;        // did the provider's name match the supplied fullName (KYC quality signal)
+  nameMatch?: boolean;        // did the provider's name match the supplied fullName — ONLY `true` counts as a match (KYC-1a E-7)
   validUntil?: string | null; // ISO; some providers return a credential validity
   failureReason?: string;     // when verified=false (wrong/expired OTP, mismatch, …) — never contains the raw id
 }
 
 export interface EkycProvider {
+  /** The provider's OWN code — what `ekyc_sessions.provider_code`, `verify_method` and the audit row record. Never a generic 'http'. */
   readonly providerCode: string;
+  /** PC-56 KYC-1a (E-1): false = eKYC is not offered (no vendor configured) — the service refuses EKYC_NOT_OFFERED before anything. */
+  readonly offered: boolean;
+  /** PC-56 KYC-1a (D-2): a paid check is metered against the daily cap and needs a price (kyc.price_paise.*); the sandbox is free. */
+  readonly paid: boolean;
   start(input: EkycStartInput): Promise<EkycStartResult>;
   verify(input: EkycVerifyInput): Promise<EkycVerifyResult>;
 }

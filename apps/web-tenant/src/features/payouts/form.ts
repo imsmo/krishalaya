@@ -1,7 +1,8 @@
 // apps/web-tenant/src/features/payouts/form.ts · PURE validation/assembly for the payouts page. No framework, no
 // I/O → unit-tested. Money is parsed float-free from a major-unit string to a bigint minor-unit STRING (Law 2).
-// A payout destination is added by its gateway-tokenised `vaultRef` ONLY — raw account numbers / VPAs are
-// tokenised at the gateway out-of-band and never pass through the console (Law: no PII/secrets here).
+// PC-56 KYC-1a (E-6): the console adds a UPI destination by its UPI ID ONLY. It never sends a vault reference — the
+// server refuses one (BANK_VAULT_REF_FROM_CLIENT) and derives its own; a bank account is added through the server's
+// tokenise path (the app), never here. Raw account numbers never pass through the console.
 import { parseMajorToMinor } from '../listings/form';
 import type { BankAccount } from '@krishalaya/sdk-js';
 
@@ -19,31 +20,17 @@ export function buildPayoutRequest(raw: { amountMajor?: string; bankAccountId?: 
 }
 
 export interface BankAddInput {
-  accountKind: 'bank' | 'upi'; vaultRef: string; upiId?: string; accountLast4?: string; ifsc?: string; holderName?: string; isPrimary?: boolean;
+  accountKind: 'upi'; upiId: string; holderName?: string; isPrimary?: boolean;
 }
-export type BankResult = { ok: true; value: BankAddInput } | { ok: false; error: 'kind' | 'vaultRef' | 'upi' | 'bank' };
+export type BankResult = { ok: true; value: BankAddInput } | { ok: false; error: 'upi' };
 
-/** Validate + assemble a bank-account add payload. vaultRef is REQUIRED (the gateway token); UPI needs a upiId,
- *  bank needs ifsc + last-4. No raw account number is ever accepted. */
-export function buildBankAccount(raw: {
-  accountKind?: string; vaultRef?: string; upiId?: string; accountLast4?: string; ifsc?: string; holderName?: string; isPrimary?: string;
-}): BankResult {
-  const accountKind = raw.accountKind === 'bank' || raw.accountKind === 'upi' ? raw.accountKind : null;
-  if (!accountKind) return { ok: false, error: 'kind' };
-  const vaultRef = (raw.vaultRef ?? '').trim();
-  if (!vaultRef) return { ok: false, error: 'vaultRef' };
+/** Validate + assemble a UPI destination add (KYC-1a E-6): a well-formed UPI ID; NO vault reference ever leaves the console. */
+export function buildBankAccount(raw: { upiId?: string; holderName?: string; isPrimary?: string }): BankResult {
   const holderName = (raw.holderName ?? '').trim() || undefined;
   const isPrimary = raw.isPrimary === 'on' || raw.isPrimary === 'true';
-
-  if (accountKind === 'upi') {
-    const upiId = (raw.upiId ?? '').trim();
-    if (!/^[\w.\-]{2,}@[\w.\-]{2,}$/.test(upiId)) return { ok: false, error: 'upi' };
-    return { ok: true, value: { accountKind, vaultRef, upiId, holderName, isPrimary } };
-  }
-  const ifsc = (raw.ifsc ?? '').trim().toUpperCase();
-  const accountLast4 = (raw.accountLast4 ?? '').trim();
-  if (!/^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc) || !/^\d{4}$/.test(accountLast4)) return { ok: false, error: 'bank' };
-  return { ok: true, value: { accountKind, vaultRef, ifsc, accountLast4, holderName, isPrimary } };
+  const upiId = (raw.upiId ?? '').trim();
+  if (!/^[\w.\-]{2,}@[\w.\-]{2,}$/.test(upiId)) return { ok: false, error: 'upi' };
+  return { ok: true, value: { accountKind: 'upi', upiId, holderName, isPrimary } };
 }
 
 /** Human label for a tokenised destination (masked — only the last 4 / VPA, never a full number). */

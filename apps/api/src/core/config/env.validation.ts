@@ -145,7 +145,7 @@ export const EnvSchema = z.object({
   NOTIFY_WEB_BASE_URL: z.string().prefault(''),          // the storefront's public https origin — /unsubscribe (landing) and /account/preferences
   NOTIFY_GATEWAY_API_KEY: z.string().prefault(''),
   NOTIFY_WEBHOOK_SECRET: z.string().prefault(''),        // HMAC secret for the delivery-status callback
-  EKYC_PROVIDER_KIND: z.string().prefault('sandbox'),    // eKYC: 'sandbox' (dev) | 'digilocker'… (prod fail-closed)
+  EKYC_PROVIDER_KIND: z.string().prefault('sandbox'),    // eKYC: 'sandbox' (dev/test) | 'none' (not offered — production until KYC-1b's vendor adapter)
   EKYC_PROVIDER_URL: z.string().prefault(''),            // external eKYC base URL (required for a real provider)
   EKYC_PROVIDER_API_KEY: z.string().prefault(''),        // eKYC api key (secret; never logged)
   BANK_VAULT_KIND: z.string().prefault('sandbox'),       // bank fund-account tokeniser (P1-16): 'sandbox' (dev) | 'razorpayx' (prod fail-closed)

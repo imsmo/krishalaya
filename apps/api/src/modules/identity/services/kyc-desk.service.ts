@@ -204,6 +204,7 @@ export class KycDeskService {
   private async verdictFor(tx: TxContext, tenantId: string, actor: DeskActor, doc: KycDocument, act: KycAct, input: { reasonCode?: string | null; note?: string | null }, judgeWords: boolean): Promise<ActVerdict> {
     const p = doc.toProps();
     const isAdmin = await this.utr.isTenantAdmin(tx, tenantId, actor.userId);
+    const isStaff = await this.utr.isActiveMemberTx(tx, tenantId, actor.userId);   // PC-56 KYC-1a (D-10)
     const revealed = await this.kyc.revealedBy(tx, tenantId, p.id, actor.userId);
     const media = p.mediaId ? await this.kyc.mediaFacts(tx, tenantId, p.mediaId) : null;
     const reasons = await this.kyc.reasonRules(tx);
@@ -212,7 +213,7 @@ export class KycDeskService {
     const claim = act === 'reveal' ? null : await this.team.liveClaimOnDoc(tenantId, p.id, tx);
     return actVerdict(act,
       { status: p.status, subjectKind: p.subjectKind, userId: p.userId, submittedBy: p.submittedBy, hasMedia: p.mediaId !== null, scanStatus: media?.scanStatus ?? null, validUntil: p.validUntil },
-      { userId: actor.userId, canReview: can(actor, KYC_REVIEW), canReveal: can(actor, PII_REVEAL), isTenantAdmin: isAdmin },
+      { userId: actor.userId, canReview: can(actor, KYC_REVIEW), canReveal: can(actor, PII_REVEAL), isTenantAdmin: isAdmin, isOrgStaff: isStaff },
       { revealedByActor: revealed, reasonCode: input.reasonCode, note: input.note, reasons, today, judgeWords, recusal, claimedByOther: Boolean(claim && claim.claimedBy !== actor.userId) });
   }
 

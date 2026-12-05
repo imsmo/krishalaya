@@ -5,8 +5,8 @@
 // wrong-subject defect TENANT-4a found on the wallet, so the org queue took /payouts and this kept working.
 // apps/web-tenant/src/app/payouts/page.tsx · the tenant's money-OUT surface. Server-first, requireSession-gated.
 // Loads the payout history (payouts.list, keyset) + the tokenised destinations (bankAccounts.list) in parallel,
-// each degrading independently (Law 12). Offers: add a destination (by its gateway vaultRef — never a raw account
-// number) and request a payout to a chosen destination (amount in major units, parsed float-free → minor string).
+// each degrading independently (Law 12). Offers: add a UPI destination (by its UPI ID only — PC-56 KYC-1a E-6: never a
+// vault reference, never a raw account number) and request a payout to a chosen destination (amount in major units, parsed float-free → minor string).
 // Money via formatMoneyMinor; all copy via i18n; noindex.
 import type { Metadata } from 'next';
 import { requireSession } from '../../../lib/session';
@@ -25,7 +25,7 @@ export function generateMetadata(): Metadata {
   return { title: getTranslator().t('payouts.title'), robots: { index: false, follow: false } };
 }
 
-const ERR = new Set(['amount', 'account', 'payout', 'bank_kind', 'bank_vaultRef', 'bank_upi', 'bank_bank', 'bank_failed']);
+const ERR = new Set(['amount', 'account', 'payout', 'bank_upi', 'bank_failed']);
 const OK = new Set(['requested', 'bank_added']);
 
 export default async function PayoutsPage(
@@ -70,22 +70,11 @@ export default async function PayoutsPage(
 
       <details className="kv-card">
         <summary className="kv-card__title">{t.t('payouts.addAccount')}</summary>
-        <p className="kv-field__hint">{t.t('payouts.vaultHint')}</p>
+        <p className="kv-field__hint">{t.t('payouts.upiHint')}</p>
         <form action={addBankAccountAction} className="kv-form">
-          <label htmlFor="accountKind" className="kv-field__label">{t.t('payouts.kind')}</label>
-          <select id="accountKind" name="accountKind" className="kv-select" defaultValue="bank">
-            <option value="bank">{t.t('payouts.kindBank')}</option>
-            <option value="upi">{t.t('payouts.kindUpi')}</option>
-          </select>
-          <label htmlFor="vaultRef" className="kv-field__label">{t.t('payouts.vaultRef')}</label>
-          <input id="vaultRef" name="vaultRef" className="kv-input" required />
           <label htmlFor="upiId" className="kv-field__label">{t.t('payouts.upiId')}</label>
           {/* i18n-allow: UPI ID format example (VPA syntax), not words */}
-          <input id="upiId" name="upiId" className="kv-input" inputMode="email" placeholder="name@bank" />
-          <label htmlFor="ifsc" className="kv-field__label">{t.t('payouts.ifsc')}</label>
-          <input id="ifsc" name="ifsc" className="kv-input" pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" />
-          <label htmlFor="accountLast4" className="kv-field__label">{t.t('payouts.last4')}</label>
-          <input id="accountLast4" name="accountLast4" className="kv-input" inputMode="numeric" pattern="\d{4}" maxLength={4} />
+          <input id="upiId" name="upiId" className="kv-input" inputMode="email" placeholder="name@bank" required />
           <label htmlFor="holderName" className="kv-field__label">{t.t('payouts.holder')}</label>
           <input id="holderName" name="holderName" className="kv-input" />
           <label className="kv-check"><input type="checkbox" name="isPrimary" /> {t.t('payouts.makePrimary')}</label>

@@ -25,6 +25,11 @@ import { UserRepository } from '../repositories/user.repository';
 import { KycDocumentRepository } from '../repositories/kyc-document.repository';
 import { UserTenantRoleRepository } from '../repositories/user-tenant-role.repository';
 import { EkycSessionNotFoundError, EkycVerificationFailedError } from '../domain/identity.errors';
+import { FlagsService } from '../../../core/feature-flags/flags.service';
+import { InMemoryCacheService } from '../../../core/cache/cache.service.in-memory';
+import { ConsentRepository } from '../repositories/consent.repository';
+import { KycSpendService } from '../services/kyc-spend.service';
+import { allowFlags, grantKycConsent } from '../../../../test/helpers/kyc1a';
 
 const APP_URL = process.env.DATABASE_URL;
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL;
@@ -39,11 +44,16 @@ run('eKYC cycle (integration, real Postgres + RLS, sandbox provider)', () => {
   const tenant = randomUUID();
   const userId = randomUUID();
   const otherUser = randomUUID();
+  let restoreFlags: (() => Promise<void>) | undefined;
+  let consentId = '';
 
   beforeAll(async () => {
     const a = new Pool({ connectionString: ADMIN_URL ?? APP_URL });
     await makeTenant(a, tenant, 'EKYC');
     await makeUser(a, userId); await makeUser(a, otherUser);
+    // PC-56 KYC-1a: eKYC ships OFF (`kyc_ekyc`) and needs the KYC consent first — this spec's subject IS the eKYC path, so its own
+    // tenant is allow-listed and both people agreed to the notice.
+    consentId = await grantKycConsent(a, userId); await grantKycConsent(a, otherUser);
     await a.end();
 
     const config = new AppConfig({ NODE_ENV: 'test', DATABASE_URL: APP_URL, JWT_ACCESS_SECRET: 'itest-secret-itest-secret', AUTH_HASH_PEPPER: 'itest-pepper-itest-pepper-32x!!', SHARD_COUNT: '1' });
@@ -55,18 +65,26 @@ run('eKYC cycle (integration, real Postgres + RLS, sandbox provider)', () => {
       uow, new PgOutboxWriter(), new SandboxEkycProvider(), new AuditWriter(pools),
       new EkycSessionRepository(replica as any), new UserRepository(replica as any),
       new KycDocumentRepository(replica as any), new UserTenantRoleRepository(replica as any),
+      new FlagsService(pools, new InMemoryCacheService()), new ConsentRepository(replica as any), new KycSpendService(uow),
     );
     // PC-56 TEST-1: the assertion reads run as the OWNER. As kv_app with no `app.tenant_id` they were hidden by RLS — the session and
     // KYC rows read back as nothing, and "the raw Aadhaar appears in no table" passed vacuously because no row was visible to search.
     inspect = new Pool({ connectionString: ADMIN_URL ?? APP_URL });
+    restoreFlags = await allowFlags(inspect, [tenant], ['kyc_ekyc']);
   }, 30000);
 
-  afterAll(async () => { await pools?.onModuleDestroy(); await inspect?.end(); });
+  afterAll(async () => {
+    await restoreFlags?.();
+    await pools?.onModuleDestroy(); await inspect?.end();
+  });
 
   it('start persists a session with masked id + last-4 only — never the raw Aadhaar', async () => {
-    const started = await svc.start(tenant, userId, { docType: 'aadhaar', idNumber: VALID_AADHAAR, fullName: 'Test User' });
+    const started = await svc.start(tenant, userId, { docType: 'aadhaar', idNumber: VALID_AADHAAR });
     expect(started.maskedId).toBe('XXXXXXXX0019');
     const row = await inspect.query(`SELECT masked_id, last4, provider_ref, status FROM ekyc_sessions WHERE id=$1`, [started.id]);
+    // PC-56 KYC-1a (E-3 / E-1): the session names the consent it was started under and the vendor that ran it — never 'http'
+    const k = await inspect.query(`SELECT consent_id, provider_code FROM ekyc_sessions WHERE id=$1`, [started.id]);
+    expect(k.rows[0]).toEqual({ consent_id: consentId, provider_code: 'sandbox' });
     expect(row.rows[0].masked_id).toBe('XXXXXXXX0019');
     expect(row.rows[0].last4).toBe('0019');
     expect(row.rows[0].status).toBe('pending');

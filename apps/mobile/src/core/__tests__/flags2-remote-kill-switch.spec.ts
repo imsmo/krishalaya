@@ -22,8 +22,9 @@ function seeded(): Map<string, boolean> {
 
 describe('FLAGS-2 · every mobile flag is a remote kill-switch', () => {
   // PC-56 NOTIFY-1c: 39 → 40 — `mobile_inbox` (founder D-13, the app inbox's kill-switch; server row in 0253 + seed core/0009, OFF).
-  it('reads all 40 mobile keys', () => {
-    expect(mobileKeys()).toHaveLength(40);
+  // PC-56 KYC-1a: 40 → 42 — `kyc_ekyc` (D-2, the eKYC path + Aadhaar screen) and `kyc_bank_validation` (D-3, the ₹1 account check); server rows in 0254 + seed core/0009, OFF.
+  it('reads all 42 mobile keys', () => {
+    expect(mobileKeys()).toHaveLength(42);
   });
 
   it('every mobile key has a server row in seed core/0009', () => {

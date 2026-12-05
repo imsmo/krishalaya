@@ -149,7 +149,7 @@ describe('STORE-4a · the refusal registry and the catalogues', () => {
   });
   it.each(Object.entries(CATS))('%s: no digit, no currency sign, no person placeholder in a STORE-4a value; the five labels by code', (_l, cat) => {
     const keys = Object.keys(cat).filter((k) => k.startsWith('store4a.'));
-    expect(keys.length).toBe(192);
+    expect(keys.length).toBe(191);   // PC-56 KYC-1a: 192 − onInvoice − notOnInvoice + gstinNotOnInvoicesYet (the false GSTIN-on-invoice sentence)
     for (const k of keys) {
       const v = (cat as Record<string, string>)[k];
       expect([k, /[0-9०-९૦-૯]/.test(v.replace(/\{[a-z]+\}/gi, ''))]).toEqual([k, false]);

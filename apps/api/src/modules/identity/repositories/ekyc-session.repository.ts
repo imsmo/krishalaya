@@ -8,13 +8,13 @@ import { EkycSession, EkycDoc } from '../domain/ekyc-session.entity';
 import { EkycSessionStatus } from '../domain/ekyc-session.state';
 import { ConcurrencyError } from '../domain/identity.errors';
 
-const COLS = `id, tenant_id, user_id, doc_type, provider_code, provider_ref, masked_id, last4, name_match,
+const COLS = `id, tenant_id, user_id, doc_type, provider_code, provider_ref, consent_id, masked_id, last4, name_match,
   otp_required, attempts, status, failure_reason, valid_until, expires_at, verified_at, version`;
 
 function toDomain(r: any): EkycSession {
   return EkycSession.rehydrate({
     id: r.id, tenantId: r.tenant_id, userId: r.user_id, docType: r.doc_type as EkycDoc, providerCode: r.provider_code,
-    providerRef: r.provider_ref, maskedId: r.masked_id, last4: r.last4, nameMatch: r.name_match, otpRequired: r.otp_required,
+    providerRef: r.provider_ref, consentId: r.consent_id ?? null, maskedId: r.masked_id, last4: r.last4, nameMatch: r.name_match, otpRequired: r.otp_required,
     attempts: r.attempts, status: r.status as EkycSessionStatus, failureReason: r.failure_reason, validUntil: r.valid_until,
     expiresAt: r.expires_at, verifiedAt: r.verified_at, version: r.version,
   });
@@ -28,10 +28,10 @@ export class EkycSessionRepository {
     const v = s.toProps();
     await tx.query(
       `INSERT INTO ekyc_sessions (id, tenant_id, user_id, doc_type, provider_code, provider_ref, masked_id, last4,
-         otp_required, attempts, status, expires_at, version, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$3)`,
+         otp_required, attempts, status, expires_at, version, created_by, consent_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$3,$14)`,
       [v.id, v.tenantId, v.userId, v.docType, v.providerCode, v.providerRef, v.maskedId, v.last4,
-       v.otpRequired, v.attempts, v.status, v.expiresAt, v.version]);
+       v.otpRequired, v.attempts, v.status, v.expiresAt, v.version, v.consentId]);
   }
 
   /** A live (pending) session for the user+docType, if any — enforces the one-in-flight rule in-app. */

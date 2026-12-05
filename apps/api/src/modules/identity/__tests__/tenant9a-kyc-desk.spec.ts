@@ -149,19 +149,21 @@ describe('TENANT-9a · expiry maths (F-3)', () => {
 });
 
 describe('TENANT-9a · the submit review (W2319–W2322)', () => {
+  // PC-56 KYC-1a (D-6/E-4): an Aadhaar IMAGE is refused outright, so the member-document fixture is a PAN (evidences vyapari) —
+  // every refusal below is unchanged; the Aadhaar rules have their own block at the end of this describe.
   const ME = '11111111-1111-4111-8111-111111111111';
   const MEMBER = '22222222-2222-4222-8222-222222222222';
   const base: SubmitFacts = {
-    actorUserId: ME, canManage: true, docType: { code: 'aadhaar', validity: 'optional' }, docTypeKnown: true,
-    heldRoles: ['worker', 'farmer'], map: MAP, media: { kind: 'image', scanStatus: 'clean' }, openDuplicateId: null, current: null, today: TODAY,
+    actorUserId: ME, canManage: true, docType: { code: 'pan', validity: 'optional' }, docTypeKnown: true,
+    heldRoles: ['vyapari', 'farmer'], map: MAP, media: { kind: 'image', scanStatus: 'clean' }, openDuplicateId: null, current: null, today: TODAY,
   };
-  const ok = { subjectKind: 'user', userId: MEMBER, docTypeCode: 'aadhaar', mediaId: '33333333-3333-4333-8333-333333333333' };
+  const ok = { subjectKind: 'user', userId: MEMBER, docTypeCode: 'pan', mediaId: '33333333-3333-4333-8333-333333333333' };
   const codes = (r: ReturnType<typeof buildSubmitReview>) => r.refusals.map((x) => `${x.field ?? '-'}:${x.code}`);
 
   it('a member document on behalf: ready, and it says WHICH roles it will evidence', () => {
     const r = buildSubmitReview(ok, base);
     expect(r.ready).toBe(true);
-    expect(r.evidences).toEqual(['worker']);
+    expect(r.evidences).toEqual(['vyapari']);
     expect(r.self).toBe(false);
     expect(r.subjectKind).toBe('user');
     expect(r.follows).toBeNull();
@@ -192,7 +194,7 @@ describe('TENANT-9a · the submit review (W2319–W2322)', () => {
     expect(codes(buildSubmitReview(ok, { ...base, docType: null }))).toEqual(['docTypeCode:DOC_TYPE_NOT_FOR_SUBJECT']);
     expect(codes(buildSubmitReview(ok, { ...base, heldRoles: ['farmer'] }))).toEqual(['docTypeCode:EVIDENCES_NO_HELD_ROLE']);
     expect(codes(buildSubmitReview({ ...ok, roleCode: 'farmer' }, base))).toEqual(['roleCode:ROLE_NOT_EVIDENCED']);
-    expect(buildSubmitReview({ ...ok, roleCode: 'worker' }, base)).toMatchObject({ ready: true, evidences: ['worker'] });
+    expect(buildSubmitReview({ ...ok, roleCode: 'vyapari' }, base)).toMatchObject({ ready: true, evidences: ['vyapari'] });
   });
   it('evidence refusals: required, unknown, the wrong kind, infected or failed; a pending scan is accepted and shown', () => {
     expect(codes(buildSubmitReview({ ...ok, mediaId: ' ' }, base))).toEqual(['mediaId:MEDIA_REQUIRED']);
@@ -217,7 +219,7 @@ describe('TENANT-9a · the submit review (W2319–W2322)', () => {
     expect(codes(buildSubmitReview({ ...ok, issuedBy: 'FSSAI <b>' }, base))).toEqual(['issuedBy:TEXT_HAS_MARKUP']);
     const r = buildSubmitReview({ ...ok, issuedBy: '  FSSAI   Gujarat ' }, base);
     expect(r.fields.find((f) => f.name === 'issuedBy')).toMatchObject({ stored: 'FSSAI Gujarat', normalised: true });
-    expect(r.fields.find((f) => f.name === 'docTypeCode')).toMatchObject({ stored: 'aadhaar', normalised: false });
+    expect(r.fields.find((f) => f.name === 'docTypeCode')).toMatchObject({ stored: 'pan', normalised: false });
   });
   it('validity: required dates, real dates, order, not lapsed, not from the future', () => {
     const lic = { ...base, docType: { code: 'fssai_licence', validity: 'required' as const }, heldRoles: [], map: MAP };
@@ -250,11 +252,43 @@ describe('TENANT-9a · the submit review (W2319–W2322)', () => {
     expect(buildSubmitReview({ ...org, validUntil: '2026-11-01' }, { ...lic, current: { ...cur, validUntil: null } }).ready).toBe(true);
   });
   it('entered vs stored: the person defaults to the actor, blanks become nothing', () => {
-    const r = buildSubmitReview({ subjectKind: 'user', docTypeCode: 'aadhaar', mediaId: ok.mediaId, docNoMasked: '   ' }, base);
+    const r = buildSubmitReview({ subjectKind: 'user', docTypeCode: 'pan', mediaId: ok.mediaId, docNoMasked: '   ' }, base);
     expect(r.fields.find((f) => f.name === 'userId')).toMatchObject({ entered: null, stored: ME, normalised: false });
     expect(r.fields.find((f) => f.name === 'docNoMasked')).toMatchObject({ entered: '   ', stored: null, normalised: true });
     expect(r.fields.find((f) => f.name === 'subjectKind')).toMatchObject({ entered: 'user', stored: 'user' });
-    expect(buildSubmitReview({ docTypeCode: 'aadhaar', mediaId: ok.mediaId }, base).subjectKind).toBe('user');
+    expect(buildSubmitReview({ docTypeCode: 'pan', mediaId: ok.mediaId }, base).subjectKind).toBe('user');
+  });
+});
+
+describe('KYC-1a · Aadhaar on the desk (D-6 / E-4): last four only, never an image', () => {
+  const MEMBER = '22222222-2222-4222-8222-222222222222';
+  const base: SubmitFacts = {
+    actorUserId: '11111111-1111-4111-8111-111111111111', canManage: true, docType: { code: 'aadhaar', validity: 'optional' }, docTypeKnown: true,
+    heldRoles: ['worker'], map: MAP, media: { kind: 'image', scanStatus: 'clean' }, openDuplicateId: null, current: null, today: TODAY,
+  };
+  const codes = (r: ReturnType<typeof buildSubmitReview>) => r.refusals.map((x) => `${x.field ?? '-'}:${x.code}`);
+  it('an Aadhaar submission carrying an image is refused by name — the evidence check still runs first', () => {
+    expect(codes(buildSubmitReview({ subjectKind: 'user', userId: MEMBER, docTypeCode: 'aadhaar', mediaId: '33333333-3333-4333-8333-333333333333' }, base))).toEqual(['mediaId:AADHAAR_IMAGE_REFUSED']);
+  });
+  it('the Aadhaar mask is the last four digits only: eight masked, four shown', () => {
+    expect(isMasked('XXXXXXXX5678', 'aadhaar')).toBe(true);
+    expect(isMasked('XXXX XXXX 5678', 'aadhaar')).toBe(true);
+    expect(isMasked('XXXX-XXXX-5678', 'aadhaar')).toBe(true);
+    expect(isMasked('••••••••0019', 'aadhaar')).toBe(true);
+    expect(isMasked('1234XXXX5678', 'aadhaar')).toBe(false);
+    expect(isMasked('12XXXXXXXX78', 'aadhaar')).toBe(false);
+    expect(isMasked('XXXXXXXXX678', 'aadhaar')).toBe(false);
+    expect(isMasked('XXXXXXXXXXXX', 'aadhaar')).toBe(false);
+    expect(isMasked('XXXXXXXX56789', 'aadhaar')).toBe(false);
+    expect(isMasked('123456785678', 'aadhaar')).toBe(false);
+  });
+  it('a twelve-character Aadhaar-shaped value is held to the same rule even when the type is not named', () => {
+    expect(isMasked('1234XXXX5678')).toBe(false);
+    expect(isMasked('XXXXXXXX5678')).toBe(true);
+  });
+  it('other documents keep their own masks', () => {
+    expect(isMasked('24AAB••••••1Z5', 'gst_cert')).toBe(true);
+    expect(isMasked('1072••••••0143', 'fssai_licence')).toBe(true);
   });
 });
 
@@ -271,7 +305,16 @@ describe('TENANT-9a · the desk acts (W2323–W2325)', () => {
     expect(actVerdict('verify', D, { ...A, userId: 'member' }, o).refusals).toEqual(['OWN_DOCUMENT']);
     expect(actVerdict('verify', { ...D, subjectKind: 'organisation', userId: null }, { ...A, isTenantAdmin: true }, o).refusals).toEqual(['SELF_CERTIFICATION']);
     expect(actVerdict('verify', D, { ...A, isTenantAdmin: true }, o).allowed).toBe(true);
-    expect(actVerdict('verify', { ...D, subjectKind: 'organisation', userId: null }, { ...A, userId: 'member' }, o).allowed).toBe(true);
+    // PC-56 KYC-1a (D-7/E-8): an organisation's document is certified only by someone OUTSIDE it — a reviewer holding no role in the tenant
+    expect(actVerdict('verify', { ...D, subjectKind: 'organisation', userId: null }, { ...A, userId: 'member', isOrgStaff: false }, o).allowed).toBe(true);
+  });
+  it('KYC-1a · an organisation\'s own staff cannot certify it; not knowing is treated as staff (fail closed)', () => {
+    const org = { ...D, subjectKind: 'organisation' as const, userId: null };
+    expect(actVerdict('verify', org, { ...A, isOrgStaff: true }, o).refusals).toEqual(['ORG_STAFF_SELF_CERTIFICATION']);
+    expect(actVerdict('verify', org, A, o).refusals).toEqual(['ORG_STAFF_SELF_CERTIFICATION']);
+    expect(actVerdict('reject', org, { ...A, isOrgStaff: true }, { ...o, reasonCode: 'blurry_image' }).refusals).toEqual(['ORG_STAFF_SELF_CERTIFICATION']);
+    expect(actVerdict('verify', org, { ...A, isTenantAdmin: true, isOrgStaff: true }, o).refusals).toEqual(['SELF_CERTIFICATION']);
+    expect(actVerdict('verify', D, { ...A, isOrgStaff: true }, o).allowed).toBe(true);
   });
   it('the desk verb, a pending document, evidence before decision, a clean scan, not lapsed', () => {
     expect(actVerdict('verify', D, { ...A, canReview: false }, o).refusals).toEqual(['NO_PERMISSION']);

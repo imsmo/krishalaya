@@ -25,9 +25,7 @@ const SECURE_RAW: Record<string, string> = {
   MSG91_SENDER_ID: 'KRSHVR',
   MSG91_TEMPLATE_ID_PARCEL_DELIVERY: '64a1b2c3delivery',   // PC-56 NOTIFY-1a: the delivery-code DLT template (logistics can be ON)
   MSG91_DLR_WEBHOOK_SECRET: 'dlr-secret-0123456789abcdef0123456789abcdef',   // PC-56 NOTIFY-1b: authenticates MSG91's delivery reports
-  EKYC_PROVIDER_KIND: 'digilocker',                 // sandbox is forbidden in prod (fixed-OTP backdoor)
-  EKYC_PROVIDER_URL: 'https://ekyc.provider.example.com',
-  EKYC_PROVIDER_API_KEY: 'ekyc-live-strong-api-key-0123456789',
+  EKYC_PROVIDER_KIND: 'none',                       // PC-56 KYC-1a: production boots honestly with NO provider (no URL, no key); sandbox forbidden
   MEDIA_SCAN_SECRET: 'media-scan-hmac-strong-secret-0123456789',  // P0-13: AV scan-result webhook HMAC
   BANK_VAULT_KIND: 'razorpayx',                                    // P1-16-C: real tokeniser required in prod (sandbox forbidden)
   RAZORPAYX_KEY_ID: 'rzp_live_x_abc123',
@@ -125,7 +123,10 @@ describe('AppConfig.collectProductionProblems (fail-closed)', () => {
     ['SES without the storefront origin (NOTIFY-1c)', { EMAIL_PROVIDER: 'ses', SES_FROM_ADDRESS: 'notify@mail.example.invalid', SES_CONFIGURATION_SET: 'kv-notify', SES_EVENTS_TOPIC_ARN: 'arn:aws:sns:ap-south-1:000000000000:kv-ses', NOTIFY_UNSUBSCRIBE_SECRET: 'Un5ub-Link-Key-9x7Qw3Er8Ty2Ui6Op0As4Df1Gh', NOTIFY_PUBLIC_API_URL: 'https://api.example.invalid', NOTIFY_WEB_BASE_URL: '' }, /NOTIFY_WEB_BASE_URL/],
     ['Twilio without creds', { SMS_PROVIDER: 'twilio', TWILIO_ACCOUNT_SID: undefined }, /TWILIO_/],
     ['eKYC sandbox in prod (fixed-OTP backdoor)', { EKYC_PROVIDER_KIND: 'sandbox' }, /EKYC_PROVIDER_KIND must be a real provider/],
-    ['eKYC real provider without url/key', { EKYC_PROVIDER_URL: undefined, EKYC_PROVIDER_API_KEY: undefined }, /EKYC_PROVIDER_URL \+ strong EKYC_PROVIDER_API_KEY/],
+    ['eKYC real provider without url/key', { EKYC_PROVIDER_KIND: 'karza', EKYC_PROVIDER_URL: undefined, EKYC_PROVIDER_API_KEY: undefined }, /EKYC_PROVIDER_URL \+ strong EKYC_PROVIDER_API_KEY/],
+    // PC-56 KYC-1a (E-1): the generic `http` adapter is gone, and a vendor kind with no adapter in this build is refused by name
+    ['eKYC generic http adapter (KYC-1a)', { EKYC_PROVIDER_KIND: 'http', EKYC_PROVIDER_URL: 'https://ekyc.provider.example.invalid', EKYC_PROVIDER_API_KEY: 'ekyc-live-strong-api-key-0123456789' }, /has no vendor adapter in this build/],
+    ['eKYC vendor kind with no adapter yet (KYC-1a)', { EKYC_PROVIDER_KIND: 'karza', EKYC_PROVIDER_URL: 'https://ekyc.provider.example.invalid', EKYC_PROVIDER_API_KEY: 'ekyc-live-strong-api-key-0123456789' }, /'karza' has no vendor adapter/],
     ['media-scan secret missing (AV webhook unverifiable)', { MEDIA_SCAN_SECRET: undefined }, /MEDIA_SCAN_SECRET/],
     ['media-scan secret weak/dev', { MEDIA_SCAN_SECRET: 'dev-secret' }, /MEDIA_SCAN_SECRET/],
     ['payments default = sandbox (fake money rail)', { PAYMENTS_DEFAULT_PROVIDER: 'sandbox' }, /PAYMENTS_DEFAULT_PROVIDER must not be "sandbox"/],

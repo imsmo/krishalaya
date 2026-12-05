@@ -119,9 +119,10 @@ export class KycDocumentRepository {
 
   /** 0180 `kyc_doc_type_roles` — which roles each document type evidences. */
   async roleMap(tx: TxContext): Promise<DocTypeRoleMap> {
-    const r = await tx.query<{ doc_type_code: string; role_code: string }>(
-      `SELECT doc_type_code, role_code FROM kyc_doc_type_roles WHERE deleted_at IS NULL ORDER BY doc_type_code, role_code`);
-    return roleMapFrom(r.rows.map((x) => ({ docTypeCode: x.doc_type_code, roleCode: x.role_code })));
+    // PC-56 KYC-1a (0254): with each row's evidence group — a role needs every group it has (the farmer: land AND identity)
+    const r = await tx.query<{ doc_type_code: string; role_code: string; evidence_group: number }>(
+      `SELECT doc_type_code, role_code, evidence_group FROM kyc_doc_type_roles WHERE deleted_at IS NULL ORDER BY doc_type_code, role_code`);
+    return roleMapFrom(r.rows.map((x) => ({ docTypeCode: x.doc_type_code, roleCode: x.role_code, evidenceGroup: Number(x.evidence_group) })));
   }
   /** The cooperative's own date (0180 `kyc_tenant_today`). */
   async today(tx: TxContext, tenantId: string): Promise<string> {

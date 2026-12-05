@@ -32,12 +32,15 @@ export async function submitKyc(input: { docTypeId: string; mediaId: string; rol
 }
 
 /** Begin Aadhaar eKYC (screen 72). The RAW Aadhaar number is sent ONLY here; the server validates it, hands it to
- * the UIDAI provider, and persists ONLY a masked value + session ref (§4/DPDP — we never store/log the raw id).
- * Idempotent (Law 3). Returns the session id + whether an OTP is required. Throws on a real error so the screen can
- * surface a precise, friendly message (the SERVER is the authority on validity/eligibility). */
-export async function startAadhaarEkyc(idNumber: string, fullName?: string): Promise<EkycStartResult> {
-  return apiClient().kyc.startEkyc({ docType: 'aadhaar', idNumber, fullName }, newId());
+ * the licensed verification provider, and persists ONLY a masked value (last four) + session ref (§4/DPDP — we never
+ * store/log the raw id). PC-56 KYC-1a: the server needs a granted `kyc_identity_verification` consent first and matches
+ * against the name ON FILE (the app sends none). Idempotent (Law 3). Throws so the screen can show a precise message. */
+export async function startAadhaarEkyc(idNumber: string): Promise<EkycStartResult> {
+  return apiClient().kyc.startEkyc({ docType: 'aadhaar', idNumber }, newId());
 }
+
+/** The consent purpose an identity check runs under (0254). Granted on screen 72 BEFORE the number is sent. */
+export const KYC_CONSENT_PURPOSE = 'kyc_identity_verification';
 
 /** Submit the OTP for an eKYC session (screen 73). Idempotent. On success the credential is tokenised server-side. */
 export async function verifyAadhaarEkyc(sessionId: string, otp: string): Promise<EkycVerifyResult> {

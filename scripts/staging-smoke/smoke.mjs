@@ -417,7 +417,7 @@ async function check9() {
     );
     const start = await api('POST', '/v1/kyc/ekyc/start', {
       token: founderToken, idemKey: randomUUID(),
-      body: { docType: EKYC_DOC_TYPE, idNumber: EKYC_ID_NUMBER, fullName: 'Founder Smoke Test' },
+      body: { docType: EKYC_DOC_TYPE, idNumber: EKYC_ID_NUMBER }, // PC-56 KYC-1a: no name — the server matches the name on file
       expect: [200, 201],
     });
     const sessionId = start.body?.data?.sessionId ?? start.body?.data?.id;

@@ -124,6 +124,8 @@ export const SUBMIT_REFUSALS = [
   'DOC_TYPE_NOT_FOR_SUBJECT', 'EVIDENCES_NO_HELD_ROLE', 'ROLE_NOT_EVIDENCED', 'MEDIA_REQUIRED', 'MEDIA_UNKNOWN',
   'MEDIA_KIND_MISMATCH', 'MEDIA_INFECTED', 'DOC_NO_NOT_MASKED', 'TOO_LONG', 'TEXT_HAS_MARKUP', 'DATE_INVALID',
   'VALID_UNTIL_REQUIRED', 'ALREADY_LAPSED', 'VALIDITY_ORDER', 'VALID_FROM_FUTURE', 'RENEWAL_NOT_LATER', 'DUPLICATE_OPEN_SUBMISSION',
+  // PC-56 KYC-1a (founder D-6): an Aadhaar card image is never accepted
+  'AADHAAR_IMAGE_REFUSED',
 ] as const;
 export const ACT_REFUSALS = [
   'NO_PERMISSION', 'NOT_PENDING', 'MAKER_IS_CHECKER', 'OWN_DOCUMENT', 'SELF_CERTIFICATION', 'EVIDENCE_NOT_REVEALED',
@@ -131,6 +133,8 @@ export const ACT_REFUSALS = [
   'NOTE_TOO_LONG', 'NO_EVIDENCE', 'REVEAL_REASON_TOO_SHORT',
   // PC-56 TENANT-SW-c (A3): the two recusal rules (judged by the database) and a document someone else holds a live claim on
   'KYC_RECUSED_DECLARED', 'KYC_RECUSED_ONBOARDER', 'CLAIMED_BY_OTHER',
+  // PC-56 KYC-1a (founder D-10): an organisation's own staff cannot certify the organisation
+  'ORG_STAFF_SELF_CERTIFICATION',
 ] as const;
 const KNOWN = new Set<string>([...SUBMIT_REFUSALS, ...ACT_REFUSALS, 'KYC_DESK_RESTRICTED', 'KYC_NOT_FOUND']);
 /** A failure code → its sentence, or the generic one for a code the console does not know (never a raw key on screen). */

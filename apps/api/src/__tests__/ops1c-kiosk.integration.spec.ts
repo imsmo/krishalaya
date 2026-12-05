@@ -247,8 +247,11 @@ run('PC-56 OPS-1c · the kiosk (integration, real AppModule over HTTP)', () => {
     expect({ ekyc: await ekycFor(other), banks: await banksFor(other), mine: await banksFor(ambOk) }).toEqual(before);
     // a clean add is answered on the CALLER's own facts: the route needs the CALLER's own verified KYC (403 BANK_ACCOUNT_KYC_REQUIRED for this
     // unverified ambassador) — no body field names anyone else, so nothing can land on the other person.
-    const clean = await post(T.ok, '/v1/bank-accounts', { accountKind: 'upi', upiId: 'helper@upi', vaultRef: `tok_${randomUUID().slice(0, 8)}` });
+    // PC-56 KYC-1a (E-6): a clean add carries NO vault reference (the server derives its own; a client one is refused by name, below)
+    const clean = await post(T.ok, '/v1/bank-accounts', { accountKind: 'upi', upiId: 'helper@upi' });
     expect([clean.status, clean.body.error?.code]).toEqual([403, 'BANK_ACCOUNT_KYC_REQUIRED']);
+    const withRef = await post(T.ok, '/v1/bank-accounts', { accountKind: 'upi', upiId: 'helper@upi', vaultRef: `tok_${randomUUID().slice(0, 8)}` });
+    expect([withRef.status, withRef.body.error?.code]).toEqual([422, 'BANK_VAULT_REF_FROM_CLIENT']);
     expect([await banksFor(ambOk), await banksFor(other)]).toEqual([before.mine, before.banks]);
   }, 60_000);
 

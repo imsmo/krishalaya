@@ -23,6 +23,17 @@ const gu: Record<string, string> = {
   'error.SENDER_FORM_REFUSED': 'આ મોકલનાર નોંધાઈ શક્યો નહીં. વિગતો તપાસો અને ફરી પ્રયાસ કરો.',
   'error.SENDER_NOT_FOUND': 'આ મોકલનાર મળ્યો નહીં.',
   'error.SENDER_ACT_REFUSED': 'આ મોકલનાર હમણાં બદલી શકાતો નથી.',
+  // PC-56 KYC-1a · KYC refused by name
+  'error.EKYC_NOT_OFFERED': 'પ્રદાતા દ્વારા ઓળખ ચકાસણી હજી ઉપલબ્ધ નથી. તમારી સહકારી સંસ્થા તમારા દસ્તાવેજો તપાસી શકે છે.',
+  'error.EKYC_CONSENT_REQUIRED': 'પહેલા ઓળખ-તપાસ સૂચના પર સંમતિ આપો. કંઈ મોકલાયું નથી.',
+  'error.EKYC_DAILY_LIMIT': 'તમે દિવસમાં 3 વખત ઓળખ ચકાસણી શરૂ કરી શકો છો. કૃપા કરી કાલે ફરી પ્રયાસ કરો.',
+  'error.KYC_PRICE_UNSET': 'આ તપાસ હજી ચાલી શકતી નથી: તેની કિંમત નક્કી થઈ નથી. કંઈ મોકલાયું નથી.',
+  'error.KYC_CAP_UNSET': 'આ તપાસ હજી ચાલી શકતી નથી: દૈનિક મર્યાદા નક્કી થઈ નથી. કંઈ મોકલાયું નથી.',
+  'error.KYC_BUDGET_EXHAUSTED': 'આ તપાસ આજે ફરી ચાલી શકતી નથી. કૃપા કરી કાલે પ્રયાસ કરો. કંઈ મોકલાયું નથી.',
+  'error.BANK_VAULT_REF_FROM_CLIENT': 'ચુકવણી ખાતાનો સંદર્ભ ફક્ત અમારું સર્વર બનાવે છે, ઍપ તેને ક્યારેય મોકલતી નથી. કંઈ સાચવાયું નથી.',
+  'error.BANK_ACCOUNT_NEEDS_TOKENISE': 'બેંક ખાતું તેના ખાતા નંબર અને IFSC કોડ સાથે ઉમેરો.',
+  'error.BANK_UPI_ID_INVALID': 'માન્ય UPI ID દાખલ કરો.',
+  'error.BUSINESS_KYC_REVIEW_REFUSED': 'તમે એવી વ્યવસાય પ્રોફાઇલની સમીક્ષા કરી શકતા નથી જે તમારી પોતાની છે અથવા જે તમે સબમિટ કરી છે.',
   // DEV-27 (Q23) billing-document header badge — brand name kept in Latin script, per sms.otp's own convention above.
   'doc.poweredByKrishalaya': 'Krishalaya દ્વારા સંચાલિત',
 };

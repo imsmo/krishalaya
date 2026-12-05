@@ -17,7 +17,7 @@ import { TokeniseBankAccountSchema, TokeniseBankAccountDto } from '../../dto/tok
 export class BankAccountsController {
   constructor(private readonly banks: BankAccountService, @Inject(IDEMPOTENCY_SERVICE) private readonly idem: IdempotencyService) {}
   @Get() list(@CurrentContext() ctx: RequestContext) { return this.banks.list(ctx.tenantId, ctx.userId).then((data) => ({ data })); }
-  /** Add a pre-tokenised destination (UPI, or a vaultRef the client already holds). */
+  /** Add a UPI destination (PC-56 KYC-1a E-6: the server derives its reference; a client-supplied vaultRef is refused by name). */
   @Post() async add(@CurrentContext() ctx: RequestContext, @Headers('idempotency-key') key: string, @ZodBody(CreateBankAccountSchema) dto: CreateBankAccountDto) {
     if (!key) throw new BadRequestError('Idempotency-Key header required');
     const data = await this.idem.remember(key, ctx.userId, 'identity.bank.add', () => this.banks.add(ctx.tenantId, ctx.userId, dto));

@@ -69,6 +69,14 @@ export class ConsentRepository {
     for (const row of r.rows) if (row.granted === true) out.add(String(row.user_id));
     return out;
   }
+  /** PC-56 KYC-1a (E-3) · the user's LATEST decision for one purpose, read on the CALLER's transaction (the primary — a grant made a
+   *  moment ago must count; a replica read could miss it). `consents` is person-level (no RLS). Null if never recorded. */
+  async latestDecisionTx(tx: TxContext, userId: string, purposeCode: string): Promise<{ id: string; granted: boolean } | null> {
+    const r = await tx.query<{ id: string; granted: boolean }>(
+      `SELECT id, granted FROM consents WHERE user_id=$1 AND purpose_code=$2 ORDER BY created_at DESC, id DESC LIMIT 1`, [userId, purposeCode]);
+    const row = r.rows[0];
+    return row ? { id: String(row.id), granted: row.granted === true } : null;
+  }
   /** The user's LATEST decision for one purpose (granted + who assisted). Null if never recorded. */
   async latestForPurpose(tenantId: string, userId: string, purposeCode: string): Promise<{ granted: boolean; channel: string | null; assistedBy: string | null } | null> {
     const r = await this.replica.forTenant(tenantId).query(

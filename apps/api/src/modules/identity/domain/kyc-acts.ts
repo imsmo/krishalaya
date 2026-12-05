@@ -7,7 +7,8 @@
 // THE RULES, EACH ONE A NAMED REFUSAL:
 //   • the desk verb `kyc.review` decides; the reveal is `member.pii.reveal` (0128 kept it narrow; it is not widened here);
 //   • MAKER ≠ CHECKER — the submitter never decides; nobody decides their own document; the organisation's own
-//     tenant_admin never certifies the organisation (0180's trigger is the same three rules, `23514`);
+//     tenant_admin never certifies the organisation (0180's trigger is the same three rules, `23514`) — and since PC-56 KYC-1a
+//     (founder D-10) nor does ANY of its staff (0254's trigger): platform ops certify organisations (KYC-1c);
 //   • EVIDENCE BEFORE DECISION — a document with an uploaded file is decided only by someone who has opened it (a recorded
 //     reveal by THIS person); a verify needs a CLEAN scan; a lapsed document cannot be verified;
 //   • a refusal carries a code from the `kyc_decision_reason` vocabulary that admits the act, with words when it asks.
@@ -25,13 +26,16 @@ export type ActRefusal =
   | 'NOTE_TOO_LONG' | 'NO_EVIDENCE' | 'REVEAL_REASON_TOO_SHORT'
   // PC-56 TENANT-SW-c (A3): the two recusal rules the founder decided — judged by the DATABASE (`kv_kyc_recusal`, the same function
   // the 0199 trigger raises from) and printed here so the record page says why — and a document another reviewer holds a live claim on.
-  | 'KYC_RECUSED_DECLARED' | 'KYC_RECUSED_ONBOARDER' | 'CLAIMED_BY_OTHER';
+  | 'KYC_RECUSED_DECLARED' | 'KYC_RECUSED_ONBOARDER' | 'CLAIMED_BY_OTHER'
+  // PC-56 KYC-1a (founder D-10): an organisation is never certified by its OWN staff — anybody holding an active role in it (0254 too)
+  | 'ORG_STAFF_SELF_CERTIFICATION';
 
 export interface ActDoc {
   status: string; subjectKind: string; userId: string | null; submittedBy: string;
   hasMedia: boolean; scanStatus: string | null; validUntil: string | null;
 }
-export interface ActActor { userId: string; canReview: boolean; canReveal: boolean; isTenantAdmin: boolean }
+/** `isOrgStaff`: holds ANY active role in this organisation (D-10). Undefined is read as staff — the rule fails closed. */
+export interface ActActor { userId: string; canReview: boolean; canReveal: boolean; isTenantAdmin: boolean; isOrgStaff?: boolean }
 export interface ReasonRule { acts: string[]; needsNote: boolean }
 
 export const MIN_REVEAL_REASON = 20;
@@ -61,6 +65,7 @@ export function actVerdict(
   if (actor.userId === doc.submittedBy) r.push('MAKER_IS_CHECKER');
   if (doc.subjectKind === 'user' && actor.userId === doc.userId) r.push('OWN_DOCUMENT');
   if (doc.subjectKind === 'organisation' && actor.isTenantAdmin) r.push('SELF_CERTIFICATION');
+  else if (doc.subjectKind === 'organisation' && actor.isOrgStaff !== false) r.push('ORG_STAFF_SELF_CERTIFICATION');
   if (doc.subjectKind === 'user' && (opts.recusal === 'KYC_RECUSED_DECLARED' || opts.recusal === 'KYC_RECUSED_ONBOARDER')) r.push(opts.recusal);
   if (opts.claimedByOther) r.push('CLAIMED_BY_OTHER');
   if (doc.hasMedia && !opts.revealedByActor) r.push('EVIDENCE_NOT_REVEALED');

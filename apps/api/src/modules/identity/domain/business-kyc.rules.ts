@@ -39,3 +39,12 @@ export function gstinPanConsistent(gstin: string, pan: string): boolean {
   if (!GSTIN_RE.test(g) || !PAN_RE.test(p)) return false;
   return g.slice(2, 12) === p;
 }
+
+/** PC-56 KYC-1a (brief E-8, survey F-12) · the business-KYC review on the desk's rules: nobody reviews their OWN profile, and the person
+ *  who submitted it is never its checker (maker ≠ checker). Every refusal at once; empty = allowed. 0254's trigger says the same. */
+export function businessKycReviewRefusals(f: { subjectUserId: string; submittedBy: string | null; reviewerId: string }): Array<'OWN_PROFILE' | 'MAKER_IS_CHECKER'> {
+  const out: Array<'OWN_PROFILE' | 'MAKER_IS_CHECKER'> = [];
+  if (f.reviewerId === f.subjectUserId) out.push('OWN_PROFILE');
+  if (f.reviewerId === (f.submittedBy ?? f.subjectUserId)) out.push('MAKER_IS_CHECKER');
+  return out;
+}

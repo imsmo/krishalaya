@@ -165,7 +165,9 @@ export const ERASURE_REFERENCE_ONLY: readonly string[] = Object.freeze([
   'feature_flag_changes', 'field_verifications', 'finance_group_members', 'freight_invoice_lines', 'group_ledger_entries', 'group_lot_consents',
   'group_lot_pledges', 'group_lot_settlement_lines', 'group_lot_settlements', 'group_lots', 'impersonation_actions', 'impersonation_grants',
   'instructor_agreements', 'instructor_credentials', 'instructor_royalty_lines', 'insurance_claims', 'insurance_policies', 'integration_proposals',
-  'kyc_claims', 'kyc_document_decisions', 'ledger_chain_verifications', 'labour_bookings', 'labour_consents', 'labour_escrows', 'labour_grievances', 'labour_wage_payouts',
+  'kyc_claims', 'kyc_document_decisions',
+  'kyc_ekyc_daily_starts',   // PC-56 KYC-1a (0254): a per-person-per-day COUNT of eKYC starts (abuse + spend cap) — the opaque id + numbers, no identity data
+  'ledger_chain_verifications', 'labour_bookings', 'labour_consents', 'labour_escrows', 'labour_grievances', 'labour_wage_payouts',
   'labour_wage_runs', 'learning_channels', 'learning_resources', 'listing_boosts', 'listing_moderation_orders', 'listing_offers',
   'listing_price_history', 'listing_trust_documents', 'live_session_registrations', 'live_sessions', 'loan_applications', 'loan_disbursement_run_items',
   'loan_disbursement_runs', 'loan_restructures', 'loans', 'logistics_partners', 'mandi_prices', 'masked_calls', 'mcc_centres',

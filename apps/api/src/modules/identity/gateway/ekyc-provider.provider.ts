@@ -1,21 +1,21 @@
 // modules/identity/gateway/ekyc-provider.provider.ts · binds EKYC_PROVIDER by config.
-// EKYC_PROVIDER_KIND='sandbox' (dev/test only — accepts a fixed OTP) → SandboxEkycProvider; otherwise the
-// resilience-wrapped HTTP adapter to the real provider. assertProductionSecurity REFUSES to boot in prod when
-// the kind is 'sandbox' (no identity backdoor), so the sandbox can only ever run in dev/test. Swapping the
-// provider is config, not code.
+// EKYC_PROVIDER_KIND='sandbox' outside production (dev/test only — accepts a fixed OTP) → SandboxEkycProvider. EVERYTHING ELSE binds
+// NotOfferedEkycProvider (PC-56 KYC-1a E-1): `none` (production until KYC-1b), and any kind this build has no vendor adapter for —
+// a kind is never bound to a fake. assertProductionSecurity refuses to boot in production with `sandbox` or an unknown kind, so the
+// sandbox can only ever run in dev/test. KYC-1b adds the vendor's own adapter (with its own providerCode) here.
 import { Provider } from '@nestjs/common';
 import { AppConfig } from '../../../core/config/app-config';
-import { ResilienceService } from '../../../core/resilience/resilience.service';
-import { EKYC_PROVIDER } from './ekyc-provider.port';
+import { EKYC_PROVIDER, EkycProvider } from './ekyc-provider.port';
 import { SandboxEkycProvider } from './sandbox-ekyc.provider';
-import { HttpEkycProvider } from './http-ekyc.provider';
+import { NotOfferedEkycProvider } from './not-offered-ekyc.provider';
+
+export function bindEkycProvider(config: Pick<AppConfig, 'ekyc'> & { isProd?: boolean }): EkycProvider {
+  if (config.ekyc.kind === 'sandbox' && config.isProd !== true) return new SandboxEkycProvider();
+  return new NotOfferedEkycProvider();
+}
 
 export const ekycProviderProvider: Provider = {
   provide: EKYC_PROVIDER,
-  inject: [AppConfig, ResilienceService],
-  useFactory: (config: AppConfig, resilience: ResilienceService) => {
-    const e = config.ekyc;
-    if (e.kind === 'sandbox') return new SandboxEkycProvider();
-    return new HttpEkycProvider({ baseUrl: e.baseUrl, apiKey: e.apiKey }, resilience);
-  },
+  inject: [AppConfig],
+  useFactory: (config: AppConfig) => bindEkycProvider(config),
 };

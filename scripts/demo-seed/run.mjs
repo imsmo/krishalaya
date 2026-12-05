@@ -220,6 +220,10 @@ async function loginOrOnboard(persona) {
 // apps/api/src/modules/identity/__tests__/bank-account-kyc-gate.spec.ts). Requires EKYC_PROVIDER_KIND=
 // sandbox on the api (apps/api/src/modules/identity/gateway/ekyc-provider.provider.ts) so
 // POST /v1/kyc/ekyc/verify accepts the fixed SANDBOX_EKYC_OTP instead of a live provider callback.
+// PC-56 KYC-1a: an eKYC start also needs the `kyc_ekyc` flag ON for the demo tenant (it ships OFF; the start is refused
+// EKYC_NOT_OFFERED otherwise) and the person's KYC consent (granted below); the name matched is the one on file (none is
+// sent). The bank step sends a UPI ID only — the server derives the reference. And since 0254 (D-4) a FARMER is verified on
+// identity AND a land record, so Ramesh's bank add is refused BANK_ACCOUNT_KYC_REQUIRED until a land record is desk-verified.
 // ---------------------------------------------------------------------------------------------
 async function ensureKycAndBankAccount(ramesh) {
   const sessions = await api('GET', '/v1/kyc/ekyc/sessions', { token: ramesh.accessToken, tenantId: TENANT_ID, expect: 200 });
@@ -227,9 +231,13 @@ async function ensureKycAndBankAccount(ramesh) {
   if (already) {
     note('Ramesh already has a verified aadhaar eKYC session — skipping start/verify.');
   } else {
+    await api('POST', '/v1/consents', {
+      token: ramesh.accessToken, tenantId: TENANT_ID, idemKey: uuid(),
+      body: { purposeCode: 'kyc_identity_verification', granted: true }, expect: [200, 201],
+    });
     const started = await api('POST', '/v1/kyc/ekyc/start', {
       token: ramesh.accessToken, tenantId: TENANT_ID, idemKey: uuid(),
-      body: { docType: 'aadhaar', idNumber: VALID_AADHAAR, fullName: ramesh.fullName }, expect: [200, 201],
+      body: { docType: 'aadhaar', idNumber: VALID_AADHAAR }, expect: [200, 201],
     });
     const sessionId = started.body?.data?.id;
     if (!sessionId) throw new Error('ekyc/start did not return a session id');
@@ -250,7 +258,6 @@ async function ensureKycAndBankAccount(ramesh) {
     token: ramesh.accessToken, tenantId: TENANT_ID, idemKey: uuid(),
     body: {
       accountKind: 'upi', upiId: 'ramesh.patel@upi',
-      vaultRef: `vault_demo_ramesh_${crypto.randomBytes(6).toString('hex')}`,
       isPrimary: true,
     },
     expect: [200, 201],

@@ -32,13 +32,18 @@ describe('account number', () => {
 });
 
 describe('validateBankForm', () => {
-  const good = { holderName: 'Ramesh Patel', accountNumber: '123456789012', confirmAccountNumber: '123456789012', ifsc: 'sbin0001247', accountType: 'savings' as const };
+  const good = { holderName: 'Ramesh Patel', accountNumber: '123456789012', confirmAccountNumber: '123456789012', ifsc: 'sbin0001247' };
   it('accepts a complete valid form and builds a normalised payload', () => {
-    expect(validateBankForm(good)).toEqual({ ok: true, input: { accountNumber: '123456789012', ifsc: 'SBIN0001247', holderName: 'Ramesh Patel', accountType: 'savings' } });
+    expect(validateBankForm(good)).toEqual({ ok: true, input: { accountNumber: '123456789012', ifsc: 'SBIN0001247', holderName: 'Ramesh Patel' } });
   });
-  it('defaults account type to savings when unset', () => {
-    const r = validateBankForm({ ...good, accountType: undefined });
-    expect(r.ok && r.input.accountType).toBe('savings');
+  // PC-56 KYC-1a (E-5, survey §1D): the server's tokenise schema is `.strict()` with exactly accountNumber / ifsc / holderName /
+  // isPrimary — the old `accountType` made EVERY add a 422. The payload must carry no other key (the screen adds isPrimary).
+  it('KYC-1a · builds EXACTLY the keys the server\'s strict tokenise schema accepts — no account type', () => {
+    const r = validateBankForm({ ...good, accountType: 'current' } as never);
+    expect(r.ok).toBe(true);
+    expect(r.ok && Object.keys(r.input).sort()).toEqual(['accountNumber', 'holderName', 'ifsc']);
+    const SERVER_TOKENISE_KEYS = ['accountNumber', 'holderName', 'ifsc', 'isPrimary']; // apps/api …/dto/tokenise-bank-account.dto.ts
+    expect(r.ok && Object.keys({ ...r.input, isPrimary: true }).every((k) => SERVER_TOKENISE_KEYS.includes(k))).toBe(true);
   });
   it('flags each failure in read order', () => {
     expect(validateBankForm({ ...good, holderName: 'R' })).toEqual({ ok: false, reason: 'name' });

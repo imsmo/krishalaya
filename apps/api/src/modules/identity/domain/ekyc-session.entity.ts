@@ -14,6 +14,8 @@ export interface EkycSessionProps {
   docType: EkycDoc;
   providerCode: string;
   providerRef: string;
+  /** PC-56 KYC-1a (E-3): the consents row this start was made under (0254 requires one on every new session). */
+  consentId: string | null;
   maskedId: string;
   last4: string;
   nameMatch: boolean | null;
@@ -36,12 +38,12 @@ export class EkycSession {
 
   static start(input: {
     id: string; tenantId: string; userId: string; docType: EkycDoc; providerCode: string;
-    providerRef: string; maskedId: string; last4: string; otpRequired: boolean; now?: Date;
+    providerRef: string; maskedId: string; last4: string; otpRequired: boolean; consentId: string; now?: Date;
   }): EkycSession {
     const now = input.now ?? new Date();
     const s = new EkycSession({
       id: input.id, tenantId: input.tenantId, userId: input.userId, docType: input.docType,
-      providerCode: input.providerCode, providerRef: input.providerRef, maskedId: input.maskedId, last4: input.last4,
+      providerCode: input.providerCode, providerRef: input.providerRef, consentId: input.consentId, maskedId: input.maskedId, last4: input.last4,
       nameMatch: null, otpRequired: input.otpRequired, attempts: 0, status: 'pending', failureReason: null,
       validUntil: null, expiresAt: new Date(now.getTime() + EKYC_SESSION_TTL_MS), verifiedAt: null, version: 0,
     });

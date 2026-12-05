@@ -1,6 +1,6 @@
 // @krishalaya/sdk-js · KYC + bank-account resources (module 1, identity). KYC submission references an uploaded
 // media id (the doc image) — raw doc numbers are NEVER sent (only a masked value); review is admin-only (server).
-// Bank accounts store a gateway-tokenised vaultRef + last-4/IFSC only — never a raw account number. Both POSTs
+// Bank accounts store a SERVER-derived vault ref + last-4/IFSC only — never a raw account number, never a client ref. Both POSTs
 // require an Idempotency-Key (Law 3). KYC is gated server-side by the `kyc` flag.
 import { HttpClient } from '../http';
 import { KycClaim, KycClaimResult, KycSkipReason, KycDeskOverview, KycDeskRow, KycDeskQueueQuery, KycDeskRecord, KycDeskCatalogue, KycSubmitInput, KycSubmitReview, KycSubmitResult, KycActPreview, KycActResult, KycDeskAct, KycDocument, KycReviewItem, KycDocType, BankAccount, Address, AddressCreateInput, AddressUpdateInput, AddressWriteResult, AddressRemoveResult, EkycStartResult, EkycVerifyResult, EkycSessionSummary, BusinessKycStatus, BusinessType } from '../types';
@@ -82,8 +82,10 @@ export class KycResource {
 
   // --- eKYC (Aadhaar/PAN provider verification). The RAW id is sent ONLY to start(); the server validates it,
   // hands it to the provider, and persists ONLY masked + a session ref. verify() submits the OTP. ---
-  /** Begin an Aadhaar/PAN verification. Returns a session id + whether an OTP is required. Idempotent (Law 3). */
-  async startEkyc(input: { docType: 'aadhaar' | 'pan'; idNumber: string; fullName?: string }, idempotencyKey: string): Promise<EkycStartResult> {
+  /** Begin an Aadhaar/PAN verification. Returns a session id + whether an OTP is required. Idempotent (Law 3).
+   * PC-56 KYC-1a: needs a granted `kyc_identity_verification` consent first (EKYC_CONSENT_REQUIRED otherwise); the name
+   * matched is the one ON FILE (server-side) — the client sends none. Refused EKYC_NOT_OFFERED while no provider runs. */
+  async startEkyc(input: { docType: 'aadhaar' | 'pan'; idNumber: string }, idempotencyKey: string): Promise<EkycStartResult> {
     return (await this.http.request<EkycStartResult>('POST', 'kyc/ekyc/start', { idempotencyKey, body: input })).data;
   }
   /** Submit the OTP for an eKYC session. On success the verified credential is tokenised server-side (vault ref). */
@@ -132,14 +134,14 @@ export class BankAccountsResource {
   async list(signal?: AbortSignal): Promise<BankAccount[]> {
     return (await this.http.request<BankAccount[]>('GET', 'bank-accounts', { signal })).data;
   }
-  /** Add a payout destination. `vaultRef` is the gateway-tokenised fund-account id (raw account/VPA tokenised at
-   * the gateway — never sent here in the clear). */
-  async add(input: { accountKind: 'bank' | 'upi'; vaultRef: string; upiId?: string; accountLast4?: string; ifsc?: string; holderName?: string; isPrimary?: boolean }, idempotencyKey: string): Promise<BankAccount> {
+  /** Add a UPI payout destination by its UPI ID. PC-56 KYC-1a (E-6): the client never sends a vault reference (the server
+   * refuses one, BANK_VAULT_REF_FROM_CLIENT, and derives its own); a bank account goes through `addFull` (server tokenise). */
+  async add(input: { accountKind: 'upi'; upiId: string; holderName?: string; isPrimary?: boolean }, idempotencyKey: string): Promise<BankAccount> {
     return (await this.http.request<BankAccount>('POST', 'bank-accounts', { idempotencyKey, body: input })).data;
   }
   /** P1-16 · add a FULL bank account: send the raw account number + IFSC ONCE; the SERVER tokenises it at the
    * gateway and persists ONLY the vault ref + last-4 (raw number never stored/logged). Idempotency-keyed (Law 3). */
-  async addFull(input: { accountNumber: string; ifsc: string; holderName: string; accountType?: 'savings' | 'current'; isPrimary?: boolean }, idempotencyKey: string): Promise<{ id: string }> {
+  async addFull(input: { accountNumber: string; ifsc: string; holderName: string; isPrimary?: boolean }, idempotencyKey: string): Promise<{ id: string }> {
     return (await this.http.request<{ id: string }>('POST', 'bank-accounts/tokenise', { idempotencyKey, body: input })).data;
   }
 }

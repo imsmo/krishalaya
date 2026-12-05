@@ -23,6 +23,17 @@ const en = {
   'error.SENDER_FORM_REFUSED': 'This sender could not be registered. Check the details and try again.',
   'error.SENDER_NOT_FOUND': 'This sender was not found.',
   'error.SENDER_ACT_REFUSED': 'This sender cannot be changed now.',
+  // PC-56 KYC-1a · KYC refused by name
+  'error.EKYC_NOT_OFFERED': 'Identity verification through a provider is not offered yet. Your cooperative can check your documents instead.',
+  'error.EKYC_CONSENT_REQUIRED': 'Agree to the identity-check notice first. Nothing was sent.',
+  'error.EKYC_DAILY_LIMIT': 'You can start identity verification 3 times a day. Please try again tomorrow.',
+  'error.KYC_PRICE_UNSET': 'This check cannot run yet: its price has not been set. Nothing was sent.',
+  'error.KYC_CAP_UNSET': 'This check cannot run yet: the daily limit has not been set. Nothing was sent.',
+  'error.KYC_BUDGET_EXHAUSTED': 'This check cannot run again today. Please try tomorrow. Nothing was sent.',
+  'error.BANK_VAULT_REF_FROM_CLIENT': 'A payout account reference is created only by our server, never sent by the app. Nothing was saved.',
+  'error.BANK_ACCOUNT_NEEDS_TOKENISE': 'Add a bank account with its account number and IFSC code.',
+  'error.BANK_UPI_ID_INVALID': 'Enter a valid UPI ID.',
+  'error.BUSINESS_KYC_REVIEW_REFUSED': 'You cannot review a business profile that is your own or that you submitted.',
   // DEV-27 (Q23, G0-4 founder ruling 2026-07-22): billing-document header badge — TS-002 §a "Documents"
   // row + DOC-000 §a/§b. Rendered alongside the tenant's own brand name, never in place of it.
   'doc.poweredByKrishalaya': 'Powered by Krishalaya',

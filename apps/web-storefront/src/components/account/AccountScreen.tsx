@@ -100,8 +100,9 @@ export async function AccountScreen({ chrome, searchParams }: { chrome: AccountC
             <div><dt>{t.t('store4a.business.status')}</dt><dd><span className="kv-chip" data-kv-kyc-status={business.state}>{t.t(`store4a.business.state.${business.state}`)}</span></dd></div>
           </dl>
         )}
-        {business.onInvoice && <p data-kv-on-invoice>{t.t('store4a.business.onInvoice')}</p>}
-        {(business.state === 'pending' || business.state === 'rejected' || business.state === 'expired') && <p className="kv-detail__muted" data-kv-not-on-invoice>{t.t('store4a.business.notOnInvoice')}</p>}
+        {/* PC-56 KYC-1a (E-11, survey C-7): the platform holds only a MASK of a buyer's GSTIN and the invoice writer stores none, so
+            "printed on every tax invoice automatically" was false — said truly for every state until KYC-1c makes it true. */}
+        {(['pending', 'verified', 'rejected', 'expired'] as const).includes(business.state as 'pending') && <p className="kv-detail__muted" data-kv-not-on-invoice>{t.t('store4a.business.gstinNotOnInvoicesYet')}</p>}
       </div>
       <p className="kv-detail__muted" data-kv-seen-by="organisations">{t.t('store4a.seenBy')}</p>
 

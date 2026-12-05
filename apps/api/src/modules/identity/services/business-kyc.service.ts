@@ -1,7 +1,8 @@
 // modules/identity/services/business-kyc.service.ts · buyer business-KYC submit + status read + admin review.
 // The RAW gstin/pan arrive ONCE on submit; this service shape-validates them, checks GSTIN↔PAN consistency, then
 // stores ONLY the masked forms (DPDP §4 — the raw ids are never persisted or logged). Every write is one ACID tx
-// (UoW) + an audit entry that records the MASKED values only. Review is admin (identity.approve), tenant-scoped.
+// (UoW) + an audit entry that records the MASKED values only. Review is admin (identity.approve), tenant-scoped,
+// and never by the profile's own person / its submitter (PC-56 KYC-1a E-8).
 import { Inject, Injectable } from '@nestjs/common';
 import { UNIT_OF_WORK, UnitOfWork } from '../../../core/database/unit-of-work';
 import { AuditWriter } from '../../../core/audit/audit.writer';
@@ -9,7 +10,8 @@ import { uuidv7 } from '../../../core/database/uuid.util';
 import { BadRequestError, NotFoundError } from '../../../shared/errors/app-error';
 import { BusinessKycRepository, BusinessKycRow } from '../repositories/business-kyc.repository';
 import { SubmitBusinessKycDto, ReviewBusinessKycDto } from '../dto/submit-business-kyc.dto';
-import { isValidGstin, isValidPan, maskGstin, maskPan, gstinPanConsistent } from '../domain/business-kyc.rules';
+import { isValidGstin, isValidPan, maskGstin, maskPan, gstinPanConsistent, businessKycReviewRefusals } from '../domain/business-kyc.rules';
+import { BusinessKycReviewRefusedError } from '../domain/identity.errors';
 
 @Injectable()
 export class BusinessKycService {
@@ -51,6 +53,9 @@ export class BusinessKycService {
     return this.uow.run(tenantId, async (tx) => {
       const row = await this.repo.getForUpdate(tx, tenantId, id);
       if (!row) throw new NotFoundError('Business KYC profile not found');
+      // PC-56 KYC-1a (E-8): maker ≠ checker, and never your own profile — refused by name before anything is written
+      const refusals = businessKycReviewRefusals({ subjectUserId: row.userId, submittedBy: row.createdBy, reviewerId });
+      if (refusals.length > 0) throw new BusinessKycReviewRefusedError(refusals);
       const status = dto.decision === 'verify' ? 'verified' : 'rejected';
       await this.repo.markReviewed(tx, tenantId, id, status, reviewerId, dto.decision === 'reject' ? (dto.reason ?? 'rejected') : null);
       await this.audit.write(tx, { tenantId, actorUserId: reviewerId, action: `business_kyc.${dto.decision}`, entityType: 'business_kyc_profile', entityId: id, oldValue: { status: row.status }, newValue: { status }, reason: dto.reason ?? null, ip });

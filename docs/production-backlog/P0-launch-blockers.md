@@ -248,7 +248,15 @@ endpoint doesn't exist yet. Each is a normal `apps/api` wave (+ SDK + client un-
     its gateway-path assertions now use `sms`, since `push` is first-party). Mobile `syncPushToken` already calls
     the live register endpoint — no client change needed.
 
-### P0-11 · Aadhaar / eKYC provider integration — ✅ DONE
+### P0-11 · Aadhaar / eKYC provider integration — ❌ NOT DONE (founder review blocker 7, "generic-only eKYC adapter") — ends in PC-56 KYC-1b
+- **PC-56 KYC-1a (2026-12-05) correction.** The "✅ DONE" below was wrong. The `HttpEkycProvider` it describes spoke an invented
+  `/v1/ekyc/*` contract that matches no vendor, so against any real provider every start failed with 503; nothing ever validated a
+  bank account (`penny_verified_at` had no writer); and Aadhaar card images could be uploaded on the manual path. KYC-1a removed
+  the generic adapter: production now runs `EKYC_PROVIDER_KIND=none` and every eKYC route refuses `EKYC_NOT_OFFERED` by name (flag
+  `kyc_ekyc`, OFF). KYC-1a also added the KYC consent, the Aadhaar last-four-only mask, the refusal of Aadhaar images, the 3-a-day
+  start limit and spend settings, and the farmer rule (identity AND land). **The vendor adapter (Karza DigiLocker + PAN + GSTIN) and
+  the ₹1 bank-account check (RazorpayX Fund Account Validation) are KYC-1b (0255).** Until then no farmer can newly verify through
+  eKYC and no batch payout can pass approval. The text below is kept as the historical record of what was built, not as done.
 - **Track:** `apps/api` identity (KYC) + SDK + `apps/mobile`/`web-tenant`/`web-partner` KYC surfaces
 - **Scope:** eKYC provider adapter behind a port (resilience-wrapped); KYC doc-type lookup endpoint; tokenise
   bank/Aadhaar/PAN refs at the gateway (store only vault refs + last-4, masked). Wire the start/OTP/verify flow.

@@ -36,6 +36,7 @@ import { KycDocumentService } from './services/kyc-document.service';
 import { EkycService } from './services/ekyc.service';
 import { BusinessKycService } from './services/business-kyc.service';
 import { ekycProviderProvider } from './gateway/ekyc-provider.provider';
+import { KycSpendService, KYC_SPEND_GATE } from './services/kyc-spend.service';
 import { fundAccountTokeniserProvider } from './gateway/fund-account-tokeniser.provider';
 import { AddressService } from './services/address.service';
 import { BankAccountService } from './services/bank-account.service';
@@ -117,6 +118,7 @@ import { DATASET_REGISTRY, DatasetRegistry } from '../../core/exports-plane/data
     AuthService, UserService, UserTenantRoleService, OnboardingService, RoleService, PermissionService,
     KycDocumentService, EkycService, BusinessKycService, AddressService, BankAccountService, ConsentService, SessionService, PrivacyService, ChangePhoneService,
     ekycProviderProvider,
+    KycSpendService, { provide: KYC_SPEND_GATE, useExisting: KycSpendService },   // PC-56 KYC-1a (D-2, E-10)
     fundAccountTokeniserProvider,
     MemberRosterReadModel, MemberDetailReadModel, MemberPiiService,
     MemberSuspensionService, MemberSuspensionRepository,

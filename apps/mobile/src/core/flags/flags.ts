@@ -42,6 +42,9 @@ export type FlagKey =
   | 'worker_active_job' // worker active-job: attendance geofence + earnings + withdraw + reviews (P-13) — OFF
   | 'labour_hire'       // farmer/employer hire: browse workers + post booking + lifecycle (P-14) — OFF
   | 'kyc'               // KYC doc submit/status (P-03) — OFF until staging-verified
+  | 'kyc_ekyc'          // PC-56 KYC-1a (D-2): the provider eKYC path + the Aadhaar screen — server row (0254 + seed core/0009), OFF;
+                        // OFF shows the honest "not available yet" state (the server refuses EKYC_NOT_OFFERED anyway)
+  | 'kyc_bank_validation' // PC-56 KYC-1a (D-3): the ₹1 bank-account check (KYC-1b) — server row (0254 + seed core/0009), OFF
   | 'notifications'     // push + in-app notification center (P-04) — OFF until staging-verified
   | 'mobile_inbox'      // PC-56 NOTIFY-1c (founder D-13): the app inbox tab + unread badge in EVERY role group — server row (0253 + seed
                         // core/0009), OFF until the founder switches it; the remote kill-switch (FLAGS-2 pattern)
@@ -107,6 +110,8 @@ const DEFAULTS: Record<FlagKey, boolean> = {
   worker_active_job: false,
   labour_hire: false,
   kyc: false,
+  kyc_ekyc: false, // PC-56 KYC-1a (D-2)
+  kyc_bank_validation: false, // PC-56 KYC-1a (D-3)
   notifications: false,
   mobile_inbox: false, // PC-56 NOTIFY-1c (D-13)
   buyer_app: false,

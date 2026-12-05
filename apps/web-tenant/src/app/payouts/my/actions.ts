@@ -4,8 +4,8 @@
 //   - requestPayoutAction: payouts.request({ amountMinor, bankAccountId }, Idempotency-Key) — a withdrawal from
 //     the wallet to a tokenised destination. The Idempotency-Key (Law 3) means a double-submit can't double-pay.
 //     Money is parsed float-free (Law 2). The API enforces balance + destination ownership server-side.
-//   - addBankAccountAction: bankAccounts.add({ vaultRef, … }, Idempotency-Key). vaultRef is the GATEWAY-tokenised
-//     fund-account id; raw account numbers / VPAs are tokenised at the gateway out-of-band and never touch us.
+//   - addBankAccountAction: bankAccounts.add({ accountKind:'upi', upiId, … }, Idempotency-Key). PC-56 KYC-1a (E-6): no
+//     vault reference is sent — the server derives its own; a bank account goes through the server's tokenise path.
 // 'use server' modules export ONLY async functions — validation/types live in features/payouts/form.ts.
 import { randomUUID } from 'node:crypto';
 import { redirect } from 'next/navigation';
@@ -34,11 +34,7 @@ export async function requestPayoutAction(formData: FormData): Promise<void> {
 export async function addBankAccountAction(formData: FormData): Promise<void> {
   await requireSession('/payouts/my');
   const built = buildBankAccount({
-    accountKind: String(formData.get('accountKind') ?? ''),
-    vaultRef: String(formData.get('vaultRef') ?? ''),
     upiId: String(formData.get('upiId') ?? ''),
-    accountLast4: String(formData.get('accountLast4') ?? ''),
-    ifsc: String(formData.get('ifsc') ?? ''),
     holderName: String(formData.get('holderName') ?? ''),
     isPrimary: String(formData.get('isPrimary') ?? ''),
   });

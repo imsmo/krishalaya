@@ -9,7 +9,7 @@
 //
 // Unit-level with mocked collaborators — mirrors modules/payments/__tests__/payout-kyc-gate.spec.ts.
 import { BankAccountService } from '../services/bank-account.service';
-import { BankAccountKycRequiredError } from '../domain/identity.errors';
+import { BankAccountKycRequiredError, BankVaultRefFromClientError, BankAccountNeedsTokeniseError, BankUpiIdInvalidError } from '../domain/identity.errors';
 
 type Kyc = 'none' | 'pending' | 'verified' | 'rejected' | 'expired';
 
@@ -31,7 +31,8 @@ function harness(kyc: Kyc) {
   return { svc, repo, tokeniser, audit, utr };
 }
 
-const addDto = { accountKind: 'upi' as const, upiId: 'farmer@upi', vaultRef: 'vault-existing', isPrimary: false };
+// PC-56 KYC-1a (E-6): the client sends the UPI ID only — the server derives the reference; a client `vaultRef` is refused (below)
+const addDto = { accountKind: 'upi' as const, upiId: 'farmer@upi', isPrimary: false };
 const tokeniseDto = { accountNumber: '123456789012', ifsc: 'HDFC0001234', holderName: 'A Farmer', isPrimary: false };
 
 describe('BankAccountService.add — KYC gate (KV-BL-067 follow-up)', () => {
@@ -90,5 +91,38 @@ describe('BankAccountService.addFullBankAccount — KYC gate (KV-BL-067 follow-u
       expect(err.message.toLowerCase()).not.toMatch(/none|pending|rejected|expired/);
       expect(err.details ?? {}).toEqual({});
     }
+  });
+});
+
+// PC-56 KYC-1a (E-6, survey F-9) · a payout destination is NEVER created from a vault reference the client supplies.
+describe('BankAccountService.add — no client-supplied vault reference (KYC-1a E-6)', () => {
+  it.each([
+    ['a UPI destination', { accountKind: 'upi' as const, upiId: 'farmer@upi', vaultRef: 'fa_attacker_chosen', isPrimary: false }],
+    ['a bank account', { accountKind: 'bank' as const, accountLast4: '1234', ifsc: 'HDFC0001234', vaultRef: 'fa_attacker_chosen', isPrimary: true }],
+  ])('%s carrying a client vaultRef → BANK_VAULT_REF_FROM_CLIENT (422), even for a verified caller; nothing written', async (_n, dto) => {
+    const h = harness('verified');
+    const e = await h.svc.add('t1', 'u1', dto as any).catch((x) => x);
+    expect(e).toBeInstanceOf(BankVaultRefFromClientError);
+    expect([e.code, e.httpStatus]).toEqual(['BANK_VAULT_REF_FROM_CLIENT', 422]);
+    expect(h.repo.insert).not.toHaveBeenCalled();
+  });
+
+  it('a bank account without a vaultRef still cannot use the plain add → BANK_ACCOUNT_NEEDS_TOKENISE', async () => {
+    const h = harness('verified');
+    await expect(h.svc.add('t1', 'u1', { accountKind: 'bank', ifsc: 'HDFC0001234', isPrimary: false } as any)).rejects.toBeInstanceOf(BankAccountNeedsTokeniseError);
+    expect(h.repo.insert).not.toHaveBeenCalled();
+  });
+
+  it('a UPI destination with a malformed UPI ID → BANK_UPI_ID_INVALID', async () => {
+    const h = harness('verified');
+    await expect(h.svc.add('t1', 'u1', { accountKind: 'upi', upiId: 'not-a-vpa', isPrimary: false } as any)).rejects.toBeInstanceOf(BankUpiIdInvalidError);
+  });
+
+  it('the stored reference is the SERVER\'s own, derived from the UPI ID, and the account reads unverified', async () => {
+    const h = harness('verified');
+    await h.svc.add('t1', 'u1', { accountKind: 'upi', upiId: 'Farmer@UPI', isPrimary: false } as any);
+    const b = (h.repo.insert.mock.calls[0] as any[])[1];
+    expect(b.toProps().vaultRef).toBe('upi:farmer@upi');
+    expect(b.toPublic().verified).toBe(false);
   });
 });

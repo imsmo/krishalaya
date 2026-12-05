@@ -16,13 +16,34 @@
 //      off `verified` while a valid evidencing document exists (0180's trigger says the same underneath).
 import type { KycStatus } from './kyc-document.state';
 
-/** doc_type_code → the role codes it evidences (0180 `kyc_doc_type_roles`). */
-export type DocTypeRoleMap = ReadonlyMap<string, readonly string[]>;
+/** doc_type_code → the role codes it evidences (0180 `kyc_doc_type_roles`).
+ *  PC-56 KYC-1a (founder D-4, 0254 `evidence_group`): a role is evidenced only when EVERY evidence group it has holds a verified, valid
+ *  document ("any of" inside a group, "all of" across groups) — the farmer role is land_record (1) AND aadhaar (2). A map built without
+ *  groups (a plain Map) reads every row as group 1, which is exactly 0180's rule. */
+export interface DocTypeRoleMap extends ReadonlyMap<string, readonly string[]> {
+  readonly evidenceGroup?: (docTypeCode: string, roleCode: string) => number;
+}
 
-export function roleMapFrom(rows: ReadonlyArray<{ docTypeCode: string; roleCode: string }>): DocTypeRoleMap {
+export function roleMapFrom(rows: ReadonlyArray<{ docTypeCode: string; roleCode: string; evidenceGroup?: number | null }>): DocTypeRoleMap {
   const m = new Map<string, string[]>();
-  for (const r of rows) { const a = m.get(r.docTypeCode) ?? []; if (!a.includes(r.roleCode)) a.push(r.roleCode); m.set(r.docTypeCode, a); }
-  return m;
+  const g = new Map<string, number>();
+  for (const r of rows) {
+    const a = m.get(r.docTypeCode) ?? []; if (!a.includes(r.roleCode)) a.push(r.roleCode); m.set(r.docTypeCode, a);
+    g.set(`${r.docTypeCode}|${r.roleCode}`, r.evidenceGroup ?? 1);
+  }
+  return Object.assign(m, { evidenceGroup: (d: string, role: string) => g.get(`${d}|${role}`) ?? 1 });
+}
+
+/** The evidence group a document type sits in for a role (1 when the map carries no groups). */
+export function groupOf(map: DocTypeRoleMap, docTypeCode: string, roleCode: string): number {
+  return map.evidenceGroup ? map.evidenceGroup(docTypeCode, roleCode) : 1;
+}
+
+/** Every evidence group a role has in the map (empty when no document type evidences it). */
+export function groupsOfRole(map: DocTypeRoleMap, roleCode: string): number[] {
+  const out = new Set<number>();
+  for (const [doc, roles] of map) if (roles.includes(roleCode)) out.add(groupOf(map, doc, roleCode));
+  return [...out].sort((a, b) => a - b);
 }
 
 /**
@@ -55,9 +76,15 @@ export function isValidOn(validUntil: string | null, today: string): boolean {
 export function deriveRoleStatus(roleCode: string, docs: readonly DocFact[], map: DocTypeRoleMap, today: string): KycStatus | null {
   const ev = docs.filter((d) => (map.get(d.docTypeCode) ?? []).includes(roleCode) && (d.roleCode === null || d.roleCode === roleCode));
   if (ev.length === 0) return null;
-  if (ev.some((d) => d.status === 'verified' && isValidOn(d.validUntil, today))) return 'verified';
+  const validIn = (g: number) => ev.some((d) => groupOf(map, d.docTypeCode, roleCode) === g && d.status === 'verified' && isValidOn(d.validUntil, today));
+  const unsatisfied = groupsOfRole(map, roleCode).filter((g) => !validIn(g));
+  if (unsatisfied.length === 0) return 'verified';
   if (ev.some((d) => d.status === 'pending')) return 'pending';
-  const endings = ev
+  // the endings that keep the role from verifying: those of the groups still unsatisfied (one group = every evidencing document, 0180)
+  const blocking = ev.filter((d) => unsatisfied.includes(groupOf(map, d.docTypeCode, roleCode)));
+  // KYC-1a (D-4): a group with NO document at all (a farmer whose land record is verified, identity never submitted) — awaiting the rest
+  if (blocking.length === 0) return 'pending';
+  const endings = blocking
     .filter((d) => d.status === 'rejected' || d.status === 'expired' || d.status === 'verified')
     .map((d) => ({ status: (d.status === 'rejected' ? 'rejected' : 'expired') as KycStatus, at: d.decidedAt }))
     .sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
@@ -85,8 +112,11 @@ export function planRoleWrites(roles: readonly RoleFact[], docs: readonly DocFac
 }
 
 export function hasValidEvidence(roleCode: string, docs: readonly DocFact[], map: DocTypeRoleMap, today: string): boolean {
-  return docs.some((d) => d.status === 'verified' && isValidOn(d.validUntil, today)
-    && (map.get(d.docTypeCode) ?? []).includes(roleCode) && (d.roleCode === null || d.roleCode === roleCode));
+  // KYC-1a (D-4): EVERY evidence group of the role holds a verified, valid document (0254's kyc_role_has_valid_document says the same)
+  const groups = groupsOfRole(map, roleCode);
+  return groups.length > 0 && groups.every((g) => docs.some((d) => d.status === 'verified' && isValidOn(d.validUntil, today)
+    && (map.get(d.docTypeCode) ?? []).includes(roleCode) && groupOf(map, d.docTypeCode, roleCode) === g
+    && (d.roleCode === null || d.roleCode === roleCode)));
 }
 
 /**

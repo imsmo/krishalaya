@@ -7,6 +7,10 @@ import { Injectable } from '@nestjs/common';
 import { validateEnv, Env } from './env.validation';
 import { publicSecretProblems } from './known-public-secrets.generated';
 
+/** PC-56 KYC-1a (E-1): the eKYC provider kinds production may boot with. `none` = eKYC not offered (no URL, no key). KYC-1b adds the
+ *  vendor's own code here together with its adapter; anything else is refused at boot by name. */
+export const PRODUCTION_EKYC_KINDS = ['none'] as const;
+
 /** The raw environment as strings (process.env, or a test's object) — for the published-secret check. */
 function stringEnv(raw: Record<string, unknown>): Record<string, string | undefined> {
   const out: Record<string, string | undefined> = {};
@@ -154,8 +158,13 @@ export class AppConfig {
     if (env.SMS_PROVIDER === 'twilio' && (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_FROM)) p.push('TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_FROM required when SMS_PROVIDER=twilio');
 
     // --- eKYC: the sandbox provider accepts a FIXED test OTP — it must NEVER run in production (identity backdoor).
-    if ((env.EKYC_PROVIDER_KIND ?? 'sandbox') === 'sandbox') p.push('EKYC_PROVIDER_KIND must be a real provider (e.g. digilocker) in production — the sandbox accepts a fixed test OTP');
-    if (env.EKYC_PROVIDER_KIND && env.EKYC_PROVIDER_KIND !== 'sandbox' && (!env.EKYC_PROVIDER_URL || weak16(env.EKYC_PROVIDER_API_KEY))) p.push('EKYC_PROVIDER_URL + strong EKYC_PROVIDER_API_KEY required when a real EKYC_PROVIDER_KIND is set');
+    // PC-56 KYC-1a (E-1, survey F-4): production boots HONESTLY with no provider — EKYC_PROVIDER_KIND=none, no URL, no key — and every
+    // eKYC route refuses EKYC_NOT_OFFERED. The generic `http` adapter (an invented /v1/ekyc/* contract no vendor speaks) is gone, and a
+    // vendor kind with no adapter in this build (karza, digio, … arrive in KYC-1b) is refused by name instead of binding a fake.
+    const ekycKind = (env.EKYC_PROVIDER_KIND ?? 'sandbox').toLowerCase();
+    if (ekycKind === 'sandbox') p.push('EKYC_PROVIDER_KIND must be a real provider (or none — eKYC not offered) in production — the sandbox accepts a fixed test OTP');
+    if (ekycKind !== 'sandbox' && ekycKind !== 'none' && (!env.EKYC_PROVIDER_URL || weak16(env.EKYC_PROVIDER_API_KEY))) p.push('EKYC_PROVIDER_URL + strong EKYC_PROVIDER_API_KEY required when a real EKYC_PROVIDER_KIND is set');
+    if (ekycKind !== 'sandbox' && !(PRODUCTION_EKYC_KINDS as readonly string[]).includes(ekycKind)) p.push(`EKYC_PROVIDER_KIND '${ekycKind}' has no vendor adapter in this build (KYC-1b adds one) — set EKYC_PROVIDER_KIND=none (eKYC not offered)`);
 
     // --- bank fund-account tokeniser (P1-16): the sandbox returns a fake vault ref — it must NEVER run in production.
     if ((env.BANK_VAULT_KIND ?? 'sandbox') === 'sandbox') p.push('BANK_VAULT_KIND must be a real tokeniser (razorpayx) in production — the sandbox returns a fake vault ref');
@@ -496,9 +505,9 @@ export class AppConfig {
   }
   get ekyc() {
     // eKYC provider (P0-11). Default 'sandbox' (dev/test only — accepts a fixed OTP; assertProductionSecurity
-    // forbids it in prod). A real provider needs URL + api key (secrets, never logged). Gated by the `kyc` flag.
+    // forbids it in prod). 'none' = eKYC not offered (production until KYC-1b's vendor adapter). Gated by `kyc` + `kyc_ekyc`.
     return {
-      kind: (this.env.EKYC_PROVIDER_KIND || 'sandbox').toLowerCase(),   // 'sandbox' | 'digilocker' | …
+      kind: (this.env.EKYC_PROVIDER_KIND || 'sandbox').toLowerCase(),   // 'sandbox' (dev/test) | 'none' (not offered) — KYC-1a
       baseUrl: this.env.EKYC_PROVIDER_URL || '',
       apiKey: this.env.EKYC_PROVIDER_API_KEY || '',
     };

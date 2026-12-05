@@ -23,6 +23,17 @@ const hi: Record<string, string> = {
   'error.SENDER_FORM_REFUSED': 'यह प्रेषक पंजीकृत नहीं हो सका। विवरण जाँचें और फिर से प्रयास करें।',
   'error.SENDER_NOT_FOUND': 'यह प्रेषक नहीं मिला।',
   'error.SENDER_ACT_REFUSED': 'यह प्रेषक अभी बदला नहीं जा सकता।',
+  // PC-56 KYC-1a · KYC refused by name
+  'error.EKYC_NOT_OFFERED': 'किसी प्रदाता के ज़रिए पहचान सत्यापन अभी उपलब्ध नहीं है। आपकी सहकारी संस्था आपके दस्तावेज़ जाँच सकती है।',
+  'error.EKYC_CONSENT_REQUIRED': 'पहले पहचान-जाँच सूचना पर सहमति दें। कुछ भी नहीं भेजा गया।',
+  'error.EKYC_DAILY_LIMIT': 'आप दिन में 3 बार पहचान सत्यापन शुरू कर सकते हैं। कृपया कल फिर प्रयास करें।',
+  'error.KYC_PRICE_UNSET': 'यह जाँच अभी नहीं चल सकती: इसकी कीमत तय नहीं हुई है। कुछ भी नहीं भेजा गया।',
+  'error.KYC_CAP_UNSET': 'यह जाँच अभी नहीं चल सकती: दैनिक सीमा तय नहीं हुई है। कुछ भी नहीं भेजा गया।',
+  'error.KYC_BUDGET_EXHAUSTED': 'यह जाँच आज फिर नहीं चल सकती। कृपया कल प्रयास करें। कुछ भी नहीं भेजा गया।',
+  'error.BANK_VAULT_REF_FROM_CLIENT': 'भुगतान खाते का संदर्भ केवल हमारा सर्वर बनाता है, ऐप उसे कभी नहीं भेजता। कुछ भी सहेजा नहीं गया।',
+  'error.BANK_ACCOUNT_NEEDS_TOKENISE': 'बैंक खाता उसके खाता नंबर और IFSC कोड के साथ जोड़ें।',
+  'error.BANK_UPI_ID_INVALID': 'मान्य UPI ID दर्ज करें।',
+  'error.BUSINESS_KYC_REVIEW_REFUSED': 'आप ऐसी व्यावसायिक प्रोफ़ाइल की समीक्षा नहीं कर सकते जो आपकी अपनी है या जिसे आपने जमा किया है।',
   // DEV-27 (Q23) billing-document header badge — brand name kept in Latin script, per sms.otp's own convention above.
   'doc.poweredByKrishalaya': 'Krishalaya द्वारा संचालित',
 };

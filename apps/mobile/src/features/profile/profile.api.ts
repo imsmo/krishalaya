@@ -38,15 +38,16 @@ export function registerParcel(input: ParcelInput): Promise<LandParcel> {
 export async function myBankAccounts(): Promise<BankAccount[]> {
   try { return await apiClient().bankAccounts.list(); } catch { return []; }
 }
-/** Add a UPI payout destination. A VPA is a public payment address (not a secret), so it is its own vaultRef. Idempotent. */
+/** Add a UPI payout destination by its UPI ID. PC-56 KYC-1a (E-6): the app never sends a vault reference — the server
+ * derives its own (a client one is refused). It reads as not yet verified. Idempotent. */
 export function addUpiAccount(input: { upiId: string; holderName?: string; isPrimary?: boolean }): Promise<BankAccount> {
-  return apiClient().bankAccounts.add({ accountKind: 'upi', upiId: input.upiId, vaultRef: `upi:${input.upiId}`, holderName: input.holderName, isPrimary: input.isPrimary }, newId());
+  return apiClient().bankAccounts.add({ accountKind: 'upi', upiId: input.upiId, holderName: input.holderName, isPrimary: input.isPrimary }, newId());
 }
 
 /** Add a FULL bank account (screen 74). The RAW account number + IFSC are sent ONCE to the server, which tokenises
- * them at the gateway (penny-drop ownership check) and persists ONLY a vault ref + last-4 — the raw number is never
+ * them at the gateway and persists ONLY a vault ref + last-4 — the raw number is never
  * stored/logged on client or server (§4/DPDP, P1-16). Idempotent (Law 3). Throws so the screen shows the outcome. */
-export function addBankAccountFull(input: { accountNumber: string; ifsc: string; holderName: string; accountType?: 'savings' | 'current'; isPrimary?: boolean }): Promise<{ id: string }> {
+export function addBankAccountFull(input: { accountNumber: string; ifsc: string; holderName: string; isPrimary?: boolean }): Promise<{ id: string }> {
   return apiClient().bankAccounts.addFull(input, newId());
 }
 
