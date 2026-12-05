@@ -2,7 +2,7 @@
 // HttpException subclasses (admin-api uses Nest's exception filter). Stable codes in the body.
 import { HttpException, HttpStatus } from '@nestjs/common';
 
-class DomainHttpError extends HttpException {
+export class DomainHttpError extends HttpException {
   constructor(code: string, message: string, status: HttpStatus, detail: Record<string, unknown> = {}) {
     super({ code, message, ...detail }, status);
   }

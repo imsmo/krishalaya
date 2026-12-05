@@ -40,6 +40,7 @@ import { NotEligibleToDisputeError, DuplicateDisputeError } from '../domain/disp
 import { InMemoryCacheService } from '../../../core/cache/cache.service.in-memory';
 import { FlagsService } from '../../../core/feature-flags/flags.service';
 import { quarantinePendingOutbox } from '../../../../test/helpers/outbox';
+import { PlatformOpsNotices } from '../../../core/notify/ops-notice';
 
 const APP_URL = process.env.DATABASE_URL;
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL;
@@ -103,7 +104,8 @@ run('disputes slice (integration, real Postgres + RLS + outbox relay)', () => {
     const orderRepo = new OrderRepository(replica as any);
     const registry = new OutboxHandlerRegistry();
     registry.register(new OrderDeliveredHandler(disputeRepo));            // orders.order_delivered → eligibility
-    registry.register(new DisputeOpenedHandler(orderRepo, outbox));        // disputes.dispute_opened → order 'disputed'
+    // PC-56 FOLLOW-1d (D-4): + metrics and the platform ops-notice sink (a dispute on an order that cannot be paused is never silent).
+    registry.register(new DisputeOpenedHandler(orderRepo, outbox, metrics, new PlatformOpsNotices(uow)));        // disputes.dispute_opened → order 'disputed'
     registry.register(new DisputeResolvedHandler(orderRepo, outbox, flags, metrics));      // disputes.dispute_resolved → order 'refunded'/... (HOTFIX-7 · D2: only with dispute_refunds ON)
     dispatcher = new OutboxDispatcher(admin, registry, metrics);
     await quarantinePendingOutbox(admin);   // PC-56 TEST-1: relay only this suite's events (test/helpers/outbox.ts)

@@ -1,5 +1,5 @@
 // apps/admin-api/src/modules/ai-models-ops/services/model-registry.service.ts · god-mode model lifecycle.
-// register / promote (shadow→canary→production→retired) the GLOBAL ai_models registry. One ACID tx per write
+// register + read the GLOBAL ai_models registry (lifecycle moves: FairnessGateService, the two-person path). One ACID tx per write
 // (Law 4); every state change writes an append-only audit_log row IN THE SAME TX (§4). Status transitions go
 // only through the entity's state machine (Law 5). Authorization is enforced at the controller (owner perm +
 // hardware-key + step-up); the service records the actor.
@@ -11,7 +11,7 @@ import { AdminRequestContext } from '../../../core/auth/admin-auth.guard';
 import { AiModel } from '../domain/ai-model.entity';
 import { AiModelRepository, ModelListQuery } from '../repositories/ai-model.repository';
 import { AiModelNotFoundError } from '../domain/ai-models.errors';
-import { RegisterModelDto, PromoteModelDto } from '../dto/ai-models-ops.dto';
+import { RegisterModelDto } from '../dto/ai-models-ops.dto';
 
 @Injectable()
 export class ModelRegistryService {
@@ -28,18 +28,8 @@ export class ModelRegistryService {
     });
   }
 
-  async promote(actor: AdminRequestContext, id: string, dto: PromoteModelDto) {
-    return this.pool.withTx(async (client) => {
-      const model = await this.repo.getForUpdate(client, id);
-      if (!model) throw new AiModelNotFoundError(id);
-      const change = model.promote(dto.to);                 // throws IllegalModelTransitionError on illegal move
-      await this.repo.updateStatus(client, id, change.to, actor.userId);
-      await this.audit.write(client, { actorUserId: actor.userId, actorRole: actor.roles[0] ?? null,
-        action: dto.to === 'retired' ? 'ai.model.retired' : 'ai.model.promoted', entityType: 'ai_model', entityId: id,
-        oldValue: { status: change.from }, newValue: { status: change.to }, reason: dto.reason, ip: actor.ip, requestId: actor.requestId || null });
-      return model.toJSON();
-    });
-  }
+  // PC-56 FOLLOW-1d (D-1): `promote()` — the single-operator lifecycle write — is removed with its route. Lifecycle moves are
+  // FairnessGateService.propose → approve (two people, the gate re-read in the approving transaction).
 
   async getById(id: string) {
     const m = await this.repo.getById(id);

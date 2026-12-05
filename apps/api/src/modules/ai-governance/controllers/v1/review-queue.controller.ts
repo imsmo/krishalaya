@@ -1,6 +1,7 @@
 // modules/ai-governance/controllers/v1/review-queue.controller.ts · the human-in-the-loop queue. List/claim/
 // resolve + manual enqueue — all need ai.review. validate→authorize→delegate only. `ai_governance` flag.
-import { Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Controller, Get, Headers, Param, Post, UseGuards } from '@nestjs/common';
+import { BadRequestError } from '../../../../shared/errors/app-error';
 import { AuthGuard } from '../../../../core/auth/auth.guard';
 import { PermissionsGuard, RequirePermissions } from '../../../../core/auth/permissions.guard';
 import { FeatureFlag, FeatureFlagGuard } from '../../../../core/feature-flags/flags.guard';
@@ -38,8 +39,11 @@ export class ReviewQueueController {
   claim(@CurrentContext() ctx: RequestContext, @Param('id') id: string) {
     return this.svc.claim(ctx.tenantId, this.actor(ctx), id).then((data) => ({ data }));
   }
+  /** PC-56 FOLLOW-1d (D-3, F-17 · Law 3): Idempotency-Keyed like repost / extend — the header is REQUIRED (400 by name when absent),
+   *  and a retried submit with the same key returns the first decision's body instead of meeting the state machine's refusal. */
   @Post(':id/resolve') @RequirePermissions(AiPermissions.Review)
-  resolve(@CurrentContext() ctx: RequestContext, @Param('id') id: string, @ZodBody(ResolveReviewSchema) dto: ResolveReviewDto) {
-    return this.svc.resolve(ctx.tenantId, this.actor(ctx), id, dto).then((data) => ({ data }));
+  resolve(@CurrentContext() ctx: RequestContext, @Param('id') id: string, @Headers('idempotency-key') idemKey: string, @ZodBody(ResolveReviewSchema) dto: ResolveReviewDto) {
+    if (!idemKey) throw new BadRequestError('Idempotency-Key header required');
+    return this.svc.resolve(ctx.tenantId, this.actor(ctx), id, dto, idemKey).then((data) => ({ data }));
   }
 }

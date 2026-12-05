@@ -1,8 +1,8 @@
 // apps/admin-api/src/modules/ai-models-ops/__tests__/ai-models-ops.integration.spec.ts
 // REAL end-to-end proof against a live Postgres (the same schema apps/api builds). ai_models is GLOBAL (no
 // tenant_id → no RLS to deny across tenants — that property is asserted in apps/api's ai-governance integration
-// test for the tenant-scoped tables). Here we prove the god-mode WRITE path: register → read back → promote
-// (state machine) → tune threshold, with an append-only audit_log row written per mutation, and the UNIQUE
+// test for the tenant-scoped tables). Here we prove the god-mode WRITE path: register → read back → the 0115 refusal of a bare
+// status write → tune threshold, with an append-only audit_log row written per mutation, and the UNIQUE
 // (code,version) guard. Runs only when DATABASE_URL is set.
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
@@ -50,15 +50,14 @@ run('ai-models-ops (integration, real Postgres — god-mode model lifecycle + au
 
   // PC-56 TEST-1 · THIS USED TO ASSERT THE OPPOSITE. It promoted shadow→canary→production through the single-operator
   // `promote()` and expected both to succeed. Migration 0115 (ADMIN-7, the fairness gate) made exactly that unrepresentable, on
-  // purpose — its DEFECT 1 quotes this very service: "one person with ai.model.manage can put a model into production that has
-  // never been audited". Since 0115 a serving status needs the gate's evidence: canary needs `canary_percent`
-  // (ck_ai_model_canary_percent), production needs `promoted_on_audit_id` (ck_ai_model_production_needs_audit), and the
-  // propose → approve path (FairnessGateService) is the only writer of either. So the test now proves the decision: the legacy
-  // path is refused BY THE DATABASE, the status does not move, and no "promoted" audit row is left behind (the audit is written
-  // in the same transaction, so a refused move cannot claim to have happened).
-  it('the single-operator promote can no longer put a model into canary or production (0115 fairness gate) — refused, nothing audited', async () => {
-    await expect(registry.promote(actor, modelId, { to: 'canary', reason: 'shadow looked good' } as any)).rejects.toMatchObject({ code: '23514', constraint: 'ck_ai_model_canary_percent' });
-    await expect(registry.promote(actor, modelId, { to: 'production', reason: 'skip the gate' } as any)).rejects.toMatchObject({ code: '23514', constraint: 'ck_ai_model_production_needs_audit' });
+  // purpose: canary needs `canary_percent` (ck_ai_model_canary_percent), production needs `promoted_on_audit_id`
+  // (ck_ai_model_production_needs_audit), and the propose → approve path (FairnessGateService) is the only writer of either.
+  // PC-56 FOLLOW-1d (D-1): the single-operator `promote()` and its route are now REMOVED (the route's 404 and the governed path are
+  // proven over HTTP in follow1d-ai-models-http.integration.spec.ts). The DATABASE half of this test stays, unweakened and closer to
+  // the metal: a bare status write — what promote() did — is still refused by the same two constraints, and the status does not move.
+  it('a bare status write can never put a model into canary or production (0115 fairness gate) — refused by the database', async () => {
+    await expect(inspect.query(`UPDATE ai_models SET status='canary' WHERE id=$1`, [modelId])).rejects.toMatchObject({ code: '23514', constraint: 'ck_ai_model_canary_percent' });
+    await expect(inspect.query(`UPDATE ai_models SET status='production' WHERE id=$1`, [modelId])).rejects.toMatchObject({ code: '23514', constraint: 'ck_ai_model_production_needs_audit' });
     const row = await inspect.query(`SELECT status FROM ai_models WHERE id=$1`, [modelId]);
     expect(row.rows[0].status).toBe('shadow');
     const n = await inspect.query(`SELECT count(*)::int AS c FROM audit_log WHERE entity_id=$1 AND action='ai.model.promoted'`, [modelId]);

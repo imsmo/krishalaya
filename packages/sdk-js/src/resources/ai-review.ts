@@ -25,8 +25,10 @@ export class AiReviewResource {
   async claim(id: string): Promise<AiReviewItem> {
     return (await this.http.request<AiReviewItem>('POST', `ai/review-queue/${encodeURIComponent(id)}/claim`, {})).data;
   }
-  /** Record the reviewer's decision (accepted | rejected) with an optional note. */
-  async resolve(id: string, input: ResolveReviewInput): Promise<AiReviewItem> {
-    return (await this.http.request<AiReviewItem>('POST', `ai/review-queue/${encodeURIComponent(id)}/resolve`, { body: input })).data;
+  /** Record the reviewer's decision (accepted | rejected) with its note (20–1,000 characters, required).
+   *  PC-56 FOLLOW-1d (D-3, Law 3): Idempotency-Keyed — mint ONE key per submit and reuse it on a retry; the API returns the first
+   *  decision's body for a repeated key instead of refusing the (already-made) move. */
+  async resolve(id: string, input: ResolveReviewInput, idempotencyKey: string): Promise<AiReviewItem> {
+    return (await this.http.request<AiReviewItem>('POST', `ai/review-queue/${encodeURIComponent(id)}/resolve`, { idempotencyKey, body: input })).data;
   }
 }

@@ -1375,8 +1375,11 @@ describe('HttpClient via resources', () => {
     await c.aiReview.claim('r1');
     expect(calls[2].url).toBe('https://api.test/v1/ai/review-queue/r1/claim');
     expect(calls[2].init.method).toBe('POST');
-    const res = await c.aiReview.resolve('r1', { decision: 'rejected', note: 'bad grade' });
+    const res = await c.aiReview.resolve('r1', { decision: 'rejected', note: 'bad grade on the tomato lot photo' }, 'idem-resolve-1');
     expect(calls[3].url).toBe('https://api.test/v1/ai/review-queue/r1/resolve');
+    // PC-56 FOLLOW-1d (D-3, Law 3): the key travels as the Idempotency-Key header, and the note is in the body.
+    expect((calls[3].init.headers as Record<string, string>)['idempotency-key']).toBe('idem-resolve-1');
+    expect(JSON.parse(String(calls[3].init.body))).toEqual({ decision: 'rejected', note: 'bad grade on the tomato lot photo' });
     expect(res.status).toBe('rejected');
   });
 

@@ -9,6 +9,7 @@ import { OUTBOX_WRITER, OutboxWriter } from '../../../../core/outbox/outbox.writ
 import { OutboxEvent, OutboxHandler } from '../../../../core/outbox/event-envelope';
 import { TxContext } from '../../../../core/database/unit-of-work';
 import { OrderRepository } from '../../repositories/order.repository';
+import { OrderConcurrencyError } from '../../domain/orders.errors';
 
 @Injectable()
 export class ShipmentDeliveredHandler implements OutboxHandler {
@@ -24,7 +25,8 @@ export class ShipmentDeliveredHandler implements OutboxHandler {
     if (!order) return;
     const from = order.status;
     if (!order.recordCarrierDelivery()) return;            // idempotent / not applicable
-    await this.repo.update(tx, order, from);
+    // PC-56 FOLLOW-1d (D-4, F-11): 0 rows → throw (nothing emitted; the relay retries) rather than announce a delivery not recorded.
+    if (!(await this.repo.update(tx, order, from))) throw new OrderConcurrencyError(orderId);
     for (const e of order.pullEvents()) {
       await this.outbox.write(tx, { tenantId, aggregateType: 'order', aggregateId: orderId, eventType: e.type, payload: { v: 1, ...e.payload } });
     }

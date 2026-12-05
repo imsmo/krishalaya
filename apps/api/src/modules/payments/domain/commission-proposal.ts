@@ -2,12 +2,14 @@
 // "new effective-dated rows, never edits … takes effect at midnight … 7-day notice enforced"; founder: "freeze at placement + 7-day
 // notice + checker"). The database is the wall (0196 trg_crp_moves / trg_commission_rules_gate); these functions let the service refuse
 // by name first and let the console print the same dates.
+import { civilDay, INDIA_ZONE } from '../../../core/time/civil-day';
+
 export const COMMISSION_NOTICE_DAYS = 7;
 export const COMMISSION_PROPOSAL_TTL_DAYS = 7;
 const IST_OFFSET_MS = 330 * 60_000;
 
-/** Today's date in Asia/Kolkata, YYYY-MM-DD. */
-export function istToday(now: Date = new Date()): string { return new Date(now.getTime() + IST_OFFSET_MS).toISOString().slice(0, 10); }
+/** Today's date in Asia/Kolkata, YYYY-MM-DD. PC-56 FOLLOW-1d (F-18): delegates to core/time/civil-day (the same value). */
+export function istToday(now: Date = new Date()): string { return civilDay(INDIA_ZONE, now); }
 export function addDays(ymd: string, days: number): string {
   const d = new Date(`${ymd}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10);
 }

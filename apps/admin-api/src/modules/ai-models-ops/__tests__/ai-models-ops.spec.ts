@@ -105,7 +105,7 @@ function fakes(model?: AiModel) {
   const client = { query: jest.fn() };
   const pool = { withTx: jest.fn(async (fn: any) => fn(client)) };
   const audit = { write: jest.fn(), log: jest.fn() };
-  const repo = { insert: jest.fn(), getForUpdate: jest.fn(async () => model ?? null), updateStatus: jest.fn(), updateThreshold: jest.fn(), getById: jest.fn(async () => model ?? null), list: jest.fn(), recentInferenceStats: jest.fn() };
+  const repo = { insert: jest.fn(), getForUpdate: jest.fn(async () => model ?? null), updateThreshold: jest.fn(), getById: jest.fn(async () => model ?? null), list: jest.fn(), recentInferenceStats: jest.fn() };
   return { pool, audit, repo, client };
 }
 
@@ -119,20 +119,10 @@ describe('ModelRegistryService', () => {
     expect(f.audit.write).toHaveBeenCalledTimes(1);
     expect(f.audit.write.mock.calls[0][1].action).toBe('ai.model.registered');
   });
-  it('promote enforces the state machine + audits old→new', async () => {
-    const model = AiModel.register({ id: 'm1', code: 'cc', version: 'v1', provider: null, confidenceThreshold: 0.5 });
-    const f = fakes(model);
-    const svc = new ModelRegistryService(f.pool as any, f.audit as any, f.repo as any);
-    await svc.promote(actor, 'm1', { to: 'canary', reason: 'good shadow metrics' } as any);
-    expect(f.repo.updateStatus).toHaveBeenCalledWith(f.client, 'm1', 'canary', 'admin1');
-    expect(f.audit.write.mock.calls[0][1]).toMatchObject({ action: 'ai.model.promoted', oldValue: { status: 'shadow' }, newValue: { status: 'canary' } });
-  });
-  it('illegal promotion throws (and never updates)', async () => {
-    const model = AiModel.rehydrate({ id: 'm1', code: 'cc', version: 'v1', provider: null, status: 'retired', confidenceThreshold: null, fairnessAudit: null });
-    const f = fakes(model);
-    const svc = new ModelRegistryService(f.pool as any, f.audit as any, f.repo as any);
-    await expect(svc.promote(actor, 'm1', { to: 'production', reason: 'x' } as any)).rejects.toThrow(IllegalModelTransitionError);
-    expect(f.repo.updateStatus).not.toHaveBeenCalled();
+  // PC-56 FOLLOW-1d (D-1): ModelRegistryService.promote (the single-operator lifecycle write) and its two specs are removed with the
+  // route. The state machine they exercised is still proven above (entity) and by admin7-fairness-gate.spec (the governed path).
+  it('has no lifecycle writer any more — the governed transitions are the only path', () => {
+    expect((ModelRegistryService.prototype as any).promote).toBeUndefined();
   });
 });
 

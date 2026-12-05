@@ -3,7 +3,8 @@
 // Global so every ops module's controllers can resolve the guards (@UseGuards) and inject the pool/audit without
 // re-importing. Mirrors apps/api's CoreModule pattern.
 import { Global, Module } from '@nestjs/common';
-import { APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { AdminExceptionFilter } from './http/admin-exception.filter';
 import { AdminConfig } from './config/admin-config';
 import { AdminPool } from './database/admin-pool';
 import { AdminAuditWriter } from './audit/admin-audit.writer';
@@ -37,6 +38,8 @@ import { AdminIdempotency } from './idempotency/admin-idempotency.service';
     AdminPool, AdminAuditWriter, AdminObjectStore, IpAllowlistMiddleware, OperatorRegistryRepository,
     AdminAuthGuard, HardwareKeyGuard, StepUpReauthGuard, OwnerPermissionsGuard, AdminIdempotency,
     { provide: APP_INTERCEPTOR, useClass: AdminAuditInterceptor },
+    // PC-56 FOLLOW-1d (D-1): a database refusal is a typed 409/403, never a bare 500; every other error is Nest's own answer.
+    { provide: APP_FILTER, useClass: AdminExceptionFilter },
   ],
   exports: [AdminObjectStore, AdminConfig, AdminPool, AdminAuditWriter, OperatorRegistryRepository, IpAllowlistMiddleware, AdminAuthGuard, HardwareKeyGuard, StepUpReauthGuard, OwnerPermissionsGuard, AdminIdempotency],
 })

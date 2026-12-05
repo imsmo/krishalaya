@@ -19,6 +19,7 @@ import { TxContext } from '../../../../core/database/unit-of-work';
 import { FlagsService } from '../../../../core/feature-flags/flags.service';
 import { METRICS, Metrics } from '../../../../core/observability/metrics';
 import { OrderRepository } from '../../repositories/order.repository';
+import { OrderConcurrencyError } from '../../domain/orders.errors';
 
 const REFUND_RESOLUTIONS: ReadonlySet<string> = new Set(['refund_full', 'refund_partial']);
 
@@ -48,7 +49,9 @@ export class DisputeResolvedHandler implements OutboxHandler {
     const from = order.status;
     const countryCode = REFUND_RESOLUTIONS.has(resolutionType) ? null : await this.repo.tenantCountryTx(tx, tenantId);
     if (!order.applyDisputeResolution(resolutionType, new Date(), { countryCode })) return;   // idempotent / not disputed
-    await this.repo.update(tx, order, from);
+    // PC-56 FOLLOW-1d (D-4, F-11 · MONEY): 0 rows → throw, so no refund / completion event leaves without the status it describes;
+    // the relay tx rolls back and the event is retried.
+    if (!(await this.repo.update(tx, order, from))) throw new OrderConcurrencyError(orderId);
     for (const e of order.pullEvents()) await this.outbox.write(tx, { tenantId, aggregateType: 'order', aggregateId: orderId, eventType: e.type, payload: { v: 1, ...e.payload } });
   }
 }

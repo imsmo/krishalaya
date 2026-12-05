@@ -14,10 +14,9 @@ export class RegulatedRuleService {
 
   async resolve(tenantId: string, q: QueryRegulatedRuleDto) {
     return timed(this.metrics, 'catalogue.regulated_rules', { tenant: tenantId }, async () => {
-      const rules = await this.repo.resolve(tenantId, { productId: q.productId, categoryId: q.categoryId, regionId: q.regionId });
-      const asOf = new Date();
-      // SQL already filters; the entity re-checks (defence in depth) and shapes the response.
-      return rules.filter((r) => r.isEffective(asOf) && r.appliesToRegion(q.regionId ?? null)).map((r) => r.toJSON());
+      const { day, rules } = await this.repo.resolve(tenantId, { productId: q.productId, categoryId: q.categoryId, regionId: q.regionId });
+      // SQL already filters; the entity re-checks (defence in depth) ON THE SAME INDIAN CIVIL DAY the SQL used (FOLLOW-1d D-2).
+      return rules.filter((r) => r.isEffective(day) && r.appliesToRegion(q.regionId ?? null)).map((r) => r.toJSON());
     });
   }
 }

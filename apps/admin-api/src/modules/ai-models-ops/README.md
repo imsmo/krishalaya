@@ -13,7 +13,7 @@ security realm: own JWT issuer, IP allowlist, FIDO2 hardware key, and JIT step-u
 
 ## What it owns
 
-- **Model registry write path** — `register` a new `code@version` (starts in `shadow`), `promote` along the
+- **Model registry write path** — `register` a new `code@version` (starts in `shadow`), move it (two-person, FOLLOW-1d) along the
   lifecycle `shadow → canary → production → retired` (the sole state machine in `domain/ai-model.state.ts`,
   Law 5), and `retire`. `UNIQUE (code, version)` is enforced (duplicate → 409).
 - **Threshold tuning** — adjust a model's `confidence_threshold` (the line below which apps/api routes an
@@ -27,7 +27,14 @@ All under `AdminAuthGuard` + `OwnerPermissionsGuard`. Reads need `ai.model.read`
 require `HardwareKeyGuard` (FIDO2) + `StepUpReauthGuard` (recent re-auth) and `ai.model.manage`:
 
 `GET /v1/ai/models`, `GET /v1/ai/models/:id`, `GET /v1/ai/models/:id/fairness`,
-`POST /v1/ai/models` (register), `POST /v1/ai/models/:id/promote`, `PATCH /v1/ai/models/:id/threshold`.
+`POST /v1/ai/models` (register), `PATCH /v1/ai/models/:id/threshold`, and the two-person lifecycle path
+`POST /v1/ai/models/:id/transitions` (maker) → `POST …/transitions/approve` (a different checker) / `…/withdraw`.
+
+**PC-56 FOLLOW-1d (D-1): `POST /v1/ai/models/:id/promote` is removed (404).** It let one operator move a model for every tenant
+(retire and demote included) with no checker. Every lifecycle move is now propose → approve. `IllegalModelTransitionError` is a
+typed 409 (`AI_MODEL_ILLEGAL_TRANSITION`), and admin-api's global `AdminExceptionFilter` (core/http) maps a database refusal to a
+typed status with no SQL or detail: 23514 → 409 `DB_CHECK_REFUSED`, 23505 → 409 `DB_DUPLICATE`, 42501 → 403 `DB_PRIVILEGE_REFUSED`;
+anything else is Nest's own answer (unknown → 500, no detail).
 
 ## Threats considered (§4)
 

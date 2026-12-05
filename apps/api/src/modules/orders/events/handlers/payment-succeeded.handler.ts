@@ -7,6 +7,7 @@ import { OUTBOX_WRITER, OutboxWriter } from '../../../../core/outbox/outbox.writ
 import { OutboxEvent, OutboxHandler } from '../../../../core/outbox/event-envelope';
 import { TxContext } from '../../../../core/database/unit-of-work';
 import { OrderRepository } from '../../repositories/order.repository';
+import { OrderConcurrencyError } from '../../domain/orders.errors';
 
 @Injectable()
 export class PaymentSucceededHandler implements OutboxHandler {
@@ -24,7 +25,8 @@ export class PaymentSucceededHandler implements OutboxHandler {
     const from = order.status;
     order.markPaid();                                               // payment_pending → confirmed
     if (order.status === from) return;                             // idempotent: nothing to do
-    await this.repo.update(tx, order, from);
+    // PC-56 FOLLOW-1d (D-4, F-11): 0 rows → throw (nothing emitted; the relay retries) rather than confirm an order still unpaid.
+    if (!(await this.repo.update(tx, order, from))) throw new OrderConcurrencyError(orderId);
     for (const e of order.pullEvents()) {
       await this.outbox.write(tx, { tenantId, aggregateType: 'order', aggregateId: orderId, eventType: e.type, payload: { v: 1, ...e.payload } });
     }

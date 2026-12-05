@@ -36,9 +36,6 @@ export class AiModelRepository {
     const r = await client.query(`SELECT ${COLS} FROM ai_models WHERE id=$1 AND deleted_at IS NULL FOR UPDATE`, [id]);
     return r.rows[0] ? toDomain(r.rows[0]) : null;
   }
-  async updateStatus(client: PoolClient, id: string, status: ModelStatus, actorUserId: string): Promise<void> {
-    await client.query(`UPDATE ai_models SET status=$2, updated_by=$3, updated_at=now() WHERE id=$1 AND deleted_at IS NULL`, [id, status, actorUserId]);
-  }
   async updateThreshold(client: PoolClient, id: string, threshold: number | null, actorUserId: string): Promise<void> {
     await client.query(`UPDATE ai_models SET confidence_threshold=$2, updated_by=$3, updated_at=now() WHERE id=$1 AND deleted_at IS NULL`, [id, threshold, actorUserId]);
   }

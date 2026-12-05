@@ -25,12 +25,25 @@ export function reviewerActions(status: string): Array<'claim' | 'accept' | 'rej
 /** A reviewer may resolve (accept/reject) only an open item. */
 export function canResolve(status: string): boolean { return isOpen(status); }
 
-/** Validate the resolve form. decision must be accepted|rejected; note is optional + bounded. */
-export function validateResolve(input: { decision?: string; note?: string }): string | null {
+/** PC-56 FOLLOW-1d (D-3, F-9): the decision note is REQUIRED — 20 to 1,000 characters once trimmed, the API's own rule (the DTO and
+ *  0115's ck_ai_review_decision_note). It used to be optional here, so a short or missing note went to the server and came back as a
+ *  422 printed as a raw code. */
+export const NOTE_MIN = 20;
+export const NOTE_MAX = 1000;
+
+/** Validate the resolve form. decision must be accepted|rejected; the note is required, 20–1,000 characters after trimming. */
+export function validateResolve(input: { decision?: string; note?: string | null }): string | null {
   if (input.decision !== 'accepted' && input.decision !== 'rejected') return 'decision';
-  if (input.note != null && input.note.length > 1000) return 'note';
+  const note = (input.note ?? '').trim();
+  if (note.length < NOTE_MIN || note.length > NOTE_MAX) return 'note';
   return null;
 }
+
+/** The form's Idempotency-Key (Law 3): minted once per rendered form, so a double submit of the same form is ONE decision. */
+export const isResolveKey = (v: unknown): v is string => typeof v === 'string' && /^[A-Za-z0-9_-]{8,120}$/.test(v);
+
+/** The page's error line: a known form error is a sentence (`air.err.<key>`), never the raw code. */
+export const RESOLVE_ERROR_KEYS: ReadonlySet<string> = new Set(['note']);
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

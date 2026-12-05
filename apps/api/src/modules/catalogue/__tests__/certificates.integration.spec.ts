@@ -25,6 +25,7 @@ import { RegulatedRuleService } from '../services/regulated-rule.service';
 import { CertificateNotFoundError } from '../domain/catalogue.errors';
 
 const APP_URL = process.env.DATABASE_URL;
+const IST_DAY = `(now() AT TIME ZONE 'Asia/Kolkata')::date`;
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL;
 const run = APP_URL ? describe : describe.skip;
 
@@ -46,7 +47,14 @@ run('catalogue certificates (integration, real Postgres + RLS)', () => {
     await admin.query(`INSERT INTO categories (id, code, default_name, path, depth, is_active) VALUES ($1,$2,'Cert Crops',$3::ltree,1,true) ON CONFLICT (id) DO NOTHING`, [categoryId, `cert_crops_${tag}`, `cert_crops_${tag}`]);
     await admin.query(`INSERT INTO units (code, default_name, unit_class, is_active) VALUES ('quintal','Quintal','mass',true) ON CONFLICT (code) DO NOTHING`);
     await admin.query(`INSERT INTO products (id, category_id, default_name, default_unit, tenant_id, is_active) VALUES ($1,$2,'Pesticide X','quintal',NULL,true) ON CONFLICT (id) DO NOTHING`, [productId, categoryId]);
-    await admin.query(`INSERT INTO regulated_product_rules (category_id, rule_type, payload, effective_from) VALUES ($1,'license_required','{}',CURRENT_DATE)`, [categoryId]);
+    // PC-56 FOLLOW-1d (D-2): "effective today" means TODAY IN INDIA, written on the database clock in Asia/Kolkata — never the
+    // session's CURRENT_DATE (which is the UTC or Los Angeles day under PGOPTIONS) — plus three edge rules around that day.
+    await admin.query(`INSERT INTO regulated_product_rules (category_id, rule_type, payload, effective_from) VALUES ($1,'license_required','{}',${IST_DAY})`, [categoryId]);
+    await admin.query(
+      `INSERT INTO regulated_product_rules (category_id, rule_type, payload, effective_from, effective_to) VALUES
+         ($1,'safety_label','{"edge":"starts_tomorrow_ist"}',${IST_DAY} + 1, NULL),
+         ($1,'safety_label','{"edge":"ended_yesterday_ist"}',${IST_DAY} - 30, ${IST_DAY} - 1),
+         ($1,'safety_label','{"edge":"ends_today_ist"}',${IST_DAY} - 30, ${IST_DAY})`, [categoryId]);
 
     const config = new AppConfig({ NODE_ENV: 'test', DATABASE_URL: APP_URL, JWT_ACCESS_SECRET: 'itest-secret-itest-secret', AUTH_HASH_PEPPER: 'itest-pepper-itest-pepper-32x!!', SHARD_COUNT: '1' });
     pools = new PgPoolProvider(config);
@@ -94,6 +102,18 @@ run('catalogue certificates (integration, real Postgres + RLS)', () => {
   it('regulated-rule resolver returns the global rule on the category', async () => {
     const got: any = await rules.resolve(tenantA, { productId, categoryId } as any);
     expect(got.some((r: any) => r.ruleType === 'license_required')).toBe(true);
+  });
+
+  // PC-56 FOLLOW-1d (D-2, F-8): the rule day is India's calendar day, whatever the session zone (run under IST, UTC and
+  // America/Los_Angeles via PGOPTIONS) or the process TZ. A rule starting tomorrow-in-India is not in force, one that ended
+  // yesterday-in-India is not, one ending today-in-India still is.
+  it('regulated-rule resolver judges on the Indian calendar day (session zone and process TZ do not matter)', async () => {
+    const got: any[] = await rules.resolve(tenantA, { productId, categoryId } as any);
+    const edges = got.map((r) => (r.payload as any)?.edge).filter(Boolean).sort();
+    expect(edges).toEqual(['ends_today_ist']);
+    const z = await admin.query(`SELECT current_setting('TimeZone') AS tz, to_char(${IST_DAY}, 'YYYY-MM-DD') AS ist_day`);
+    const lic = got.find((r) => r.ruleType === 'license_required');
+    expect(lic.effectiveFrom).toBe(z.rows[0].ist_day);
   });
 
   it('RLS: tenant B cannot read tenant A certificate', async () => {

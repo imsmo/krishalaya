@@ -1121,6 +1121,8 @@ export const hi: Messages = {
   'air.detail.clear': 'चयन हटाएँ',
   'air.detail.reviewer': 'समीक्षक',
   'air.detail.note': 'टिप्पणी',
+  'air.detail.noteHint': 'आवश्यक: 20 से 1,000 अक्षर। बताएं कि AI सही था या गलत — मॉडल इसी से सीखता है।',
+  'air.err.note': 'निर्णय समझाते हुए कम से कम 20 अक्षरों (अधिकतम 1,000) की टिप्पणी जोड़ें।',
   'air.detail.resolved': 'सुलझाया गया',
   'air.detail.decision': 'निर्णय',
   'air.detail.pickDecision': 'एक निर्णय चुनें…',

@@ -1121,6 +1121,8 @@ export const gu: Messages = {
   'air.detail.clear': 'પસંદગી સાફ કરો',
   'air.detail.reviewer': 'સમીક્ષક',
   'air.detail.note': 'નોંધ',
+  'air.detail.noteHint': 'જરૂરી: 20 થી 1,000 અક્ષરો. AI સાચું હતું કે ખોટું તે જણાવો — મોડેલ આમાંથી જ શીખે છે.',
+  'air.err.note': 'નિર્ણય સમજાવતી ઓછામાં ઓછા 20 અક્ષરોની (વધુમાં વધુ 1,000) નોંધ ઉમેરો.',
   'air.detail.resolved': 'ઉકેલાયો',
   'air.detail.decision': 'નિર્ણય',
   'air.detail.pickDecision': 'એક નિર્ણય પસંદ કરો…',

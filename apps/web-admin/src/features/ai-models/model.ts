@@ -87,14 +87,7 @@ export function formatPercent2(n: number): string {
 }
 
 // ---- builders (exact JSON bodies admin-api expects, incl. audit `reason`) ----------------------------------------
-export interface PromoteBody { to: ModelStatus; reason: string; }
-/** Mirrors PromoteModelSchema; only a legal state-machine move is allowed (admin-api re-checks). */
-export function buildPromote(from: ModelStatus, toRaw: string, reason: string): PromoteBody {
-  const to = (toRaw ?? '').trim();
-  if (!isModelStatus(to)) throw new ModelActionError('status');
-  if (!canTransition(from, to)) throw new ModelActionError('illegal');
-  return { to, reason: validReason(reason) };
-}
+// PC-56 FOLLOW-1d (D-1): `buildPromote` (the body of the removed single-operator POST :id/promote) is gone with the route.
 
 export interface TuneThresholdBody { confidenceThreshold: number | null; reason: string; }
 /** Mirrors TuneThresholdSchema; confidenceThreshold is nullable (null clears it). */

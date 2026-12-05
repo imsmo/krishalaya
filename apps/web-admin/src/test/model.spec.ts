@@ -2,7 +2,7 @@
 import {
   MODEL_STATUSES, isModelStatus, canTransition, transitionTargets, isServing, isTerminal,
   modelStatusKey, modelStatusTone, parseThreshold, validReason, formatThreshold4, formatPercent2,
-  buildPromote, buildTuneThreshold, ModelActionError,
+  buildTuneThreshold, ModelActionError,
 } from '../features/ai-models/model';
 
 describe('model state machine', () => {
@@ -65,11 +65,19 @@ describe('threshold parse + format', () => {
 });
 
 describe('builders', () => {
-  it('promote enforces transition', () => {
-    expect(buildPromote('shadow', 'canary', 'ramp up')).toEqual({ to: 'canary', reason: 'ramp up' });
-    expect(() => buildPromote('retired', 'shadow', 'nope')).toThrow(ModelActionError);
-    expect(() => buildPromote('shadow', 'bogus', 'nope')).toThrow();
-    expect(() => buildPromote('shadow', 'canary', '')).toThrow();
+  // PC-56 FOLLOW-1d (D-1): the single-operator promote (POST ai/models/:id/promote) is removed from admin-api, so its body builder
+  // and its form are gone too; nothing in the console may call that route again.
+  it('no console code calls the removed single-operator promote route', () => {
+    const fs = require('node:fs') as typeof import('node:fs');
+    const path = require('node:path') as typeof import('node:path');
+    const root = path.join(__dirname, '..');
+    const files = ['app/ai-models/actions.ts', 'app/ai-models/[id]/page.tsx', 'features/ai-models/model.ts'];
+    for (const f of files) {
+      const src = fs.readFileSync(path.join(root, f), 'utf8').split('\n').filter((l: string) => !l.trim().startsWith('//')).join('\n');
+      expect(src).not.toMatch(/\/promote[`'"]/);
+      expect(src).not.toMatch(/promoteModelAction|buildPromote/);
+    }
+    expect(fs.readFileSync(path.join(root, 'app/ai-models/[id]/page.tsx'), 'utf8')).toContain('/rollout');
   });
   it('tune threshold (nullable)', () => {
     expect(buildTuneThreshold('0.8', 'tighten')).toEqual({ confidenceThreshold: 0.8, reason: 'tighten' });

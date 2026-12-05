@@ -5,6 +5,7 @@
 // Sections degrade on their own (Law 12). Every write is a Server Action → the audited, RBAC-gated (ai.review)
 // API, which owns the review state machine. All copy via i18n; noindex.
 import type { Metadata } from 'next';
+import { randomUUID } from 'node:crypto';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireSession } from '../../lib/session';
@@ -12,7 +13,7 @@ import { tenantClient } from '../../lib/api-client';
 import { DataTable } from '../../components/DataTable';
 import { getTranslator } from '../../lib/i18n';
 import { env } from '../../lib/env';
-import { REVIEW_STATUSES, QUEUE_KINDS, reviewerActions, canResolve, isOpen, priorityBucket, openCount } from '../../features/ai-review/queue';
+import { REVIEW_STATUSES, QUEUE_KINDS, reviewerActions, canResolve, isOpen, priorityBucket, openCount, NOTE_MIN, NOTE_MAX, RESOLVE_ERROR_KEYS } from '../../features/ai-review/queue';
 import { claimAction, resolveAction, enqueueAction } from './actions';
 import type { AiReviewItem, AiReviewStatus, AiReviewQueueKind } from '@krishalaya/sdk-js';
 
@@ -52,7 +53,10 @@ export default async function AiReviewPage(props: { searchParams: Promise<SP> })
       <h1>{t.t('air.title')}</h1>
       <p className="kv-muted">{t.t('air.subtitle')}</p>
       {okKey && <p className="kv-success" role="status">{t.t(`air.ok.${okKey}`)}</p>}
-      {errorKey && <p className="kv-error" role="alert">{t.t('air.error')}: {errorKey}</p>}
+      {/* PC-56 FOLLOW-1d (D-3): a known form error is a sentence (air.err.*), never the raw code. */}
+      {errorKey && (RESOLVE_ERROR_KEYS.has(errorKey)
+        ? <p className="kv-error" role="alert">{t.t(`air.err.${errorKey}`)}</p>
+        : <p className="kv-error" role="alert">{t.t('air.error')}: {errorKey}</p>)}
 
       {/* ---- queue ---- */}
       <h2 className="kv-section-title">{t.t('air.queue.title')}{!listFailed ? ` · ${t.t('air.queue.open')}: ${openCount(items)}` : ''}</h2>
@@ -138,6 +142,7 @@ export default async function AiReviewPage(props: { searchParams: Promise<SP> })
                     <details className="kv-disclosure" open><summary>{t.t('air.action.resolve')}</summary>
                       <form action={resolveAction} className="kv-form">
                         <input type="hidden" name="id" value={item.id} />
+                        <input type="hidden" name="key" value={randomUUID()} />
                         <label className="kv-label">{t.t('air.detail.decision')}
                           <select className="kv-input" name="decision" required defaultValue="">
                             <option value="" disabled>{t.t('air.detail.pickDecision')}</option>
@@ -145,7 +150,8 @@ export default async function AiReviewPage(props: { searchParams: Promise<SP> })
                             <option value="rejected">{t.t('air.decision.rejected')}</option>
                           </select>
                         </label>
-                        <label className="kv-label">{t.t('air.detail.note')}<textarea className="kv-input" name="note" rows={2} maxLength={1000} /></label>
+                        <label className="kv-label">{t.t('air.detail.note')}<textarea className="kv-input" name="note" rows={2} required minLength={NOTE_MIN} maxLength={NOTE_MAX} aria-describedby="air-note-hint" /></label>
+                        <p className="kv-muted kv-fine" id="air-note-hint">{t.t('air.detail.noteHint')}</p>
                         <button type="submit" className="kv-btn">{t.t('air.action.resolve')}</button>
                       </form>
                     </details>

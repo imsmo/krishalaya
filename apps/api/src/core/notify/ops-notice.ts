@@ -6,7 +6,8 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { UNIT_OF_WORK, UnitOfWork } from '../database/unit-of-work';
 import { derivedRef } from './sms-budget';
 
-export type PlatformNoticeKind = 'sms_budget_80' | 'sms_budget_100' | 'notification_failed_final';
+// PC-56 FOLLOW-1d (0259): + order_dispute_unpausable — a dispute opened on an order that could not be paused (D-4).
+export type PlatformNoticeKind = 'sms_budget_80' | 'sms_budget_100' | 'notification_failed_final' | 'order_dispute_unpausable';
 export const OPS_NOTICES = Symbol('OPS_NOTICES');
 export interface OpsNoticeSink { raise(kind: PlatformNoticeKind, refSeed: string, summary: Record<string, string | number>): Promise<boolean> }
 

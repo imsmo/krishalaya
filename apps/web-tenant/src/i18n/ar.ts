@@ -1104,6 +1104,8 @@ export const ar: Messages = {
   'air.detail.clear': 'مسح التحديد',
   'air.detail.reviewer': 'المراجع',
   'air.detail.note': 'ملاحظة',
+  'air.detail.noteHint': 'مطلوب: من 20 إلى 1,000 حرف. اذكر لماذا كان الذكاء الاصطناعي محقًا أو مخطئًا — فمن هذا يتعلم النموذج.',
+  'air.err.note': 'أضف ملاحظة لا تقل عن 20 حرفًا (حتى 1,000) تشرح القرار.',
   'air.detail.resolved': 'تم الحل',
   'air.detail.decision': 'القرار',
   'air.detail.pickDecision': 'اختر قرارًا…',

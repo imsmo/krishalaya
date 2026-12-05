@@ -24,8 +24,10 @@ describe('ai-review/queue — validators', () => {
   it('validateResolve requires a valid decision + bounded note', () => {
     expect(validateResolve({ decision: 'maybe' })).toBe('decision');
     expect(validateResolve({ decision: 'accepted', note: 'x'.repeat(1001) })).toBe('note');
-    expect(validateResolve({ decision: 'accepted' })).toBeNull();
-    expect(validateResolve({ decision: 'rejected', note: 'low confidence' })).toBeNull();
+    // PC-56 FOLLOW-1d (D-3): these two used to pass a missing note and a 14-character note — the bug. The note is required, ≥ 20 trimmed.
+    expect(validateResolve({ decision: 'accepted' })).toBe('note');
+    expect(validateResolve({ decision: 'rejected', note: 'low confidence' })).toBe('note');
+    expect(validateResolve({ decision: 'rejected', note: 'low confidence on the photo' })).toBeNull();
   });
   it('validateEnqueue bounds queueKind / priority / subjectId', () => {
     expect(validateEnqueue({ queueKind: 'bogus' })).toBe('queueKind');

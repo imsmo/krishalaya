@@ -1435,7 +1435,8 @@ export interface AiReviewItem {
   resolvedAt: string | null; createdAt?: string | null;
 }
 export interface EnqueueReviewInput { queueKind: AiReviewQueueKind; priority?: number; subjectType?: string | null; subjectId?: string | null; }
-export interface ResolveReviewInput { decision: 'accepted' | 'rejected'; note?: string | null; }
+/** PC-56 FOLLOW-1d (D-3): the note is REQUIRED — 20 to 1,000 characters once trimmed (the API's DTO and 0115's ck_ai_review_decision_note). */
+export interface ResolveReviewInput { decision: 'accepted' | 'rejected'; note: string; }
 
 // --- unified cross-entity search (P1-14) ---
 export type SearchEntityType = 'listings' | 'products';

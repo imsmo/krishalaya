@@ -11,12 +11,6 @@ export const RegisterModelSchema = z.object({
 }).strict();
 export type RegisterModelDto = z.infer<typeof RegisterModelSchema>;
 
-export const PromoteModelSchema = z.object({
-  to: z.enum(MODEL_STATUSES),
-  reason: z.string().min(1).max(500),
-}).strict();
-export type PromoteModelDto = z.infer<typeof PromoteModelSchema>;
-
 export const TuneThresholdSchema = z.object({
   confidenceThreshold: z.number().min(0).max(1).nullable(),
   reason: z.string().min(1).max(500),

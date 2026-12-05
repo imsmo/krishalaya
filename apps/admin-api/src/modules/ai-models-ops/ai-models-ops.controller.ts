@@ -13,7 +13,7 @@ import { ThresholdTuningService } from './services/threshold-tuning.service';
 import { FairnessAuditReportsService } from './services/fairness-audit-reports.service';
 import { FairnessGateService } from './services/fairness-gate.service';
 import { AiReviewService } from './services/ai-review.service';
-import { RegisterModelSchema, RegisterModelDto, PromoteModelSchema, PromoteModelDto, TuneThresholdSchema, TuneThresholdDto, QueryModelsSchema, QueryModelsDto } from './dto/ai-models-ops.dto';
+import { RegisterModelSchema, RegisterModelDto, TuneThresholdSchema, TuneThresholdDto, QueryModelsSchema, QueryModelsDto } from './dto/ai-models-ops.dto';
 import {
   ProposeTransitionSchema, ProposeTransitionDto, ThresholdImpactSchema, ThresholdImpactDto,
 } from './dto/ai-models-ops.dto';
@@ -47,10 +47,10 @@ export class AiModelsOpsController {
   register(@Req() req: any, @ZodBody(RegisterModelSchema) dto: RegisterModelDto) {
     return this.registry.register(admin(req), dto).then((data) => ({ data }));
   }
-  @Post(':id/promote') @RequireOwnerPermission(OwnerPermissions.AiModelManage) @UseGuards(HardwareKeyGuard, StepUpReauthGuard)
-  promote(@Req() req: any, @Param('id') id: string, @ZodBody(PromoteModelSchema) dto: PromoteModelDto) {
-    return this.registry.promote(admin(req), id, dto).then((data) => ({ data }));
-  }
+  // PC-56 FOLLOW-1d (D-1, Q-E1): `POST :id/promote` is GONE. It let ONE operator move a model across every tenant (retire and
+  // demote included) with no checker, and its → canary / → production moves could only ever die on 0115's CHECKs as a raw 500.
+  // Every lifecycle move — promote, demote, retire, roll back — is now the governed two-person path below: `POST :id/transitions`
+  // (maker) → `POST :id/transitions/approve` (a different checker) or `…/withdraw`. The route answers 404.
   @Patch(':id/threshold') @RequireOwnerPermission(OwnerPermissions.AiModelManage) @UseGuards(HardwareKeyGuard, StepUpReauthGuard)
   tune(@Req() req: any, @Param('id') id: string, @ZodBody(TuneThresholdSchema) dto: TuneThresholdDto) {
     return this.tuning.tune(admin(req), id, dto).then((data) => ({ data }));
@@ -58,10 +58,10 @@ export class AiModelsOpsController {
 
   /* ==================== PC-56 ADMIN-7 · THE GOVERNANCE PLANE ==================== */
   //
-  // THE FAIRNESS GATE. `promote()` above is left in place and untouched: it is the only code that has ever written this
-  // registry, and replacing it wholesale in the wave that adds a gate would mix two risks. The GATED path is
-  // propose → approve below, and 0115's `ck_ai_model_production_needs_audit` is what makes the ungated one unable to
-  // reach production regardless of which route is called — the constraint is the guarantee, these routes are the process.
+  // THE FAIRNESS GATE. ADMIN-7 left the single-operator `promote()` in place beside this path; FOLLOW-1d removed it (D-1), so
+  // propose → approve below is now the ONLY lifecycle writer. 0115's `ck_ai_model_production_needs_audit` stays the guarantee
+  // that nothing reaches production without an audit, whatever route is called — the constraint is the guarantee, these routes
+  // are the process.
 
   /** W079. The overview: inferences, review load, override rate, queue depth. */
   @Get('overview') @RequireOwnerPermission(OwnerPermissions.AiModelRead)

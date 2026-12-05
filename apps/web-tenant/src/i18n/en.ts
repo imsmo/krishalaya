@@ -1123,6 +1123,8 @@ export const en: Messages = {
   'air.detail.clear': 'Clear selection',
   'air.detail.reviewer': 'Reviewer',
   'air.detail.note': 'Note',
+  'air.detail.noteHint': 'Required: 20 to 1,000 characters. Say why the AI was right or wrong — this is what the model learns from.',
+  'air.err.note': 'Add a note of at least 20 characters (up to 1,000) explaining the decision.',
   'air.detail.resolved': 'Resolved',
   'air.detail.decision': 'Decision',
   'air.detail.pickDecision': 'Choose a decision…',

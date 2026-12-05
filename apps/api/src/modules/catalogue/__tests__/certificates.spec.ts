@@ -67,6 +67,20 @@ describe('RegulatedRule applicability', () => {
     expect(mkr({ effectiveFrom: '2999-01-01' }).isEffective(new Date('2025-06-01'))).toBe(false);
     expect(mkr({ effectiveTo: '2021-01-01' }).isEffective(new Date('2025-06-01'))).toBe(false);
   });
+  // PC-56 FOLLOW-1d (D-2, F-8): the rule day is the INDIAN calendar day. 2026-12-05T20:00Z is 01:30 IST on 12-06 — a national rule
+  // effective from 12-06 is in force, and one that ended 12-05 is not. Under the old UTC day (12-05) both answers were the opposite.
+  it('isEffective at 2026-12-05T20:00Z (01:30 IST on 12-06) judges on the Indian day, in any process TZ', () => {
+    const at = new Date('2026-12-05T20:00:00Z');
+    expect(mkr({ effectiveFrom: '2026-12-06' }).isEffective(at)).toBe(true);
+    expect(mkr({ effectiveFrom: '2026-12-01', effectiveTo: '2026-12-05' }).isEffective(at)).toBe(false);
+    expect(mkr({ effectiveFrom: '2026-12-01', effectiveTo: '2026-12-06' }).isEffective(at)).toBe(true);
+    expect(mkr({ effectiveFrom: '2026-12-07' }).isEffective(at)).toBe(false);
+  });
+  it('isEffective on a civil-day string uses that day as given (the repository passes the day its SQL judged on)', () => {
+    expect(mkr({ effectiveFrom: '2026-12-06' }).isEffective('2026-12-06')).toBe(true);
+    expect(mkr({ effectiveFrom: '2026-12-06' }).isEffective('2026-12-05')).toBe(false);
+    expect(mkr({ effectiveTo: '2026-12-05' }).isEffective('2026-12-06')).toBe(false);
+  });
   it('appliesToRegion: national rule everywhere; region rule only in region', () => {
     expect(mkr({ regionId: null }).appliesToRegion(U(6))).toBe(true);
     expect(mkr({ regionId: U(6) }).appliesToRegion(U(6))).toBe(true);

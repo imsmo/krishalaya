@@ -63,7 +63,7 @@ run('ai-governance spine (integration, real Postgres + RLS)', () => {
     const reportRepo = new ModerationReportRepository(replica as any);
     const aiPublisher = new AiGovernancePublisher(new PgOutboxWriter());
     inferenceSvc = new AiInferenceService(uow, aiPublisher, new PgIdempotencyService(pools), new PromMetrics(), infRepo, reviewRepo, modelRepo);
-    reviewSvc = new AiReviewService(uow, aiPublisher, new PromMetrics(), audit, reviewRepo, infRepo);
+    reviewSvc = new AiReviewService(uow, aiPublisher, new PromMetrics(), audit, reviewRepo, infRepo, new PgIdempotencyService(pools));
     moderationSvc = new ModerationService(uow, aiPublisher, new PromMetrics(), audit, reportRepo);
     inspect = new Pool({ connectionString: APP_URL });
   }, 30000);
@@ -79,10 +79,32 @@ run('ai-governance spine (integration, real Postgres + RLS)', () => {
 
   it('a reviewer claims + rejects → the inference is marked overridden', async () => {
     await reviewSvc.claim(tenantA, reviewer, reviewId);
-    const resolved: any = await reviewSvc.resolve(tenantA, reviewer, reviewId, { decision: 'rejected', note: 'AI mis-graded the tomato lot as grade A' } as any);
+    const resolved: any = await reviewSvc.resolve(tenantA, reviewer, reviewId, { decision: 'rejected', note: 'AI mis-graded the tomato lot as grade A' } as any, `resolve-${randomUUID()}`);
     expect(resolved.status).toBe('rejected');
     const inf = await new AiInferenceRepository(new PgReadReplicaProvider(pools, new ShardRouter(new AppConfig({ NODE_ENV: 'test', DATABASE_URL: APP_URL, JWT_ACCESS_SECRET: 'itest-secret-itest-secret', AUTH_HASH_PEPPER: 'itest-pepper-itest-pepper-32x!!', SHARD_COUNT: '1' }))) as any).getById(tenantA, inferenceId);
     expect(inf?.toProps().wasOverridden).toBe(true);
+  });
+
+  // PC-56 FOLLOW-1d (D-3, F-17 · Law 3): a retried resolve with the SAME key returns the first body — one decision, one audit row,
+  // one ai.review_resolved event — and a second decision under a NEW key still meets the state machine (409, nothing changes).
+  it('resolve with an Idempotency-Key: one decision, and a retry returns the same body', async () => {
+    const out: any = await inferenceSvc.record(tenantA, reviewer, `idem-${randomUUID()}`,
+      { modelCode, subjectType: 'listing', subjectId: listingId, inputRef: { mediaId: randomUUID() }, output: { grade: 'B' }, confidence: 0.2, forceReview: false } as any);
+    const rid = out.reviewId as string;
+    const key = `resolve-${randomUUID()}`;
+    const dto = { decision: 'accepted', note: 'the photo shows a clean grade B lot' } as any;
+    const first: any = await reviewSvc.resolve(tenantA, reviewer, rid, dto, key);
+    const retry: any = await reviewSvc.resolve(tenantA, reviewer, rid, dto, key);
+    expect(first.status).toBe('accepted');
+    expect(retry).toEqual(JSON.parse(JSON.stringify(first)));          // the stored body (JSON) of the first call, field for field
+    await expect(reviewSvc.resolve(tenantA, reviewer, rid, { decision: 'rejected', note: 'a second, different decision attempt' } as any, `resolve-${randomUUID()}`))
+      .rejects.toMatchObject({ httpStatus: 409 });
+    const audits = await admin.query(`SELECT action FROM audit_log WHERE entity_id=$1 AND action IN ('ai.review.accepted','ai.review.rejected')`, [rid]);
+    expect(audits.rows.map((r: any) => r.action)).toEqual(['ai.review.accepted']);
+    const ev = await admin.query(`SELECT count(*)::int AS c FROM outbox_events WHERE aggregate_id=$1 AND event_type='ai.review_resolved'`, [rid]);
+    expect(ev.rows[0].c).toBe(1);
+    const row = await admin.query(`SELECT status, decision_note FROM ai_review_queue WHERE id=$1`, [rid]);
+    expect(row.rows[0]).toEqual({ status: 'accepted', decision_note: 'the photo shows a clean grade B lot' });
   });
 
   it('files a moderation report; a duplicate by the same reporter is a no-op', async () => {

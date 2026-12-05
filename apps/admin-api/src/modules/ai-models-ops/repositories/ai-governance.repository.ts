@@ -458,8 +458,11 @@ export class AiGovernanceRepository {
       `UPDATE ai_models
           SET status = $2,
               promoted_by_admin_id = $3, promoted_at = now(),
-              promoted_on_audit_id = CASE WHEN $2 = 'production' THEN $4 ELSE promoted_on_audit_id END,
-              canary_percent = CASE WHEN $2 = 'canary' THEN $5 ELSE NULL END,
+              promoted_on_audit_id = CASE WHEN $2 = 'production' THEN $4::uuid ELSE promoted_on_audit_id END,
+              -- PC-56 FOLLOW-1d (found proving D-1 over HTTP): without the cast, CASE … THEN $5 ELSE NULL resolves to text and
+              -- Postgres refused EVERY approval (42804 "canary_percent is of type smallint but expression is of type text") — the
+              -- governed path had never completed against a real database. Unit specs mock the client, so nothing caught it.
+              canary_percent = CASE WHEN $2 = 'canary' THEN $5::smallint ELSE NULL END,
               proposed_status = NULL, proposed_by_admin_id = NULL, proposed_at = NULL, proposal_reason = NULL,
               updated_at = now()
         WHERE id = $1 AND deleted_at IS NULL AND proposed_status = $2`,

@@ -1,9 +1,10 @@
 // apps/web-admin/src/app/ai-models/[id]/page.tsx · god-mode model detail + fairness report + lifecycle mutations.
 // Server component: requireAdmin gates, GET /v1/ai/models/:id/fairness (model + stored monthly fairness audit + a
-// fresh 30-day inference roll-up; 404 → notFound, other failures → localized notice via adminNoticeKey). The two
-// consequential writes are surfaced as Server-Action forms: PROMOTE (POST :id/promote — offers ONLY the model
-// state machine's legal next states) and TUNE THRESHOLD (PATCH :id/threshold — a 0..1 confidence ratio, blank
-// clears it). Both carry a mandatory audit reason; admin-api re-checks ai.model.manage + FIDO2 + step-up.
+// fresh 30-day inference roll-up; 404 → notFound, other failures → localized notice via adminNoticeKey). One
+// consequential write is a Server-Action form here: TUNE THRESHOLD (PATCH :id/threshold — a 0..1 confidence ratio, blank
+// clears it, mandatory audit reason; admin-api re-checks ai.model.manage + FIDO2 + step-up).
+// PC-56 FOLLOW-1d (D-1): the single-operator PROMOTE form (POST :id/promote) is gone with its route. A lifecycle move — promote,
+// demote, retire, roll back — is proposed and approved by two people on the rollout page, which this page now links to.
 // confidenceThreshold + overrideRate are RATIOS (0..1), rendered via the feature module's float-free formatters
 // (integer math, no float-format helper). Degrade-never-die. No inline styles.
 import type { Metadata } from 'next';
@@ -17,7 +18,7 @@ import {
   transitionTargets, modelStatusKey, modelStatusTone, formatThreshold4, formatPercent2,
   isModelStatus, type ModelStatus, type FairnessReport,
 } from '../../../features/ai-models/model';
-import { promoteModelAction, tuneThresholdAction } from '../actions';
+import { tuneThresholdAction } from '../actions';
 
 import { Button, StatusPill, type StatusTone } from '@krishalaya/ui';
 export const dynamic = 'force-dynamic';
@@ -30,7 +31,7 @@ export function generateMetadata(): Metadata {
   return { title: getTranslator().t('aiModels.title'), robots: { index: false, follow: false } };
 }
 
-const OK = new Set(['promoted', 'threshold', 'thresholdCleared']);
+const OK = new Set(['threshold', 'thresholdCleared']);
 const ERR = new Set(['status', 'illegal', 'threshold', 'reason', 'elevation', 'conflict', 'invalid', 'notFound', 'generic']);
 
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
@@ -97,21 +98,11 @@ export default async function AiModelDetailPage(
 
       <h2>{t.t('aiModels.manageHeading')}</h2>
       {targets.length > 0 ? (
-        <details className="kv-card kv-limit-form">
-          <summary className="kv-card__title">{t.t('aiModels.promoteTitle')}</summary>
-          <p className="kv-field__hint">{t.t('aiModels.promoteHint')}</p>
-          <form action={promoteModelAction} className="kv-form">
-            <input type="hidden" name="id" value={m.id} />
-            <input type="hidden" name="from" value={fromStatus} />
-            <label className="kv-field__label">{t.t('aiModels.promoteTo')}</label>
-            <select name="to" className="kv-input" defaultValue={targets[0]}>
-              {targets.map((s) => <option key={s} value={s}>{t.t(modelStatusKey(s))}</option>)}
-            </select>
-            <label className="kv-field__label">{t.t('aiModels.reason')}</label>
-            <input name="reason" className="kv-input" required minLength={1} maxLength={500} />
-            <Button type="submit">{t.t('aiModels.promoteSubmit')}</Button>
-          </form>
-        </details>
+        <div className="kv-card kv-limit-form">
+          <p className="kv-card__title">{t.t('aiModels.lifecycleTitle')}</p>
+          <p className="kv-field__hint">{t.t('aiModels.lifecycleHint')}</p>
+          <p><Link href={`/ai-models/${encodeURIComponent(m.id)}/rollout`}>{t.t('aiModels.lifecycleLink')}</Link></p>
+        </div>
       ) : <p className="kv-muted">{t.t('aiModels.terminal')}</p>}
 
       <details className="kv-card kv-limit-form">

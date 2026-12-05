@@ -8,6 +8,7 @@ import { UNIT_OF_WORK, UnitOfWork, TxContext } from '../../../core/database/unit
 import { METRICS, Metrics, timed } from '../../../core/observability/metrics';
 import { AiGovernancePublisher } from '../events/ai-governance.publisher';
 import { AuditWriter } from '../../../core/audit/audit.writer';
+import { IDEMPOTENCY_SERVICE, IdempotencyService } from '../../../core/idempotency/idempotency.service';
 import { uuidv7 } from '../../../core/database/uuid.util';
 import { AiReview } from '../domain/ai-review.entity';
 import { DomainEvent } from '../domain/ai-governance.events';
@@ -27,6 +28,7 @@ export class AiReviewService {
     private readonly audit: AuditWriter,
     private readonly reviews: AiReviewRepository,
     private readonly inferences: AiInferenceRepository,
+    @Inject(IDEMPOTENCY_SERVICE) private readonly idem: IdempotencyService,
   ) {}
 
   /** Ops manually raises a HITL item not tied to a specific inference. */
@@ -58,9 +60,15 @@ export class AiReviewService {
       }, { userId: actor.userId }));
   }
 
-  /** Resolve a review item; emits AiReviewResolved (originating module acts) and overrides the linked inference on reject. */
-  async resolve(tenantId: string, actor: AiActor, id: string, dto: ResolveReviewDto) {
+  /** Resolve a review item; emits AiReviewResolved (originating module acts) and overrides the linked inference on reject.
+   *  PC-56 FOLLOW-1d (D-3, F-17 · Law 3): through `idem.remember(key, reviewer, 'ai.review.resolve', …)` — a retried submit (a lost
+   *  response, a double tap) returns the FIRST decision's body: one decision, one audit row, one AiReviewResolved event. */
+  async resolve(tenantId: string, actor: AiActor, id: string, dto: ResolveReviewDto, idemKey: string) {
     if (!actor.canReview) throw new AiForbiddenError('requires ai.review');
+    return this.idem.remember(idemKey, actor.userId, 'ai.review.resolve', () => this.resolveOnce(tenantId, actor, id, dto));
+  }
+
+  private resolveOnce(tenantId: string, actor: AiActor, id: string, dto: ResolveReviewDto) {
     return timed(this.metrics, 'ai.review.resolve', { tenant: tenantId }, () =>
       this.uow.run(tenantId, async (tx) => {
         const review = await this.reviews.getForUpdate(tx, tenantId, id);
