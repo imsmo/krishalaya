@@ -9,5 +9,5 @@
     "./eslint": "./eslint-preset.mjs",
     "./jest": "./jest-preset.js"
   },
-  "scripts": { "lint": "echo 'config: presets only'", "typecheck": "echo 'config: no ts'" }
+  "scripts": { "lint": "echo 'config: presets only'", "typecheck": "echo 'config: no ts'", "test": "node --test eslint/__tests__/*.spec.js" }
 }

@@ -425,8 +425,12 @@ export class EavRepository {
    *   • Mandi feed: a rollup over the crop's PRODUCTS, because mandi_prices keys on product_id. A category-level mapping
    *     would look right here and resolve to no price at all.
    *   • Varieties: the `variety` attribute's options scoped to this branch, plus the global set.
+   *
+   * PC-56 FOLLOW-3 G-2: the two filters the route validates are APPLIED here — `season` keeps the crops with at least one live calendar
+   * in that season (the same calendars the derived season column reads, so a filtered row always shows the season it was kept for);
+   * `branch` keeps the crops at or below that category path. Both absent → the whole lens, exactly as before.
    */
-  async cropLens(limit: number): Promise<Array<Record<string, unknown>>> {
+  async cropLens(limit: number, filter: { season?: string; branch?: string } = {}): Promise<Array<Record<string, unknown>>> {
     const r = await this.pool.query(
       `WITH root AS (
          SELECT path FROM categories WHERE code = 'crops' AND deleted_at IS NULL LIMIT 1
@@ -435,6 +439,10 @@ export class EavRepository {
          SELECT c.id, c.code, c.default_name, c.path::text AS path, c.depth, c.is_active
            FROM categories c, root r
           WHERE c.deleted_at IS NULL AND c.path <@ r.path AND c.id <> (SELECT id FROM categories WHERE path = r.path)
+            AND ($3::text IS NULL OR c.path <@ $3::ltree)
+            AND ($2::text IS NULL OR EXISTS (
+                  SELECT 1 FROM crop_calendars f
+                   WHERE f.category_id = c.id AND f.is_active AND f.deleted_at IS NULL AND f.season = $2::text))
        )
        SELECT cr.id, cr.code, cr.default_name, cr.path, cr.depth, cr.is_active,
               -- the seasons of this crop's own calendars, as an array (NULL when there are none)
@@ -457,7 +465,7 @@ export class EavRepository {
                   AND (o.category_id = cr.id OR o.category_id IS NULL)) AS variety_count
          FROM crops cr
         ORDER BY cr.path
-        LIMIT $1`, [limit]);
+        LIMIT $1`, [limit, filter.season ?? null, filter.branch ?? null]);
     return r.rows.map((x: any) => ({
       id: x.id, code: x.code, defaultName: x.default_name, path: x.path, depth: x.depth, isActive: x.is_active,
       // NULL, never [] — the distinction between "unknown" and "none"

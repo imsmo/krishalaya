@@ -111,8 +111,10 @@ describe('PC-56 PARTNER-4a · projectLoan — the allow-list is the wall', () =>
   });
   it('all FOUR date columns go through pgDate, so none is a day early in a +05:30 timezone (loan.repository.ts:10-11\'s bug)', () => {
     // node-pg parses a `date` into a JS Date at LOCAL midnight; `v.toISOString().slice(0,10)` would print the day BEFORE
-    // under Asia/Kolkata, which is how a cooperative's pours got paid twice. The jest run pins TZ=Asia/Kolkata.
-    expect(new Date(2026, 1, 9).toISOString().slice(0, 10)).toBe('2026-02-08');   // the wrong reading, for the record
+    // under Asia/Kolkata, which is how a cooperative's pours got paid twice. PC-56 FOLLOW-3 G-4: the IST midnight node-pg hands back is
+    // written as that explicit +05:30 instant (the FOLLOW-1d civil-day way), so the record holds in the UTC run too — it used to lean on
+    // the host zone (`new Date(2026, 1, 9)`), which is local midnight only when the process is in IST.
+    expect(new Date('2026-02-09T00:00:00+05:30').toISOString().slice(0, 10)).toBe('2026-02-08');   // the wrong reading, for the record
     const v = projectLoan({ ...LOAN_ROW, disbursed_at: new Date(2026, 1, 9), maturity_date: new Date(2029, 1, 9), next_due_date: new Date(2026, 6, 17) }, { fpoName: null });
     expect([v.disbursedAt, v.maturityDate, v.nextDueDate]).toEqual(['2026-02-09', '2029-02-09', '2026-07-17']);
     expect(projectRepayment({ id: 'r', loan_id: 'l', due_date: new Date(2026, 6, 17) }).dueDate).toBe('2026-07-17');

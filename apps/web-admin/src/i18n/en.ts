@@ -16,6 +16,7 @@ export const en: Messages = {
   'nav.plans': 'Plans',
   'nav.providers': 'Providers',
   'nav.support': 'Support',
+  'nav.opsNotices': 'Ops notices',
   'nav.compliance': 'Compliance',
   'nav.reportBuilder': 'Report builder',
   'nav.exports': 'Exports',

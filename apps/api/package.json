@@ -11,6 +11,7 @@
     "start:dev": "ts-node src/main.ts",
     "test": "jest --config jest.config.js",
     "test:unit": "jest --config jest.config.js --selectProjects unit",
+    "test:unit:utc": "jest --config jest.utc.config.js",
     "test:integration": "jest --config jest.config.js --selectProjects integration",
     "lint": "eslint \"src/**/*.ts\""
   },

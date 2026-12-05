@@ -62,6 +62,9 @@ export interface AdminEnv {
   ADMIN_SESSION_TTL_SEC: number;       // lifetime of a minted admin session token (step-up never extends it)
 }
 
+/** PC-56 FOLLOW-3 G-6: the ceiling on MEDIA_PRESIGN_EXPIRY_SEC — apps/api's S3_PRESIGN_EXPIRY_SEC bound (one hour). */
+export const MEDIA_PRESIGN_EXPIRY_MAX_SEC = 3600;
+
 function num(v: unknown, d: number): number { const n = Number(v); return Number.isFinite(n) ? n : d; }
 /** The raw environment as strings (process.env, or a test's object) — for the published-secret check. */
 function stringEnv(raw: Record<string, unknown>): Record<string, string | undefined> {
@@ -95,7 +98,7 @@ export class AdminConfig {
       MEDIA_SECRET_ACCESS_KEY: String(raw.MEDIA_SECRET_ACCESS_KEY ?? ''),
       MEDIA_ENDPOINT: raw.MEDIA_ENDPOINT ? String(raw.MEDIA_ENDPOINT) : null,
       MEDIA_FORCE_PATH_STYLE: bool(raw.MEDIA_FORCE_PATH_STYLE, false),
-      MEDIA_PRESIGN_EXPIRY_SEC: num(raw.MEDIA_PRESIGN_EXPIRY_SEC, 120),
+      MEDIA_PRESIGN_EXPIRY_SEC: raw.MEDIA_PRESIGN_EXPIRY_SEC === undefined || raw.MEDIA_PRESIGN_EXPIRY_SEC === '' ? 120 : Number(raw.MEDIA_PRESIGN_EXPIRY_SEC),
       DATABASE_POOL_MAX: num(raw.DATABASE_ADMIN_POOL_MAX, 10),
       WALLET_GRPC_ADDR: String(raw.WALLET_GRPC_ADDR ?? ''),
       WALLET_S2S_TOKEN: String(raw.WALLET_S2S_TOKEN ?? ''),
@@ -124,6 +127,13 @@ export class AdminConfig {
     // Bindings are parsed here (the only env reader) and validated against owner-roles.ts. Malformed JSON and duplicate
     // emails are refused in EVERY environment — a half-read binding list is worse than none. Unknown roles and zero
     // bindings are boot refusals in production (assertProductionSecurity) and loud warnings elsewhere.
+    // PC-56 FOLLOW-3 G-6: the signed-download lifetime is capped at ONE HOUR, the same bound apps/api puts on S3_PRESIGN_EXPIRY_SEC
+    // (env.validation.ts: int, positive, max 3600 — FOLLOW-2b). Refused in EVERY environment, as the api refuses it: a mistyped
+    // `604800` would otherwise mint week-long links to KYC scans and invoices. (The STS credentials cap a URL further; this is the
+    // configured ceiling.)
+    if (!(Number.isInteger(this.env.MEDIA_PRESIGN_EXPIRY_SEC) && this.env.MEDIA_PRESIGN_EXPIRY_SEC >= 1 && this.env.MEDIA_PRESIGN_EXPIRY_SEC <= MEDIA_PRESIGN_EXPIRY_MAX_SEC)) {
+      throw new Error(`FATAL: admin-api MEDIA_PRESIGN_EXPIRY_SEC -> must be a whole number of seconds from 1 to ${MEDIA_PRESIGN_EXPIRY_MAX_SEC} (got ${JSON.stringify(raw.MEDIA_PRESIGN_EXPIRY_SEC)})`);
+    }
     const isProdEnv = this.env.NODE_ENV === 'production';
     const parsedBindings = parseOperatorBindings(raw.ADMIN_OPERATOR_BINDINGS, isProdEnv);
     this.bindingProblems = parsedBindings.errors;

@@ -16,6 +16,7 @@ import {
   valueAtStakeMinor, holdSla, holdDeadline, assertHoldable, assertReleasable, assertRemovable, removeState,
   assertReason, assertLanguage, noticesFor, removalNeedsChecker, APPEAL_PATH, HOLD_SLA_HOURS,
   REMOVAL_CHECKER_THRESHOLD_MINOR, LISTING_STATE_SOURCE, releaseTo, RELEASE_NOTICE_KEYS, RELEASE_NOTICE_FALLBACK_EN, type HoldSource,
+  HOLD_NOTICE_KEY, HOLD_NOTICE_FALLBACK_EN, REMOVE_NOTICE_KEY, REMOVE_NOTICE_FALLBACK_EN, fillNotice,
 } from '../domain/listing-hold';
 import { ModerationSubjectNotFoundError } from '../domain/moderation-queue.errors';
 import type { HoldDto, ReleaseDto, RemoveDto } from '../dto/moderation-queue.dto';
@@ -100,11 +101,13 @@ export class ListingModerationService {
         priorStatus: l.status,
       });
       await this.repo.applyHold(c, id, orderId, due, actor.userId);
+      // W091: "farmer sees 'under review' honestly — with ETA". The ETA is the real deadline, not "shortly" —
+      // "shortly" on perishable produce is not information. Law 7 (FOLLOW-3 G-6): the sentence is a ui_messages key (seed core/0032)
+      // in the notice's language, the deadline filled into its {until}.
+      const holdSentence = (await this.repo.uiMessage(c, HOLD_NOTICE_KEY, language)) ?? HOLD_NOTICE_FALLBACK_EN;
       await this.queueNotices(c, {
         action: 'hold', tenantId: l.tenantId, orderId, sellerUserId: l.sellerUserId, reporterUserId: null,
-        // W091: "farmer sees 'under review' honestly — with ETA". The ETA is the real deadline, not "shortly" —
-        // "shortly" on perishable produce is not information.
-        body: `${reason}\n\nYour listing is under review until ${due.toISOString()}.`,
+        body: `${reason}\n\n${fillNotice(holdSentence, { until: due.toISOString() })}`,
         language,
       });
       await this.audit.write(c, {
@@ -200,7 +203,8 @@ export class ListingModerationService {
       await this.queueNotices(c, {
         action: 'remove', tenantId: l.tenantId, orderId, sellerUserId: l.sellerUserId,
         reporterUserId: dto.reporterUserId ?? null,
-        body: `${reason}\n\nYour listing has been removed. You can appeal this decision.`,
+        // Law 7 (FOLLOW-3 G-6): a ui_messages key (seed core/0032) in the notice's language.
+        body: `${reason}\n\n${(await this.repo.uiMessage(c, REMOVE_NOTICE_KEY, language)) ?? REMOVE_NOTICE_FALLBACK_EN}`,
         language,
       });
       await this.audit.write(c, {

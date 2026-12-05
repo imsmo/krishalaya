@@ -32,6 +32,9 @@ jobs:
         run: pnpm --filter @krishalaya/api typecheck
       - name: Unit tests (includes the full-AppModule boot gate, src/__tests__/app-module-boot.spec.ts)
         run: pnpm --filter @krishalaya/api test:unit
+      # PC-56 FOLLOW-3 G-4: the same unit project in a GENUINE UTC zone (jest.config.js pins Asia/Kolkata, so `TZ=UTC` alone was IST).
+      - name: Unit tests in UTC (jest.utc.config.js)
+        run: pnpm --filter @krishalaya/api test:unit:utc
       - name: Production build
         run: pnpm --filter @krishalaya/api build
       # PC-56 TEST-1: the integration suites (ALL of them — api, admin-api, wallet-service) run in .github/workflows/integration.yml

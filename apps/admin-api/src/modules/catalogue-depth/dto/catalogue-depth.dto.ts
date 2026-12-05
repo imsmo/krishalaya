@@ -5,6 +5,7 @@
 // set out to fix. It is required here in the schema, not merely encouraged in a service, so no route can be added later
 // that forgets it.
 import { z } from 'zod';
+import { SEASONS } from '../domain/crop-lens';
 
 /** The audit reason. 10 characters minimum: "fix" is not a reason anybody can act on six months later. */
 const Reason = z.string().min(10).max(1000);
@@ -117,9 +118,13 @@ export type UpsertConversionDto = z.infer<typeof UpsertConversionSchema>;
 // PC-56 ADMIN-3c · the crop lens (W023) + calendar authoring (W110)
 // ---------------------------------------------------------------------------
 
+// PC-56 FOLLOW-3 G-2: both filters are now APPLIED (CropLensService.crops → EavRepository.cropLens), so both are validated to what the
+// query can use: `season` is one of the four seasons 0061's CHECK allows (a crop calendar can carry no other), and `branch` is a category
+// PATH (ltree labels joined by dots, e.g. `crops.cereals`) — the lens keeps the crops at or below it. A malformed branch is a 422 here, not
+// an ltree cast error (500) in the database.
 export const QueryCropsSchema = z.object({
-  season: z.string().max(12).optional(),
-  branch: z.string().max(80).optional(),
+  season: z.enum(SEASONS).optional(),
+  branch: z.string().max(80).regex(/^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$/, 'a category path such as crops.cereals').optional(),
 }).strict();
 export type QueryCropsDto = z.infer<typeof QueryCropsSchema>;
 

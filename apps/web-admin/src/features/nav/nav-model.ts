@@ -25,6 +25,8 @@ export const ADMIN_NAV: readonly AdminNavItem[] = [
   { href: '/plans', labelKey: 'nav.plans', live: true },
   { href: '/providers', labelKey: 'nav.providers', live: true },
   { href: '/support', labelKey: 'nav.support', live: true },
+  // PC-56 FOLLOW-3 G-6: the platform's open ops notices (FOLLOW-2b built the page; it was reachable only from /support).
+  { href: '/ops/notices', labelKey: 'nav.opsNotices', live: true },
   { href: '/compliance', labelKey: 'nav.compliance', live: true },
   { href: '/impersonation', labelKey: 'nav.impersonation', live: true },
   // PC-56 ADMIN-9: the realm's own operators. Before 0118 there was no list of the people this console lets in.

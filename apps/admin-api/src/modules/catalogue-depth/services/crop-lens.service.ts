@@ -44,9 +44,10 @@ export class CropLensService {
    * The crop list. Every column is a category column or a join — there is no crops table, and the payload says so, because
    * a consumer that believed otherwise would look for a crops endpoint that will never exist.
    */
-  async crops(_q: QueryCropsDto) {
-    void _q; // kept: the route validates `season` / `branch` (ZodQuery) and passes them here, but the lens does not apply them yet (PC-56 LINT-1 finding)
-    const rows = await this.repo.cropLens(CROP_LIMIT);
+  async crops(q: QueryCropsDto) {
+    // PC-56 FOLLOW-3 G-2 (LINT-1 F2): the filters the route validates are applied, not ignored — a caller filtering by season used to
+    // get the whole list. Absent filters mean the whole lens, as before.
+    const rows = await this.repo.cropLens(CROP_LIMIT, { season: q.season, branch: q.branch });
     const items = rows.map((c) => {
       const seasons = seasonsForCrop(
         // the lens returns the distinct seasons directly; wrapped so the derivation lives in ONE place
@@ -69,6 +70,8 @@ export class CropLensService {
     return {
       items,
       seasons: SEASONS,
+      // said back, so a filtered list cannot be mistaken for the whole lens
+      filter: { season: q.season ?? null, branch: q.branch ?? null },
       basis: 'There is no crops table — crops ARE the crops.* category branch, so this is a filtered lens over categories. '
         + 'Season(s) are DERIVED from each crop\'s sourced calendars and read "unknown" when it has none, because a season '
         + 'we have not sourced is not one we have ruled out. Mandi mapping is per PRODUCT (mandi_prices keys on product_id); '

@@ -73,7 +73,7 @@ run('freight_invoices + freight_invoice_lines RLS (integration, real Postgres)',
       await inspect.query(`SELECT set_config('app.tenant_id',$1,false)`, [tenantA]);
       const right = await inspect.query(`SELECT id, variance_minor FROM freight_invoices WHERE id=$1`, [invoiceId]);
       expect(right.rows.length).toBe(1);
-      expect(Number(right.rows[0].variance_minor)).toBe(232000); // 9,644,000 - 9,412,000
+      expect(BigInt(right.rows[0].variance_minor)).toBe(232000n); // 9,644,000 - 9,412,000
     });
     it('tenant B cannot insert an invoice tagged tenant_id=A (cross-tenant write rejected)', async () => {
       await inspect.query(`SELECT set_config('app.tenant_id',$1,false)`, [tenantB]);

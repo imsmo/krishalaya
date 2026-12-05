@@ -234,7 +234,7 @@ describe('TENANT-1d-2 · the invoice the screen prints', () => {
   it('the total is NOT the sum of the displayed rupee lines', () => {
     const p = prorate({ ...JULY, fromPriceMinor: GROWTH, toPriceMinor: PROFESSIONAL });
     // W119 prints ₹6,741 + ₹1,213 = ₹7,954, which is its own rounded lines added up.
-    const displayed = BigInt(Math.floor(Number(p.netDueMinor) / 100) * 100) + BigInt(Math.floor(Number(p.taxMinor) / 100) * 100);
+    const displayed = (p.netDueMinor / 100n) * 100n + (p.taxMinor / 100n) * 100n;   // whole rupees, in bigint (both are positive, so / floors)
     expect(p.totalDueMinor).not.toBe(displayed);
     // The amount due is the paise total, and it is what the console renders.
     expect(p.totalDueMinor).toBe(p.netDueMinor + p.taxMinor);

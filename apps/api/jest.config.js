@@ -8,6 +8,8 @@
 // partner-loans.rules.spec.ts) assume Asia/Kolkata, which was only true on a developer machine set to IST; GitHub
 // runners are UTC. Set here, before jest spawns its workers, so every worker inherits it.
 process.env.TZ = 'Asia/Kolkata';
+// PC-56 FOLLOW-3 G-4: the zone this config promises, for src/__tests__/follow3-utc-project.spec.ts (jest.utc.config.js overrides both).
+process.env.KV_EXPECT_TZ = 'Asia/Kolkata';
 
 module.exports = {
   projects: [

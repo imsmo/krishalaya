@@ -40,6 +40,9 @@ jobs:
         run: pnpm --filter @krishalaya/web-storefront test
       - name: Unit tests — sdk-js
         run: pnpm --filter @krishalaya/sdk-js test
+      # PC-56 FOLLOW-3 G-1: the RuleTester specs of the two law lint rules (tenant-guard, no-float-money) and their allow-lists.
+      - name: Lint-rule tests — @krishalaya/config (tenant-guard, no-float-money)
+        run: pnpm --filter @krishalaya/config test
   security:
     runs-on: ubuntu-latest
     steps:

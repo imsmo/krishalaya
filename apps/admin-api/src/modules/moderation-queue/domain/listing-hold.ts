@@ -74,6 +74,19 @@ export const RELEASE_NOTICE_FALLBACK_EN: Readonly<Record<ReleaseTarget, string>>
   published: 'Your listing is live again.',
   paused: 'Your listing is back to paused, as you left it. Publish it again when you are ready.',
 });
+/** PC-56 FOLLOW-3 G-6: the HOLD and REMOVE notices' closing sentences (Law 7: keys in `ui_messages`, seed core/0032, en / hi / gu). Before
+ *  this they were literals in the service. The hold's sentence carries the real deadline as `{until}` (W091: "under review honestly — with
+ *  ETA"); the English below is the fallback when no row exists in the notice language nor in English, and a seed spec compares the two. */
+export const HOLD_NOTICE_KEY = 'moderation.notice.hold.under_review' as const;
+export const HOLD_NOTICE_FALLBACK_EN = 'Your listing is under review until {until}.' as const;
+export const REMOVE_NOTICE_KEY = 'moderation.notice.remove.removed' as const;
+export const REMOVE_NOTICE_FALLBACK_EN = 'Your listing has been removed. You can appeal this decision.' as const;
+
+/** Fill `{name}` placeholders. A placeholder with no value is left as written (visible), never silently emptied. */
+export function fillNotice(template: string, vars: Readonly<Record<string, string>>): string {
+  return template.replace(/\{([a-z][a-zA-Z0-9_]*)\}/g, (whole, name: string) => (Object.prototype.hasOwnProperty.call(vars, name) ? vars[name] : whole));
+}
+
 export const REMOVE_TO = 'archived' as const;
 export const LISTING_STATE_SOURCE = 'apps/api/src/modules/listings/domain/listing.state.ts' as const;
 

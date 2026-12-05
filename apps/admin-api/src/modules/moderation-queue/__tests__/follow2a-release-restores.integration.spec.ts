@@ -80,7 +80,10 @@ run('PC-56 FOLLOW-2a · a release gives back what the hold took (integration, re
       await c.query('BEGIN');
       const def = (await c.query(`SELECT pg_get_constraintdef(oid) d FROM pg_constraint WHERE conname = 'ck_lmo_prior_status' AND conrelid = 'listing_moderation_orders'::regclass`)).rows[0].d as string;
       await c.query('ALTER TABLE listing_moderation_orders DROP CONSTRAINT ck_lmo_prior_status');
+      // PC-56 FOLLOW-3 (0264): prior_status is immutable after insert — the planting owner steps that trigger aside for this one statement too
+      await c.query('ALTER TABLE listing_moderation_orders DISABLE TRIGGER trg_lmo_prior_status_immutable');
       await c.query(`UPDATE listing_moderation_orders SET prior_status = NULL WHERE id = $1`, [h.orderId]);
+      await c.query('ALTER TABLE listing_moderation_orders ENABLE TRIGGER trg_lmo_prior_status_immutable');
       await c.query(`ALTER TABLE listing_moderation_orders ADD CONSTRAINT ck_lmo_prior_status ${def}`);   // def already ends NOT VALID
       await c.query('COMMIT');
     } catch (e) { await c.query('ROLLBACK'); throw e; } finally { c.release(); }
