@@ -1,16 +1,22 @@
-// modules/identity/gateway/not-offered-ekyc.provider.ts · PC-56 KYC-1a (E-1, survey F-1/F-4) · eKYC IS NOT OFFERED.
+// modules/identity/gateway/not-offered-ekyc.provider.ts · PC-56 KYC-1a (E-1) / KYC-1b (D-12) · eKYC IS NOT OFFERED.
 //
-// Bound whenever no vendor adapter exists for the configured kind — `EKYC_PROVIDER_KIND=none` in production until KYC-1b, and any kind
-// this build has no adapter for. It never calls anything: the service refuses EKYC_NOT_OFFERED before a session, an outbox row or a
-// provider call exists, and these two methods refuse the same way if anything reaches them. (Before KYC-1a every non-sandbox kind
-// bound a generic HTTP adapter that posted to an invented `/v1/ekyc/*` contract no vendor speaks, recorded as provider 'http'.)
-import { EkycProvider, EkycStartResult, EkycVerifyResult } from './ekyc-provider.port';
+// Bound whenever no working vendor adapter exists for the configured kind:
+//   • `no_provider`       — EKYC_PROVIDER_KIND=none (production's honest default);
+//   • `awaiting_contract` — karza / digio: the founder's chosen vendors publish NO public API spec, so their adapters are written only
+//                           from the contract documents (D-12). Until then the kind is accepted at boot and every route refuses by name.
+// It never calls anything: the service refuses EKYC_NOT_OFFERED before a session, an outbox row or a counter tick exists, and these
+// methods refuse the same way if anything reaches them.
+import { EkycProvider, StartIdentityCheckResult, IdentityResult, CallbackVerdict, NotOfferedReason } from './ekyc-provider.port';
 import { EkycNotOfferedError } from '../domain/identity.errors';
 
 export class NotOfferedEkycProvider implements EkycProvider {
-  readonly providerCode = 'none';
   readonly offered = false;
   readonly paid = false;
-  async start(): Promise<EkycStartResult> { throw new EkycNotOfferedError('no_provider'); }
-  async verify(): Promise<EkycVerifyResult> { throw new EkycNotOfferedError('no_provider'); }
+  /** `none` for no vendor; the vendor's own code (karza / digio) while its adapter awaits the contract — so the audit names it. */
+  constructor(readonly notOfferedReason: NotOfferedReason = 'no_provider', readonly providerCode: string = 'none') {}
+  async startIdentityCheck(): Promise<StartIdentityCheckResult> { throw new EkycNotOfferedError(this.notOfferedReason); }
+  verifyCallback(): CallbackVerdict { return { ok: false, reason: 'signature' }; }
+  async fetchResult(): Promise<IdentityResult> { throw new EkycNotOfferedError(this.notOfferedReason); }
+  async verifyPan(): Promise<IdentityResult> { throw new EkycNotOfferedError(this.notOfferedReason); }
+  async verifyGstin(): Promise<IdentityResult> { throw new EkycNotOfferedError(this.notOfferedReason); }
 }

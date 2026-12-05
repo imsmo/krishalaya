@@ -31,6 +31,7 @@ const SECURE_RAW: Record<string, string> = {
   RAZORPAYX_KEY_ID: 'rzp_live_x_abc123',
   RAZORPAYX_KEY_SECRET: 'rzpx_live_strong_secret_abcdef0123456789', // 40 chars, passes weak16
   RAZORPAYX_WEBHOOK_SECRET: 'rzpx_whsec_live_strong_abcdef0123456789', // verifies payout webhooks (strong)
+  RAZORPAYX_ACCOUNT_NUMBER: '0000000000111122',                    // PC-56 KYC-1b (E-6): the platform's SOURCE account (synthetic)
   // KV-BL-063: the outbox relay timer's dedicated connection — MUST be kv_relay (BYPASSRLS), distinct
   // from the app's own kv_app DATABASE_URL above.
   RELAY_DATABASE_URL: 'postgresql://kv_relay:Str0ng-Relay-Passw0rd-7z@db.cluster.ap-south-1.rds.amazonaws.com:5432/krishalaya',
@@ -126,7 +127,13 @@ describe('AppConfig.collectProductionProblems (fail-closed)', () => {
     ['eKYC real provider without url/key', { EKYC_PROVIDER_KIND: 'karza', EKYC_PROVIDER_URL: undefined, EKYC_PROVIDER_API_KEY: undefined }, /EKYC_PROVIDER_URL \+ strong EKYC_PROVIDER_API_KEY/],
     // PC-56 KYC-1a (E-1): the generic `http` adapter is gone, and a vendor kind with no adapter in this build is refused by name
     ['eKYC generic http adapter (KYC-1a)', { EKYC_PROVIDER_KIND: 'http', EKYC_PROVIDER_URL: 'https://ekyc.provider.example.invalid', EKYC_PROVIDER_API_KEY: 'ekyc-live-strong-api-key-0123456789' }, /has no vendor adapter in this build/],
-    ['eKYC vendor kind with no adapter yet (KYC-1a)', { EKYC_PROVIDER_KIND: 'karza', EKYC_PROVIDER_URL: 'https://ekyc.provider.example.invalid', EKYC_PROVIDER_API_KEY: 'ekyc-live-strong-api-key-0123456789' }, /'karza' has no vendor adapter/],
+    // PC-56 KYC-1b (E-2, founder D-12): karza / digio are now REGISTERED BY NAME (their adapters await the contract and refuse
+    // EKYC_NOT_OFFERED — see the positive case below); an unregistered vendor kind and the dev/test fake are still refused at boot.
+    ['eKYC vendor kind not registered (KYC-1b)', { EKYC_PROVIDER_KIND: 'signzy', EKYC_PROVIDER_URL: 'https://ekyc.provider.example.invalid', EKYC_PROVIDER_API_KEY: 'ekyc-live-strong-api-key-0123456789' }, /'signzy' has no vendor adapter/],
+    ['eKYC the made-up FAKE vendor in prod (KYC-1b)', { EKYC_PROVIDER_KIND: 'fake', EKYC_PROVIDER_URL: 'https://ekyc.provider.example.invalid', EKYC_PROVIDER_API_KEY: 'ekyc-live-strong-api-key-0123456789' }, /EKYC_PROVIDER_KIND=fake/],
+    ['eKYC digio without url/key (KYC-1b)', { EKYC_PROVIDER_KIND: 'digio' }, /EKYC_PROVIDER_URL \+ strong EKYC_PROVIDER_API_KEY/],
+    ['RazorpayX without the source account (KYC-1b E-6)', { RAZORPAYX_ACCOUNT_NUMBER: undefined }, /RAZORPAYX_ACCOUNT_NUMBER/],
+    ['RazorpayX webhook secret weak (KYC-1b E-6)', { RAZORPAYX_WEBHOOK_SECRET: 'short' }, /RAZORPAYX_WEBHOOK_SECRET/],
     ['media-scan secret missing (AV webhook unverifiable)', { MEDIA_SCAN_SECRET: undefined }, /MEDIA_SCAN_SECRET/],
     ['media-scan secret weak/dev', { MEDIA_SCAN_SECRET: 'dev-secret' }, /MEDIA_SCAN_SECRET/],
     ['payments default = sandbox (fake money rail)', { PAYMENTS_DEFAULT_PROVIDER: 'sandbox' }, /PAYMENTS_DEFAULT_PROVIDER must not be "sandbox"/],
@@ -146,6 +153,13 @@ describe('AppConfig.collectProductionProblems (fail-closed)', () => {
     const problems = AppConfig.collectProductionProblems(envWith(overrides));
     expect(problems.length).toBeGreaterThan(0);
     expect(problems.join('; ')).toMatch(pattern as RegExp);
+  });
+
+  // PC-56 KYC-1b (E-2): a registered vendor kind whose adapter awaits the contract boots (with its URL + key) — the routes refuse by name.
+  it('karza / digio with URL + strong key boot (KYC-1b: awaiting contract, bound to the EKYC_NOT_OFFERED refusal)', () => {
+    for (const kind of ['karza', 'digio']) {
+      expect(AppConfig.collectProductionProblems(envWith({ EKYC_PROVIDER_KIND: kind, EKYC_PROVIDER_URL: 'https://ekyc.provider.example.invalid', EKYC_PROVIDER_API_KEY: 'ekyc-live-strong-api-key-0123456789' }))).toEqual([]);
+    }
   });
 
   // PC-56 NOTIFY-1a: the delivery-code template rule is an MSG91 rule — a Twilio deployment sends free text and needs no DLT id.

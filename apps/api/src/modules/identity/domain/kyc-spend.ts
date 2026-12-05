@@ -21,7 +21,7 @@ export const KYC_SPEND_SETTING_KEYS = {
 export interface KycSpendSettings { capPaise: number | null; pricePaise: number | null; maxStartsPerDay: number; timezone: string }
 
 /** The paid check an eKYC document type is (DigiLocker for Aadhaar from KYC-1b; PAN verify). */
-export function checkForDocType(docType: 'aadhaar' | 'pan'): KycCheck { return docType === 'aadhaar' ? 'aadhaar_digilocker' : 'pan'; }
+export function checkForDocType(docType: 'aadhaar' | 'pan' | 'gstin'): KycCheck { return docType === 'aadhaar' ? 'aadhaar_digilocker' : docType; }
 
 /** May this person start one more verification today? `startsSoFar` = the starts already counted for this person, this budget day. */
 export function startAllowed(startsSoFar: number, maxStartsPerDay: number): boolean {

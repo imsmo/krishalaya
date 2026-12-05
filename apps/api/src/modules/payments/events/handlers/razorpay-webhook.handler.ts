@@ -12,7 +12,7 @@
 // gateway event id AND on the wallet idempotency keys — a replay can never double-move money. Money
 // flows ONLY through the wallet boundary (Law 2). Fails CLOSED: a bad signature throws (401), an
 // unknown/terminal payout is a no-op. Webhook bodies/secrets are NEVER logged.
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { UNIT_OF_WORK, UnitOfWork } from '../../../../core/database/unit-of-work';
 import { IDEMPOTENCY_SERVICE, IdempotencyService } from '../../../../core/idempotency/idempotency.service';
@@ -25,6 +25,7 @@ import { PaymentsPublisher } from '../payments.publisher';
 import { PayoutWebhookSignatureError } from '../../domain/payments.errors';
 import { BadRequestError } from '../../../../shared/errors/app-error';
 import { AppConfig } from '../../../../core/config/app-config';
+import { RAZORPAYX_EVENT_REGISTRY, RazorpayxEventRegistry } from '../../../../core/webhooks/razorpayx-event.registry';
 
 type PayoutOutcome = 'processed' | 'failed' | 'reversed';
 interface ParsedPayoutEvent { eventId: string; outcome: PayoutOutcome; gatewayPayoutId: string; tenantId: string; failureCode: string | null; }
@@ -40,6 +41,9 @@ export class RazorpayPayoutWebhookHandler {
     private readonly repo: PayoutRepository,
     private readonly publisher: PaymentsPublisher,
     private readonly config: AppConfig,
+    // PC-56 KYC-1b (E-3): identity's ₹1 bank-check events arrive on this same signed path; optional so every existing test that builds
+    // the handler without it keeps compiling (and an unregistered event stays "ignored", as before).
+    @Optional() @Inject(RAZORPAYX_EVENT_REGISTRY) private readonly delegates?: RazorpayxEventRegistry,
   ) {}
 
   // Resolved via AppConfig (the only place env is read). In production this NEVER falls back to a shared
@@ -62,10 +66,22 @@ export class RazorpayPayoutWebhookHandler {
    *  an accepted/ignored envelope; throws on a forged signature (401, fail closed). */
   async ingest(rawBody: string, signature: string): Promise<{ ok: true; ignored?: boolean; payoutId?: string; status?: string }> {
     if (!this.verify(rawBody, signature)) throw new PayoutWebhookSignatureError();   // hostile → never trust
+    // PC-56 KYC-1b: a module's own RazorpayX event (e.g. fund_account.validation.*) — handed over ONLY after the signature passed
+    const delegated = await this.delegate(rawBody);
+    if (delegated) return delegated;
     const ev = this.parse(rawBody);
     if (!ev) return { ok: true, ignored: true };                                     // not a payout event → ignore
     return this.idem.remember(ev.eventId, 'system', 'payments.payout_webhook', () =>
       timed(this.metrics, 'payments.payout_webhook', { outcome: ev.outcome }, () => this.confirm(ev)));
+  }
+
+  private async delegate(rawBody: string): Promise<{ ok: true; ignored?: boolean; [k: string]: unknown } | null> {
+    if (!this.delegates) return null;
+    let body: Record<string, unknown>;
+    try { body = JSON.parse(rawBody); } catch { return null; }   // parse() below answers a malformed body as before
+    const d = this.delegates.delegateFor(body?.event);
+    if (!d) return null;
+    return { ok: true as const, ...(await d(body)) };
   }
 
   /** Finalize the async payout in its (signature-verified) tenant context. Idempotent. */

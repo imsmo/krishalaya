@@ -145,9 +145,10 @@ export const EnvSchema = z.object({
   NOTIFY_WEB_BASE_URL: z.string().prefault(''),          // the storefront's public https origin — /unsubscribe (landing) and /account/preferences
   NOTIFY_GATEWAY_API_KEY: z.string().prefault(''),
   NOTIFY_WEBHOOK_SECRET: z.string().prefault(''),        // HMAC secret for the delivery-status callback
-  EKYC_PROVIDER_KIND: z.string().prefault('sandbox'),    // eKYC: 'sandbox' (dev/test) | 'none' (not offered — production until KYC-1b's vendor adapter)
+  EKYC_PROVIDER_KIND: z.string().prefault('sandbox'),    // eKYC: 'none' (not offered) | 'karza' | 'digio' (adapters await the contract — refused EKYC_NOT_OFFERED) | 'sandbox' / 'fake' (dev/test only)
   EKYC_PROVIDER_URL: z.string().prefault(''),            // external eKYC base URL (required for a real provider)
   EKYC_PROVIDER_API_KEY: z.string().prefault(''),        // eKYC api key (secret; never logged)
+  EKYC_CALLBACK_SECRET: z.string().prefault(''),         // PC-56 KYC-1b: the dev/test FAKE vendor's callback HMAC secret (never logged)
   BANK_VAULT_KIND: z.string().prefault('sandbox'),       // bank fund-account tokeniser (P1-16): 'sandbox' (dev) | 'razorpayx' (prod fail-closed)
   PUSH_PROVIDER: z.string().prefault('expo'),            // first-party push sender: 'expo' (default) | 'none' (noop)
   EXPO_PUSH_URL: z.string().prefault(''),                // Expo push base (default https://exp.host)

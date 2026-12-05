@@ -19,7 +19,7 @@ export class LoanDisbursementRepository {
       `SELECT a.id, a.applicant_user_id, a.status::text AS status, a.amount_approved_minor::text AS amount_approved_minor,
               a.cooling_off_until,
               (SELECT b.id FROM bank_accounts b
-                WHERE b.user_id = a.applicant_user_id AND b.deleted_at IS NULL AND b.penny_verified_at IS NOT NULL
+                WHERE b.user_id = a.applicant_user_id AND b.deleted_at IS NULL AND kv_bank_account_verified(b.penny_verified_at, b.penny_name_result)
                 ORDER BY b.is_primary DESC, b.created_at ASC LIMIT 1) AS bank_account_id,
               EXISTS (SELECT 1 FROM loan_disbursement_run_items i WHERE i.application_id = a.id) AS already_disbursed
          FROM loan_applications a

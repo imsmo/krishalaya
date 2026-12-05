@@ -229,7 +229,7 @@ export class InstructorEarningsRepository {
   /** The instructor's bank accounts in this tenant — the payout form's choices (the plane re-checks ownership; a penny-unverified one is named). */
   async bankAccountsOf(tenantId: string, userId: string, tx?: TxContext): Promise<Array<{ id: string; label: string; verified: boolean }>> {
     const r = await this.db(tenantId, tx).query(
-      `SELECT id, account_kind, COALESCE(upi_id,'') AS upi_id, COALESCE(account_last4,'') AS last4, COALESCE(ifsc,'') AS ifsc, (penny_verified_at IS NOT NULL) AS verified
+      `SELECT id, account_kind, COALESCE(upi_id,'') AS upi_id, COALESCE(account_last4,'') AS last4, COALESCE(ifsc,'') AS ifsc, kv_bank_account_verified(penny_verified_at, penny_name_result) AS verified
          FROM bank_accounts WHERE user_id=$1 AND (tenant_id=$2 OR tenant_id IS NULL) AND deleted_at IS NULL ORDER BY is_primary DESC, created_at`, [userId, tenantId]);
     return r.rows.map((x: any) => ({ id: x.id, label: x.account_kind === 'upi' ? x.upi_id : `${x.ifsc} ····${x.last4}`.trim(), verified: Boolean(x.verified) }));
   }

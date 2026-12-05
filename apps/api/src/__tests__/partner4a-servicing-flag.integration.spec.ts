@@ -27,6 +27,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Pool } from 'pg';
 import { bootstrapE2EApp, mintToken } from '../../test/e2e/bootstrap';
 import { makeTenant, makeUser } from '../../test/helpers/fixtures';
+import { markBankVerified } from '../../test/helpers/bank-verified';
 import { CACHE_SERVICE, CacheService } from '../core/cache/cache.service';
 
 const APP_URL = process.env.DATABASE_URL;
@@ -102,8 +103,8 @@ run('PC-56 PARTNER-4a · the lending servicing plane is behind the `fintech` fla
        VALUES ($1, $2, $3, 5000000, 5000000, 'approved', now() - interval '1 day') RETURNING id`, [T, borrower, productId])).rows[0].id;
     // no silent catch: without this row the run has no eligible candidate and the non-regression case below is meaningless
     await admin.query(
-      `INSERT INTO bank_accounts (tenant_id, user_id, account_kind, account_last4, ifsc, holder_name, vault_ref, is_primary, penny_verified_at)
-       VALUES ($1, $2, 'bank', '0001', 'HDFC0000001', 'Fixture Holder', 'vault:fixture', true, now())`, [T, borrower]);
+      `INSERT INTO bank_accounts (tenant_id, user_id, account_kind, account_last4, ifsc, holder_name, vault_ref, is_primary)
+       VALUES ($1, $2, 'bank', '0001', 'HDFC0000001', 'Fixture Holder', 'vault:fixture', true) RETURNING id`, [T, borrower]).then((r) => markBankVerified(admin, r.rows[0].id, T));   // KYC-1b: verified only through its own ₹1 check (0255)
 
     app = await bootstrapE2EApp(); http = app.getHttpServer();
     await new Promise<void>((resolve) => http.listen(0, '127.0.0.1', () => resolve()));   // the HOTFIX-5 pin

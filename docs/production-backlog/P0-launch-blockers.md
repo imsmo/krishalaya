@@ -248,7 +248,15 @@ endpoint doesn't exist yet. Each is a normal `apps/api` wave (+ SDK + client un-
     its gateway-path assertions now use `sms`, since `push` is first-party). Mobile `syncPushToken` already calls
     the live register endpoint — no client change needed.
 
-### P0-11 · Aadhaar / eKYC provider integration — ❌ NOT DONE (founder review blocker 7, "generic-only eKYC adapter") — ends in PC-56 KYC-1b
+### P0-11 · Aadhaar / eKYC provider integration — 🟡 PORT + BANK VALIDATION DONE; IDENTITY ADAPTER AWAITS VENDOR CONTRACT DOCS (FOUNDER) (founder review blocker 7)
+- **PC-56 KYC-1b (2026-12-05) — blocker 7 = "port + bank validation done; identity adapter awaits vendor contract docs (founder)".**
+  Built: the vendor-neutral, DigiLocker-shaped identity port (start → redirect → signed callback as a HINT → the server's own fetch;
+  `verifyPan` / `verifyGstin` with a local GSTIN check character), its conformance kit (`__tests__/ekyc-adapter.conformance.ts`)
+  passed by a made-up dev/test `FakeVendorAdapter`, the OTP route retired (`EKYC_FLOW_RETIRED`), and the ₹1 bank-account check on
+  RazorpayX Fund Account Validation (documented API only) with OUR name rule, a second-person desk for mismatches and one payout-gate
+  function every reader uses (0255). **Not built (D-12):** a Karza / Digio / DigiLocker adapter — none publishes a public spec, so
+  their kinds bind a refusal (`EKYC_NOT_OFFERED · awaiting_contract`) until the founder supplies the contract documents; each adapter
+  must then pass the conformance kit unchanged. The app's DigiLocker hand-off (K1-B21) is not built either.
 - **PC-56 KYC-1a (2026-12-05) correction.** The "✅ DONE" below was wrong. The `HttpEkycProvider` it describes spoke an invented
   `/v1/ekyc/*` contract that matches no vendor, so against any real provider every start failed with 503; nothing ever validated a
   bank account (`penny_verified_at` had no writer); and Aadhaar card images could be uploaded on the manual path. KYC-1a removed

@@ -12,6 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
+import { markBankVerified } from '../../../../test/helpers/bank-verified';
 
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
@@ -93,7 +94,7 @@ run('payout batch + wage lane + async webhook (integration, real Postgres + RLS)
       `INSERT INTO user_tenant_roles (id, user_id, tenant_id, role_id, kyc_status, is_active)
        SELECT gen_random_uuid(), $1, $2, r.id, 'verified', true FROM roles r WHERE r.code='worker'
        ON CONFLICT (user_id, tenant_id, role_id) DO NOTHING`, [sellerA, tenantA]);
-    await admin.query(`UPDATE bank_accounts SET penny_verified_at = now() WHERE id = $1`, [bankA]);
+    await markBankVerified(admin, bankA, tenantA);   // KYC-1b: verified only through its own ₹1 check (0255)
     [maker, checker] = [await makeUser(admin), await makeUser(admin)];
     // The organisation's checker threshold at this batch's size, so a SECOND person is required (needsChecker: total >= threshold;
     // below the default ₹1,00,000 a maker may sign their own run — that is the decision, and not what this test is about).

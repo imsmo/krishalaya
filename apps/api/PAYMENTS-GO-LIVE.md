@@ -35,7 +35,7 @@ fake money.
 | Webhook | URL | Active events |
 |---------|-----|---------------|
 | Pay-in | `https://api.krishalaya.com/v1/payments/webhooks/razorpay` | `payment.captured`, `payment.failed`, `refund.processed` |
-| Payout (RazorpayX) | `https://api.krishalaya.com/v1/payments/webhooks/razorpay/payouts` | `payout.processed`, `payout.failed`, `payout.reversed` |
+| Payout (RazorpayX) | `https://api.krishalaya.com/v1/payments/webhooks/razorpay/payouts` | `payout.processed`, `payout.failed`, `payout.reversed`, `fund_account.validation.completed`, `fund_account.validation.failed` (PC-56 KYC-1b) |
 
 Set each webhook's **secret** to the value you stored in step 1. Razorpay signs the raw body with HMAC-SHA256 and
 sends `x-razorpay-signature` (+ `x-razorpay-event-id`, which we use as the dedup key).
@@ -79,6 +79,29 @@ Run a payout (or the weekly batch). RazorpayX returns async → our payout webho
 ```sql
 SELECT status FROM payouts ORDER BY created_at DESC LIMIT 1;   -- 'success' (or 'reversed' on failure)
 ```
+
+## 6b. The ₹1 bank-account check (PC-56 KYC-1b · RazorpayX Fund Account Validation)
+Every payout gate (batch pre-flight, loan disbursal, co-op payout runs, go-live step 6, the admin pre-flight) reads ONE rule —
+`kv_bank_account_verified(penny_verified_at, penny_name_result)` (0255): the ₹1 deposit succeeded AND the bank's registered name
+passed OUR name rule (`kyc.bank_name_match_rule`, default exact normalised token set) or a SECOND person approved the mismatch. Until
+this runs, **no batch payout can pass approval**.
+1. **RazorpayX:** Fund Account Validation is NOT available in test mode — enable it on the LIVE account. Set
+   `RAZORPAYX_ACCOUNT_NUMBER` (the platform's SOURCE account — the ₹1 is debited from it) and a strong `RAZORPAYX_WEBHOOK_SECRET`;
+   production refuses to boot with `BANK_VAULT_KIND=razorpayx` and either missing.
+2. **Webhook:** add `fund_account.validation.completed` and `.failed` to the payout webhook above (same URL, same secret). A check no
+   webhook answers is fetched by id after `kyc.bank_validation.poll_after_minutes` (job `identity-bank-validation-poll`).
+3. **Money settings (maker-checker, admin realm):** `kyc.price_paise.bank_validation` (the platform's cost per check — RazorpayX
+   charges per validation PLUS the ₹1) and `kyc.daily_cap_paise`. While either is NULL every check is refused `KYC_PRICE_UNSET` /
+   `KYC_CAP_UNSET` by name. `kyc.bank_validation.deposit_paise` stays 100 (the documented amount).
+4. **Switch:** `kyc_bank_validation` ON per tenant first. OFF ⇒ no RazorpayX call at all; every account reads `BANK_NOT_VERIFIED ·
+   switched_off`.
+5. **Smoke:** add a real bank account in a pilot tenant → `bank_account_validations` row `created` → webhook → `verified`, and
+   ```sql
+   SELECT penny_verified_at IS NOT NULL, penny_name_result FROM bank_accounts WHERE id = '<id>';   -- true, 'match'
+   ```
+   A name mismatch waits on the desk (`/v1/kyc/desk/bank-checks`) for a person who is neither the owner nor the requester.
+   The bank's registered name is stored nowhere (the webhook receipt is redacted); the desk sees it only through an audited reveal.
+6. Accounts marked `penny_verified_at` before 0255 (there was no writer) keep no name result, so they read UNVERIFIED until re-checked.
 
 ## 7. Reconciliation (must report balanced)
 The worker runs `ReconciliationService.runZeroSumCheck` on a schedule; trigger/inspect it:

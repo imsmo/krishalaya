@@ -17,6 +17,7 @@
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
+import { markBankVerified } from '../../../../test/helpers/bank-verified';
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
 import { ShardRouter } from '../../../core/sharding/shard-router';
@@ -302,7 +303,7 @@ run('PC-56 TENANT-7d-money · the earnings (integration, real Postgres + RLS + 0
     // penny-verified and the tenant's main wallet funded so 4b's pre-flight passes (its funds check reads the TENANT's main —
     // named in the report: a royalty was already reserved from the payee's wallet).
     await admin.query(`INSERT INTO tenant_settings (tenant_id, key, value) VALUES ($1, 'payouts.batch_checker_threshold_minor', '0'::jsonb) ON CONFLICT (tenant_id, key) DO UPDATE SET value='0'::jsonb`, [tenantA]);
-    await admin.query(`UPDATE bank_accounts SET penny_verified_at=now() WHERE id=$1`, [bankAccountId]);
+    await markBankVerified(admin, bankAccountId, tenantA);   // KYC-1b: verified only through its own ₹1 check (0255)
     await uow.run(tenantA, (tx) => wallet.post(tx, { tenantId: tenantA, txnType: 'order_payment', idempotencyKey: `fund-tenant:${randomUUID()}`, initiatedBy: 'system', legs: [{ account: { kind: 'tenant', tenantId: tenantA, accountCode: 'main', currencyCode: 'INR' }, amountMinor: 50_000n }, { account: platform(PlatformAccount.Gateway), amountMinor: -50_000n }] }), { userId: 'system' });
     const prep = await approval.prepare(tenantA, fin1, { batchType: 'course_royalty', executeAt: new Date(Date.now() + 3_600_000) });
     expect(prep).toMatchObject({ claimed: 1, itemsTotalMinor: '10000' });

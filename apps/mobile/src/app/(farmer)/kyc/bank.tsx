@@ -1,7 +1,7 @@
 // apps/mobile/src/app/(farmer)/kyc/bank.tsx · screen 74 (Add Bank Account). Thin screen (guide §3):
 // collect holder name + account number (+ confirm) + IFSC, then "Add account" → the REAL server-side tokenise
 // (addBankAccountFull → the gateway stores the account, idempotent Law 3). PC-56 KYC-1a: NO account check runs yet —
-// the account is saved NOT YET VERIFIED (the ₹1 deposit check is KYC-1b, flag `kyc_bank_validation`, OFF); the
+// the account is saved NOT YET VERIFIED (PC-56 KYC-1b: the server then asks for the ₹1 check, flag `kyc_bank_validation`, OFF); the
 // Savings/Current selector is gone (E-5: the server's `.strict()` schema has no account type, and sending one was a 422). The RAW account number is held
 // ONLY in component state and sent ONCE; the server persists ONLY a vault ref + last-4 (§4/DPDP — never
 // stored/logged). FLAG_SECURE (bank surface). Behind the `kyc` flag. Degrade-never-die: inline field validation +

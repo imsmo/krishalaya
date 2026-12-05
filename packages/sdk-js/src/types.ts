@@ -522,9 +522,21 @@ export interface BusinessKycStatus {
 }
 
 // --- eKYC (Aadhaar/PAN provider verification). The server returns ONLY masked values — never the raw id. ---
-export interface EkycStartResult { id: string; docType: 'aadhaar' | 'pan'; maskedId: string; otpRequired: boolean; }
-export interface EkycVerifyResult { id: string; status: 'verified'; docType: 'aadhaar' | 'pan'; maskedId: string; nameMatch: boolean | null; }
-export interface EkycSessionSummary { id: string; docType: 'aadhaar' | 'pan'; maskedId: string; status: 'pending' | 'verified' | 'failed' | 'expired'; nameMatch: boolean | null; }
+/** PC-56 KYC-1b (D-6): an Aadhaar check is DigiLocker-shaped — the app opens `redirectUrl` (the vendor's consent screen); no Aadhaar
+ *  number and no OTP pass through the app. The server fetches the result itself (`completeEkyc`). */
+export type EkycStatus = 'pending' | 'created' | 'redirected' | 'callback_received' | 'verified' | 'failed' | 'expired';
+export type EkycDocType = 'aadhaar' | 'pan' | 'gstin';
+export interface EkycStartResult { id: string; docType: 'aadhaar'; status: 'redirected'; redirectUrl: string; maskedId: null; nameMatch: null; }
+/** A session as the server reports it after its own fetch (or a synchronous PAN / GSTIN check): masked + last-4 only, OUR name verdict. */
+export interface EkycVerifyResult { id: string; status: EkycStatus; docType: EkycDocType; maskedId: string | null; nameMatch: boolean | null; failureReason?: string | null; }
+/** PC-56 KYC-1b (E-4): a bank account's payout gate, by name. */
+export type BankGateReason = 'switched_off' | 'not_checked' | 'in_progress' | 'name_mismatch' | 'failed' | 'invalid' | 'rejected';
+export interface BankCheckView {
+  validationId: string | null;
+  status: 'not_started' | 'requested' | 'created' | 'verified' | 'name_mismatch' | 'failed' | 'invalid' | 'manual_approved' | 'manual_rejected';
+  gate: { verified: boolean; code: 'BANK_VERIFIED' | 'BANK_NOT_VERIFIED'; reason: BankGateReason | null };
+}
+export interface EkycSessionSummary { id: string; docType: EkycDocType; flow?: 'otp' | 'digilocker' | 'sync'; maskedId: string | null; status: EkycStatus; nameMatch: boolean | null; }
 
 // --- notifications (communication module) ---
 /** An inbox notification. The rendered title/body/deepLink live in `payload` (server-rendered, localized);

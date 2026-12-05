@@ -41,7 +41,7 @@ import { KycDeskReadModel } from '../read-models/kyc-desk.read-model';
 import { VerificationTeamRepository } from '../repositories/verification-team.repository';
 import { KycDeskService, DeskActor } from '../services/kyc-desk.service';
 import { EkycService } from '../services/ekyc.service';
-import { SandboxEkycProvider, SANDBOX_EKYC_OTP } from '../gateway/sandbox-ekyc.provider';
+import { SandboxEkycProvider } from '../gateway/sandbox-ekyc.provider';
 import { KycDocumentExpiryJob } from '../jobs/kyc-document-expiry.job';
 import { KycExpiryRemindersJob } from '../jobs/kyc-expiry-reminders.job';
 import { organisationVerdict } from '../domain/kyc-org-status';
@@ -61,7 +61,6 @@ import { allowFlags, grantKycConsent } from '../../../../test/helpers/kyc1a';
 const APP_URL = process.env.DATABASE_URL;
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL;
 const run = APP_URL ? describe : describe.skip;
-const VALID_AADHAAR = '999999990019';
 
 run('TENANT-9a · the KYC desk (integration, real Postgres + RLS as kv_app)', () => {
   let pools: PgPoolProvider; let admin: Pool; let app: Pool; let uow: PgUnitOfWork;
@@ -155,8 +154,9 @@ run('TENANT-9a · the KYC desk (integration, real Postgres + RLS as kv_app)', ()
 
   it('F-1 · a wage-role eKYC verifies the WORKER only and does NOT open the farmer settlement payout gate', async () => {
     await grantKycConsent(admin, wageWorker);
-    const started = await ekyc.start(tenantA, wageWorker, { docType: 'aadhaar', idNumber: VALID_AADHAAR });
-    await ekyc.verify(tenantA, wageWorker, { sessionId: started.id, otp: SANDBOX_EKYC_OTP });
+    // PC-56 KYC-1b: DigiLocker-shaped — start, then the server's own fetch (complete) is what verifies
+    const started = await ekyc.start(tenantA, wageWorker, { docType: 'aadhaar' });
+    await ekyc.complete(tenantA, wageWorker, started.id);
     // KYC-1a (D-4): the identity now counts toward the farmer role too — which reads PENDING (awaiting its land record), never verified
     expect([await roleStatus(wageWorker, 'worker'), await roleStatus(wageWorker, 'farmer')]).toEqual(['verified', 'pending']);
     const settlement = await settlementGate(wageWorker);
@@ -174,10 +174,11 @@ run('TENANT-9a · the KYC desk (integration, real Postgres + RLS as kv_app)', ()
 
   it('F-1 · an eKYC whose NAME does not match verifies nothing — it is filed pending for the desk', async () => {
     const u = randomUUID(); await makeUser(admin, u); await role(u, 'worker'); await grantKycConsent(admin, u);
-    class Mismatch extends SandboxEkycProvider { async verify(i: any) { return { ...(await super.verify(i)), nameMatch: false }; } }
+    // PC-56 KYC-1b: the vendor reports a DIFFERENT name on record — OUR rule (not the vendor's boolean) says no match
+    class Mismatch extends SandboxEkycProvider { async fetchResult(r: string) { return { ...(await super.fetchResult(r)), nameOnRecord: 'Someone Else Entirely', nameMatch: false }; } }
     const e2 = new EkycService(uow, new PgOutboxWriter(), new Mismatch(), new AuditWriter(pools), new EkycSessionRepository(new PgReadReplicaProvider(pools, new ShardRouter(new AppConfig({ NODE_ENV: 'test', DATABASE_URL: APP_URL, JWT_ACCESS_SECRET: 'itest-secret-itest-secret', AUTH_HASH_PEPPER: 'itest-pepper-itest-pepper-32x!!', SHARD_COUNT: '1' }))) as any), new UserRepository(new PgReadReplicaProvider(pools, new ShardRouter(new AppConfig({ NODE_ENV: 'test', DATABASE_URL: APP_URL, JWT_ACCESS_SECRET: 'itest-secret-itest-secret', AUTH_HASH_PEPPER: 'itest-pepper-itest-pepper-32x!!', SHARD_COUNT: '1' }))) as any), kycRepo, utrRepo, ...ekycDeps());
-    const s1 = await e2.start(tenantA, u, { docType: 'aadhaar', idNumber: VALID_AADHAAR });
-    await e2.verify(tenantA, u, { sessionId: s1.id, otp: SANDBOX_EKYC_OTP });
+    const s1 = await e2.start(tenantA, u, { docType: 'aadhaar' });
+    await e2.complete(tenantA, u, s1.id);
     expect(await roleStatus(u, 'worker')).toBe('pending');
     const d = (await admin.query(`SELECT status::text, reviewed_by FROM kyc_documents WHERE tenant_id=$1 AND user_id=$2`, [tenantA, u])).rows;
     expect(d).toEqual([{ status: 'pending', reviewed_by: null }]);

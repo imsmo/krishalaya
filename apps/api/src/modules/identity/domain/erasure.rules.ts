@@ -151,7 +151,9 @@ export const ERASURE_MATRIX: Readonly<Record<string, ErasureClass>> = Object.fre
  *  nothing about a person. The integration coverage gate fails when a users-referencing table is in neither list. */
 export const ERASURE_REFERENCE_ONLY: readonly string[] = Object.freeze([
   'account_freeze_orders', 'aeps_service_events', 'agm_packs', 'ai_inferences', 'ai_review_queue', 'ambassador_earnings', 'ambassador_payout_run_lines',
-  'ambassador_payout_runs', 'animal_health_events', 'animal_ownership_transfers', 'announcement_changes', 'api_key_proposals', 'api_keys', 'appeals',
+  'ambassador_payout_runs', 'animal_health_events',
+  'bank_account_validations',   // PC-56 KYC-1b (0255): the ₹1 check — opaque ids, a status, OUR boolean name verdict + the vendor score; the bank's registered name is never stored. Kept as payout-gate evidence
+ 'animal_ownership_transfers', 'announcement_changes', 'api_key_proposals', 'api_keys', 'appeals',
   'attendance_records', 'auction_consents', 'auction_settlements', 'auctions', 'audit_read_log', 'authority_memberships', 'banners', 'bids',
   'billing_adjustments', 'bmc_units', 'bnpl_limits', 'breach_notification_steps', 'bulk_import_jobs', 'carbon_enrolments', 'catalogue_changes',
   'cell_map_changes', 'certificates', 'charge_change_proposals', 'checkout_groups', 'cms_pages', 'cod_cash_day_carries', 'cod_cash_days',

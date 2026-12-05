@@ -52,7 +52,6 @@ import { EkycConsentRequiredError, EkycDailyLimitError, EkycNotOfferedError, Ban
 const APP_URL = process.env.DATABASE_URL;
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL;
 const run = APP_URL ? describe : describe.skip;
-const TEST_AADHAAR = '999999990019';   // the UIDAI sample (Verhoeff-valid) test number — never a real person's
 
 run('KYC-1a · KYC said truly (integration, real Postgres + RLS as kv_app)', () => {
   let pools: PgPoolProvider; let admin: Pool; let app: Pool; let uow: PgUnitOfWork; let replica: PgReadReplicaProvider;
@@ -106,7 +105,7 @@ run('KYC-1a · KYC said truly (integration, real Postgres + RLS as kv_app)', () 
 
   it('E-2 · `kyc_ekyc` OFF (as seeded) → EKYC_NOT_OFFERED (switched_off); no session, nothing counted', async () => {
     const u = await person(); await role(u, 'worker', tenantOff); await grantKycConsent(admin, u);
-    const e = await ekycWith(new SandboxEkycProvider()).start(tenantOff, u, { docType: 'aadhaar', idNumber: TEST_AADHAAR }).catch((x) => x);
+    const e = await ekycWith(new SandboxEkycProvider()).start(tenantOff, u, { docType: 'aadhaar' }).catch((x) => x);
     expect(e).toBeInstanceOf(EkycNotOfferedError);
     expect([e.code, e.httpStatus, e.details]).toEqual(['EKYC_NOT_OFFERED', 503, { reason: 'switched_off' }]);
     expect([await sessionsOf(u), await startsRow(u)]).toEqual([0, null]);
@@ -117,7 +116,7 @@ run('KYC-1a · KYC said truly (integration, real Postgres + RLS as kv_app)', () 
 
   it('E-1 · no provider (production\'s `none`) → EKYC_NOT_OFFERED (no_provider), typed; nothing written', async () => {
     const u = await person(); await role(u, 'worker'); await grantKycConsent(admin, u);
-    const e = await ekycWith(new NotOfferedEkycProvider()).start(tenantOn, u, { docType: 'aadhaar', idNumber: TEST_AADHAAR }).catch((x) => x);
+    const e = await ekycWith(new NotOfferedEkycProvider()).start(tenantOn, u, { docType: 'aadhaar' }).catch((x) => x);
     expect(e).toBeInstanceOf(EkycNotOfferedError);
     expect([e.code, e.details]).toEqual(['EKYC_NOT_OFFERED', { reason: 'no_provider' }]);
     expect([await sessionsOf(u), await startsRow(u)]).toEqual([0, null]);
@@ -126,14 +125,14 @@ run('KYC-1a · KYC said truly (integration, real Postgres + RLS as kv_app)', () 
   it('E-3 · no consent, or a withdrawn one → EKYC_CONSENT_REQUIRED before anything is counted or called; with it, the session names it', async () => {
     const svc = ekycWith(new SandboxEkycProvider());
     const u = await person(); await role(u, 'worker');
-    const e1 = await svc.start(tenantOn, u, { docType: 'aadhaar', idNumber: TEST_AADHAAR }).catch((x) => x);
+    const e1 = await svc.start(tenantOn, u, { docType: 'aadhaar' }).catch((x) => x);
     expect(e1).toBeInstanceOf(EkycConsentRequiredError);
     expect([e1.code, e1.httpStatus, e1.details]).toEqual(['EKYC_CONSENT_REQUIRED', 403, { purposeCode: 'kyc_identity_verification' }]);
     await grantKycConsent(admin, u, true); await grantKycConsent(admin, u, false);   // granted, then withdrawn: the latest decision rules
-    await expect(svc.start(tenantOn, u, { docType: 'aadhaar', idNumber: TEST_AADHAAR })).rejects.toBeInstanceOf(EkycConsentRequiredError);
+    await expect(svc.start(tenantOn, u, { docType: 'aadhaar' })).rejects.toBeInstanceOf(EkycConsentRequiredError);
     expect([await sessionsOf(u), await startsRow(u)]).toEqual([0, null]);
     const consentId = await grantKycConsent(admin, u, true);
-    const s = await svc.start(tenantOn, u, { docType: 'aadhaar', idNumber: TEST_AADHAAR });
+    const s = await svc.start(tenantOn, u, { docType: 'aadhaar' });
     expect((await admin.query(`SELECT consent_id, provider_code FROM ekyc_sessions WHERE id=$1`, [s.id])).rows[0]).toEqual({ consent_id: consentId, provider_code: 'sandbox' });
     // underneath: 0254 refuses a NEW session with no consent named, and the generic 'http' adapter as its vendor
     const noConsent = await asApp(tenantOn, (q) => pgCode(q(
@@ -149,9 +148,10 @@ run('KYC-1a · KYC said truly (integration, real Postgres + RLS as kv_app)', () 
   it('E-10 · three starts a day; the 4th → EKYC_DAILY_LIMIT (429), counted as refused; no 4th session', async () => {
     const svc = ekycWith(new SandboxEkycProvider());
     const u = await person(); await role(u, 'worker'); await grantKycConsent(admin, u);
-    for (let i = 0; i < 3; i++) await svc.start(tenantOn, u, { docType: i === 1 ? 'pan' : 'aadhaar', idNumber: i === 1 ? 'ABCDE1234F' : TEST_AADHAAR });
+    // PC-56 KYC-1b: an Aadhaar start is DigiLocker-shaped (no number); a PAN check is its own synchronous call — both count
+    for (let i = 0; i < 3; i++) { if (i === 1) await svc.verifyPan(tenantOn, u, { pan: 'ABCDE1234F' }); else await svc.start(tenantOn, u, { docType: 'aadhaar' }); }
     const before = await sessionsOf(u);
-    const e = await svc.start(tenantOn, u, { docType: 'aadhaar', idNumber: TEST_AADHAAR }).catch((x) => x);
+    const e = await svc.start(tenantOn, u, { docType: 'aadhaar' }).catch((x) => x);
     expect(e).toBeInstanceOf(EkycDailyLimitError);
     expect([e.code, e.httpStatus, e.details]).toEqual(['EKYC_DAILY_LIMIT', 429, { limit: 3 }]);
     expect(await startsRow(u)).toEqual({ starts: 3, refused: 1 });

@@ -1946,7 +1946,7 @@ const ar: Messages = {
   'kycBank.subtitle': 'حتى نرسل أرباحك مباشرة إلى بنكك.',
   'kycBank.title': 'إضافة حساب بنكي',
   'kycBank.checkTitle': 'فحص الحساب:',
-  'kycBank.checkBody': 'تم حفظ حسابك على أنه غير موثَّق بعد. عندما تبدأ فحوصات الحسابات سنودِع ₹1 فيه لتأكيد أنه لك — ويبقى الـ ₹1 لك.',
+  'kycBank.checkBody': 'تم حفظ حسابك على أنه غير موثَّق بعد. سيتم إيداع ₹1 في هذا الحساب للتحقق منه.',
   'kycBank.upiTitleTrue': 'استخدم UPI بدلًا من ذلك',
   'kycBank.upiDescTrue': 'أدخل معرّف UPI فقط. يُحفظ على أنه غير موثَّق بعد.',
   'kycBank.upiCtaTrue': 'أضف معرّف UPI',

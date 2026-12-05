@@ -60,7 +60,7 @@ export class GoLiveReadModel {
       db.query<{ penny_verified_at: string }>(
         `SELECT b.penny_verified_at
            FROM bank_accounts b
-          WHERE b.tenant_id = $1 AND b.penny_verified_at IS NOT NULL AND b.deleted_at IS NULL
+          WHERE b.tenant_id = $1 AND b.penny_verified_at IS NOT NULL AND kv_bank_account_verified(b.penny_verified_at, b.penny_name_result) AND b.deleted_at IS NULL
           ORDER BY b.penny_verified_at LIMIT 1`, [tenantId]),
     ]);
 

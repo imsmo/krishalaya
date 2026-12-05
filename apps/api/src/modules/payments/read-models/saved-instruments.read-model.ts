@@ -45,7 +45,7 @@ export class SavedInstrumentsReadModel {
           WHERE tenant_id=$1 AND user_id=$2 AND status IN ('pending','active','paused') AND deleted_at IS NULL
           ORDER BY created_at DESC, id DESC LIMIT 50`, [tenantId, userId]),
       db.query(
-        `SELECT id, account_kind, account_last4, ifsc, upi_id, holder_name, is_primary, penny_verified_at
+        `SELECT id, account_kind, account_last4, ifsc, upi_id, holder_name, is_primary, penny_verified_at, kv_bank_account_verified(penny_verified_at, penny_name_result) AS bank_verified
            FROM bank_accounts
           WHERE user_id=$1 AND deleted_at IS NULL
           ORDER BY is_primary DESC, created_at DESC LIMIT 50`, [userId]),
@@ -59,7 +59,7 @@ export class SavedInstrumentsReadModel {
         kind: r.account_kind === 'upi' ? 'upi' : 'bank',
         id: r.id, last4: r.account_last4 ?? null, ifsc: r.ifsc ?? null,
         upiMasked: maskUpi(r.upi_id ?? null), holderName: r.holder_name ?? null,
-        isPrimary: r.is_primary === true, verified: r.penny_verified_at != null,
+        isPrimary: r.is_primary === true, verified: r.bank_verified === true,
       })),
     };
   }

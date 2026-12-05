@@ -1,7 +1,8 @@
 // modules/identity/domain/bank-account.entity.ts · tokenised payout destination.
 // The full account number / VPA is NEVER stored — only last4 + the gateway fund-account
-// token (vault_ref). `penny_verified_at` gates batch payouts — and NOTHING WRITES IT YET: the ₹1 bank-account check (RazorpayX Fund
-// Account Validation) arrives in PC-56 KYC-1b, so every account is "not yet verified" until then (survey C-4).
+// token (vault_ref). `penny_verified_at` + `penny_name_result` gate every payout (kv_bank_account_verified, 0255): PC-56 KYC-1b's ₹1 check
+// (RazorpayX Fund Account Validation — services/bank-validation.service.ts) is their ONLY writer, and only when our name rule passed or a
+// second person approved a mismatch.
 //
 // PC-56 KYC-1a (E-6) · the vault reference is ALWAYS the server's own: a bank account's is the gateway fund-account id the server's
 // tokenise call returned; a UPI destination's is derived by the server from the VPA (`upiVaultRef`). A client never supplies one.
@@ -11,15 +12,17 @@ export interface BankAccountProps {
   accountKind: 'bank' | 'upi'; upiId: string | null; accountLast4: string | null;
   ifsc: string | null; holderName: string | null; vaultRef: string;
   pennyVerifiedAt: Date | null; isPrimary: boolean;
+  /** PC-56 KYC-1b: match | mismatch | manual_approved | manual_rejected | null (never checked). */
+  pennyNameResult?: string | null;
 }
 export class BankAccount {
   private constructor(private props: BankAccountProps) {}
-  static create(input: Omit<BankAccountProps, 'pennyVerifiedAt' | 'isPrimary'> & { isPrimary?: boolean }): BankAccount {
+  static create(input: Omit<BankAccountProps, 'pennyVerifiedAt' | 'isPrimary' | 'pennyNameResult'> & { isPrimary?: boolean }): BankAccount {
     if (!input.vaultRef) throw new DomainError('BANK_INVALID', 'vault_ref (tokenised account) is required', 422);
     if (input.accountKind === 'upi' && !input.upiId) throw new DomainError('BANK_INVALID', 'upi_id required for UPI', 422);
     if (input.accountKind === 'bank' && (!input.ifsc || !/^[A-Z]{4}0[A-Z0-9]{6}$/.test(input.ifsc)))
       throw new DomainError('BANK_INVALID', 'valid IFSC required for bank account', 422);
-    return new BankAccount({ ...input, pennyVerifiedAt: null, isPrimary: input.isPrimary ?? false });
+    return new BankAccount({ ...input, pennyVerifiedAt: null, isPrimary: input.isPrimary ?? false, pennyNameResult: null });
   }
   static rehydrate(p: BankAccountProps): BankAccount { return new BankAccount(p); }
   get id() { return this.props.id; }
@@ -27,9 +30,10 @@ export class BankAccount {
   toPublic() {
     const p = this.props;
     return { id: p.id, kind: p.accountKind, upiId: p.upiId, last4: p.accountLast4, ifsc: p.ifsc,
-      holderName: p.holderName, verified: !!p.pennyVerifiedAt, isPrimary: p.isPrimary };
+      holderName: p.holderName, verified: this.isPayable(), isPrimary: p.isPrimary };
   }
-  markVerified(now: Date = new Date()): void { this.props.pennyVerifiedAt = now; }
+  /** E-4 · the same rule as kv_bank_account_verified (0255): the ₹1 check landed AND the name rule passed (or a second person approved). */
+  isPayable(): boolean { const p = this.props; return !!p.pennyVerifiedAt && (p.pennyNameResult === 'match' || p.pennyNameResult === 'manual_approved'); }
 }
 
 /** PC-56 KYC-1a (E-6) · a UPI ID the server accepts (the app's own check, mirrored). A VPA is a public payment address, not a secret. */

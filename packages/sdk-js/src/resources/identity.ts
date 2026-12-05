@@ -3,7 +3,7 @@
 // Bank accounts store a SERVER-derived vault ref + last-4/IFSC only — never a raw account number, never a client ref. Both POSTs
 // require an Idempotency-Key (Law 3). KYC is gated server-side by the `kyc` flag.
 import { HttpClient } from '../http';
-import { KycClaim, KycClaimResult, KycSkipReason, KycDeskOverview, KycDeskRow, KycDeskQueueQuery, KycDeskRecord, KycDeskCatalogue, KycSubmitInput, KycSubmitReview, KycSubmitResult, KycActPreview, KycActResult, KycDeskAct, KycDocument, KycReviewItem, KycDocType, BankAccount, Address, AddressCreateInput, AddressUpdateInput, AddressWriteResult, AddressRemoveResult, EkycStartResult, EkycVerifyResult, EkycSessionSummary, BusinessKycStatus, BusinessType } from '../types';
+import { KycClaim, KycClaimResult, KycSkipReason, KycDeskOverview, KycDeskRow, KycDeskQueueQuery, KycDeskRecord, KycDeskCatalogue, KycSubmitInput, KycSubmitReview, KycSubmitResult, KycActPreview, KycActResult, KycDeskAct, KycDocument, KycReviewItem, KycDocType, BankAccount, Address, AddressCreateInput, AddressUpdateInput, AddressWriteResult, AddressRemoveResult, EkycStartResult, EkycVerifyResult, EkycSessionSummary, BankCheckView, BusinessKycStatus, BusinessType } from '../types';
 
 export class KycResource {
   constructor(private readonly http: HttpClient) {}
@@ -80,17 +80,25 @@ export class KycResource {
     return (await this.http.request<{ released: true; documentId: string }>('POST', `kyc/queue/claims/${encodeURIComponent(claimId)}/release`, {})).data;
   }
 
-  // --- eKYC (Aadhaar/PAN provider verification). The RAW id is sent ONLY to start(); the server validates it,
-  // hands it to the provider, and persists ONLY masked + a session ref. verify() submits the OTP. ---
-  /** Begin an Aadhaar/PAN verification. Returns a session id + whether an OTP is required. Idempotent (Law 3).
-   * PC-56 KYC-1a: needs a granted `kyc_identity_verification` consent first (EKYC_CONSENT_REQUIRED otherwise); the name
-   * matched is the one ON FILE (server-side) — the client sends none. Refused EKYC_NOT_OFFERED while no provider runs. */
-  async startEkyc(input: { docType: 'aadhaar' | 'pan'; idNumber: string }, idempotencyKey: string): Promise<EkycStartResult> {
+  // --- eKYC through the vendor-neutral port (PC-56 KYC-1b, D-6). No Aadhaar number and no OTP pass through the app: start returns
+  // the vendor's consent screen to open; the SERVER fetches the result itself (callback or `completeEkyc`). PAN / GSTIN are one call. ---
+  /** Begin an Aadhaar check through DigiLocker. Returns the session id + the URL to open. Idempotent (Law 3).
+   * Needs a granted `kyc_identity_verification` consent first (EKYC_CONSENT_REQUIRED); refused EKYC_NOT_OFFERED while no vendor runs
+   * (`switched_off`, `no_provider`, or `awaiting_contract` for a vendor whose adapter awaits its contract). */
+  async startEkyc(input: { docType: 'aadhaar' }, idempotencyKey: string): Promise<EkycStartResult> {
     return (await this.http.request<EkycStartResult>('POST', 'kyc/ekyc/start', { idempotencyKey, body: input })).data;
   }
-  /** Submit the OTP for an eKYC session. On success the verified credential is tokenised server-side (vault ref). */
-  async verifyEkyc(input: { sessionId: string; otp: string }, idempotencyKey: string): Promise<EkycVerifyResult> {
-    return (await this.http.request<EkycVerifyResult>('POST', 'kyc/ekyc/verify', { idempotencyKey, body: input })).data;
+  /** Back from the vendor's consent screen: the server fetches the result itself and says what it found. */
+  async completeEkyc(sessionId: string): Promise<EkycVerifyResult> {
+    return (await this.http.request<EkycVerifyResult>('POST', `kyc/ekyc/sessions/${encodeURIComponent(sessionId)}/complete`, {})).data;
+  }
+  /** A synchronous PAN check (the raw PAN is sent once; only a masked value + last-4 are kept). Idempotent. */
+  async checkPan(input: { pan: string }, idempotencyKey: string): Promise<EkycVerifyResult> {
+    return (await this.http.request<EkycVerifyResult>('POST', 'kyc/ekyc/pan', { idempotencyKey, body: input })).data;
+  }
+  /** A synchronous GSTIN check. Its check character is validated by the server first (GSTIN_CHECKSUM_INVALID, nothing sent). */
+  async checkGstin(input: { gstin: string }, idempotencyKey: string): Promise<EkycVerifyResult> {
+    return (await this.http.request<EkycVerifyResult>('POST', 'kyc/ekyc/gstin', { idempotencyKey, body: input })).data;
   }
   /** The caller's recent eKYC sessions (masked-only). */
   async ekycSessions(signal?: AbortSignal): Promise<EkycSessionSummary[]> {
@@ -141,8 +149,13 @@ export class BankAccountsResource {
   }
   /** P1-16 · add a FULL bank account: send the raw account number + IFSC ONCE; the SERVER tokenises it at the
    * gateway and persists ONLY the vault ref + last-4 (raw number never stored/logged). Idempotency-keyed (Law 3). */
-  async addFull(input: { accountNumber: string; ifsc: string; holderName: string; isPrimary?: boolean }, idempotencyKey: string): Promise<{ id: string }> {
-    return (await this.http.request<{ id: string }>('POST', 'bank-accounts/tokenise', { idempotencyKey, body: input })).data;
+  async addFull(input: { accountNumber: string; ifsc: string; holderName: string; isPrimary?: boolean }, idempotencyKey: string): Promise<{ id: string; verification?: BankCheckView | { refused: string } | null }> {
+    return (await this.http.request<{ id: string; verification?: BankCheckView | { refused: string } | null }>('POST', 'bank-accounts/tokenise', { idempotencyKey, body: input })).data;
+  }
+  /** PC-56 KYC-1b (E-3) · ask for the ₹1 check on one of MY bank accounts (once per account per day; with the switch OFF the answer is
+   *  BANK_NOT_VERIFIED · switched_off and nothing is sent). */
+  async check(bankAccountId: string, idempotencyKey: string): Promise<BankCheckView | { refused: string } | null> {
+    return (await this.http.request<BankCheckView | { refused: string } | null>('POST', `bank-accounts/${encodeURIComponent(bankAccountId)}/check`, { idempotencyKey })).data;
   }
 }
 

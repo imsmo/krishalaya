@@ -116,7 +116,10 @@ describe('KYC-1a · E-5 / E-6 / E-7 · request shapes', () => {
     expect(TokeniseBankAccountSchema.safeParse({ ...body, accountType: 'savings' }).success).toBe(false);
   });
   it('E-7 · an eKYC start carries no name — the server uses the name on file', () => {
-    expect(StartEkycSchema.safeParse({ docType: 'aadhaar', idNumber: '999999990019' }).success).toBe(true);
+    // PC-56 KYC-1b (D-6): the start body carries NO Aadhaar number either — DigiLocker only. Still no name; still strict.
+    expect(StartEkycSchema.safeParse({ docType: 'aadhaar' }).success).toBe(true);
+    expect(StartEkycSchema.safeParse({ docType: 'aadhaar', fullName: 'Test User' }).success).toBe(false);
+    expect(StartEkycSchema.safeParse({ docType: 'aadhaar', idNumber: '999999990019' }).success).toBe(false);
     expect(StartEkycSchema.safeParse({ docType: 'aadhaar', idNumber: '999999990019', fullName: 'Test User' }).success).toBe(false);
   });
   it('E-6 · a UPI add needs no vaultRef; the server derives its own from the UPI ID', () => {

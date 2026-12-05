@@ -30,7 +30,7 @@ export class CoopPayoutRepository {
    *      computed from 0181's declared fiscal-year month; nothing here assumes April. */
   async payableMembers(tenantId: string, basis: { kind: 'rolling_365' } | { kind: 'share_register' } | { kind: 'fiscal_year'; from: string; toExclusive: string } = { kind: 'rolling_365' }): Promise<PayableMember[]> {
     const bank = `(SELECT b.id FROM bank_accounts b
-                WHERE b.user_id = %U% AND b.deleted_at IS NULL AND b.penny_verified_at IS NOT NULL
+                WHERE b.user_id = %U% AND b.deleted_at IS NULL AND kv_bank_account_verified(b.penny_verified_at, b.penny_name_result)
                 ORDER BY b.is_primary DESC, b.created_at ASC LIMIT 1)`;
     if (basis.kind === 'share_register') {
       const r = await this.replica.forTenant(tenantId).query(

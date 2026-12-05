@@ -22,6 +22,7 @@ import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { Reflector } from '@nestjs/core';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
+import { markBankVerified } from '../../../../test/helpers/bank-verified';
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
 import { ShardRouter } from '../../../core/sharding/shard-router';
@@ -79,8 +80,8 @@ run('TENANT-9b · the resolutions (integration, real Postgres + RLS as kv_app)',
     await admin.query(`INSERT INTO user_tenant_roles (user_id, tenant_id, role_id, is_active, kyc_status, created_at)
                        SELECT $1, $2, id, true, 'verified', now() - interval '1 year' FROM roles WHERE code = 'farmer'`, [u, t]);
     await admin.query(`INSERT INTO coop_share_registers (tenant_id, member_user_id, shares_held, share_value_minor) VALUES ($1, $2, 20, 400000)`, [t, u]);
-    if (bank) await admin.query(`INSERT INTO bank_accounts (user_id, account_kind, account_last4, ifsc, holder_name, vault_ref, penny_verified_at, is_primary)
-                                 VALUES ($1, 'bank', '4417', 'KKBK0000001', 'Member', $2, now(), true)`, [u, `vault/${u}`]);
+    if (bank) await admin.query(`INSERT INTO bank_accounts (user_id, account_kind, account_last4, ifsc, holder_name, vault_ref, is_primary)
+                                 VALUES ($1, 'bank', '4417', 'KKBK0000001', 'Member', $2, true) RETURNING id`, [u, `vault/${u}`]).then((r) => markBankVerified(admin, r.rows[0].id, t));   // KYC-1b (0255)
   };
   const staff = (u: string, code: string, t = tA) => admin.query(
     `INSERT INTO user_tenant_roles (user_id, tenant_id, role_id, is_active, kyc_status) SELECT $1, $2, id, true, 'none' FROM roles WHERE code = $3`, [u, t, code]);

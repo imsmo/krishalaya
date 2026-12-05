@@ -7,9 +7,11 @@ import { Injectable } from '@nestjs/common';
 import { validateEnv, Env } from './env.validation';
 import { publicSecretProblems } from './known-public-secrets.generated';
 
-/** PC-56 KYC-1a (E-1): the eKYC provider kinds production may boot with. `none` = eKYC not offered (no URL, no key). KYC-1b adds the
- *  vendor's own code here together with its adapter; anything else is refused at boot by name. */
-export const PRODUCTION_EKYC_KINDS = ['none'] as const;
+/** PC-56 KYC-1a (E-1) / KYC-1b (E-2): the eKYC provider kinds production may boot with — registered BY NAME. `none` = eKYC not offered
+ *  (no URL, no key). `karza` / `digio` = the recorded vendors, whose adapters AWAIT THE CONTRACT (D-12: no public spec, no invented
+ *  endpoint) — they boot (with URL + strong key) and every route refuses EKYC_NOT_OFFERED {reason: awaiting_contract}. Anything else
+ *  (sandbox, fake, the old generic `http`, a typo) is refused at boot by name. Mirrors gateway/ekyc-vendor.registry.ts. */
+export const PRODUCTION_EKYC_KINDS = ['none', 'karza', 'digio'] as const;
 
 /** The raw environment as strings (process.env, or a test's object) — for the published-secret check. */
 function stringEnv(raw: Record<string, unknown>): Record<string, string | undefined> {
@@ -162,13 +164,19 @@ export class AppConfig {
     // eKYC route refuses EKYC_NOT_OFFERED. The generic `http` adapter (an invented /v1/ekyc/* contract no vendor speaks) is gone, and a
     // vendor kind with no adapter in this build (karza, digio, … arrive in KYC-1b) is refused by name instead of binding a fake.
     const ekycKind = (env.EKYC_PROVIDER_KIND ?? 'sandbox').toLowerCase();
-    if (ekycKind === 'sandbox') p.push('EKYC_PROVIDER_KIND must be a real provider (or none — eKYC not offered) in production — the sandbox accepts a fixed test OTP');
+    if (ekycKind === 'sandbox') p.push('EKYC_PROVIDER_KIND must be a real provider (or none — eKYC not offered) in production — the sandbox is a dev/test fake');
+    else if (ekycKind === 'fake') p.push('EKYC_PROVIDER_KIND=fake is the made-up dev/test vendor (no real vendor speaks it) — never in production');
+    else if (!(PRODUCTION_EKYC_KINDS as readonly string[]).includes(ekycKind)) p.push(`EKYC_PROVIDER_KIND '${ekycKind}' has no vendor adapter in this build — registered kinds: ${PRODUCTION_EKYC_KINDS.join(', ')} (none = eKYC not offered)`);
     if (ekycKind !== 'sandbox' && ekycKind !== 'none' && (!env.EKYC_PROVIDER_URL || weak16(env.EKYC_PROVIDER_API_KEY))) p.push('EKYC_PROVIDER_URL + strong EKYC_PROVIDER_API_KEY required when a real EKYC_PROVIDER_KIND is set');
-    if (ekycKind !== 'sandbox' && !(PRODUCTION_EKYC_KINDS as readonly string[]).includes(ekycKind)) p.push(`EKYC_PROVIDER_KIND '${ekycKind}' has no vendor adapter in this build (KYC-1b adds one) — set EKYC_PROVIDER_KIND=none (eKYC not offered)`);
 
     // --- bank fund-account tokeniser (P1-16): the sandbox returns a fake vault ref — it must NEVER run in production.
     if ((env.BANK_VAULT_KIND ?? 'sandbox') === 'sandbox') p.push('BANK_VAULT_KIND must be a real tokeniser (razorpayx) in production — the sandbox returns a fake vault ref');
     if (env.BANK_VAULT_KIND === 'razorpayx' && (!env.RAZORPAYX_KEY_ID || weak16(env.RAZORPAYX_KEY_SECRET))) p.push('RAZORPAYX_KEY_ID + strong RAZORPAYX_KEY_SECRET required when BANK_VAULT_KIND=razorpayx');
+    // PC-56 KYC-1b (E-6): `kyc_bank_validation` is a database switch an operator can turn ON without a deploy, so with RazorpayX the ₹1
+    // check is always reachable: it debits the platform's SOURCE account (RAZORPAYX_ACCOUNT_NUMBER — never the payee's) and its result
+    // arrives on the signed RazorpayX webhook (RAZORPAYX_WEBHOOK_SECRET). Both are already needed for payouts; refuse to boot without them.
+    if (env.BANK_VAULT_KIND === 'razorpayx' && !/^[0-9A-Za-z]{6,30}$/.test(env.RAZORPAYX_ACCOUNT_NUMBER ?? '')) p.push('RAZORPAYX_ACCOUNT_NUMBER (the platform\'s RazorpayX source account — the ₹1 bank check and payouts debit it) required when BANK_VAULT_KIND=razorpayx');
+    if (env.BANK_VAULT_KIND === 'razorpayx' && weak16(env.RAZORPAYX_WEBHOOK_SECRET)) p.push('RAZORPAYX_WEBHOOK_SECRET (strong; verifies the ₹1 bank-check and payout webhooks) required when BANK_VAULT_KIND=razorpayx — kyc_bank_validation can be ON without a deploy');
 
     // --- outbox relay (KV-BL-063): must run as kv_relay (BYPASSRLS), never localhost/kv_app/weak ---
     if (env.RELAY_ENABLED !== 'false') {
@@ -510,6 +518,8 @@ export class AppConfig {
       kind: (this.env.EKYC_PROVIDER_KIND || 'sandbox').toLowerCase(),   // 'sandbox' (dev/test) | 'none' (not offered) — KYC-1a
       baseUrl: this.env.EKYC_PROVIDER_URL || '',
       apiKey: this.env.EKYC_PROVIDER_API_KEY || '',
+      // PC-56 KYC-1b: the HMAC secret the dev/test FAKE vendor signs its callbacks with (a real vendor's scheme comes with its adapter)
+      callbackSecret: this.env.EKYC_CALLBACK_SECRET || '',
     };
   }
   get bankVault() {
@@ -520,6 +530,8 @@ export class AppConfig {
       baseUrl: this.env.RAZORPAYX_BASE_URL ?? undefined,
       keyId: this.env.RAZORPAYX_KEY_ID,
       keySecret: this.env.RAZORPAYX_KEY_SECRET,
+      // PC-56 KYC-1b (E-3): the ₹1 check debits the platform's SOURCE account (documented: `account_number` is not the payee's)
+      accountNumber: this.env.RAZORPAYX_ACCOUNT_NUMBER,
     };
   }
   get weather() {

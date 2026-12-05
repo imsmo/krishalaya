@@ -18,7 +18,7 @@ import { Button, OtpInput, EmptyState, Icon, color, font, space, radius, shadow 
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';
 import { useSecureScreen } from '../../../core/security';
-import { verifyAadhaarEkyc } from '../../../features/kyc/kyc.api';
+import { completeAadhaarEkyc, DIGILOCKER_IN_APP_BUILT } from '../../../features/kyc/kyc.api';
 import { resendSecondsRemaining } from '../../../core/auth/otp.helpers';
 import { isolate } from '../../../core/i18n/bidi';
 
@@ -47,6 +47,8 @@ export default function VerifyAadhaarOtp() {
   }, [sentAt]);
 
   if (!enabled) return <SafeAreaView style={styles.safe}><View style={styles.body}><EmptyState title={t('kyc.unavailable')} /></View></SafeAreaView>;
+  // PC-56 KYC-1b (D-6): no Aadhaar OTP passes through the app any more; the DigiLocker return step is K1-B21 — not offered until built.
+  if (!DIGILOCKER_IN_APP_BUILT) return <SafeAreaView style={styles.safe}><View style={styles.body}><EmptyState title={t('kycAadhaar.notOffered.title')} message={t('kycAadhaar.notOffered.body')} /></View></SafeAreaView>;
   // Guard: without a session there's nothing to verify — send the user back to start honestly (no fake flow).
   if (!sessionId) return <SafeAreaView style={styles.safe}><View style={styles.body}><EmptyState title={t('kycOtp.noSession')} actionLabel={t('kycOtp.restart')} onAction={() => router.replace('/(farmer)/kyc/aadhaar')} /></View></SafeAreaView>;
 
@@ -54,7 +56,7 @@ export default function VerifyAadhaarOtp() {
     if (value.length !== 6 || busy) return;
     setBusy(true); setError(undefined);
     try {
-      await verifyAadhaarEkyc(sessionId, value);
+      await completeAadhaarEkyc(sessionId);   // the server fetches the result itself — the typed value is not sent
       router.replace('/(farmer)/kyc');
     } catch (e) {
       const status = e instanceof SdkError ? e.status : 0;

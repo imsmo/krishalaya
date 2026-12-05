@@ -136,7 +136,8 @@ export class EkycTooManyAttemptsError extends DomainError {
 // --- PC-56 KYC-1a · every eKYC refusal by name (i18n `error.<CODE>` in core/i18n/locales en/hi/gu) ---
 /** E-1 · eKYC is not offered: no vendor is configured (`no_provider`) or the founder's switch `kyc_ekyc` is OFF (`switched_off`).
  *  Refused BEFORE a session, an outbox row, a counter tick or a provider call exists. */
-export type EkycNotOfferedReason = 'no_provider' | 'switched_off';
+/** PC-56 KYC-1b (D-12): `awaiting_contract` — the configured vendor (karza / digio) has no adapter until its contract docs arrive. */
+export type EkycNotOfferedReason = 'no_provider' | 'switched_off' | 'awaiting_contract';
 export class EkycNotOfferedError extends DomainError {
   constructor(reason: EkycNotOfferedReason) { super('EKYC_NOT_OFFERED', 'Identity verification through a provider is not offered yet. Your cooperative can check your documents instead.', 503, { reason }); }
 }
@@ -172,6 +173,31 @@ export class BusinessKycReviewRefusedError extends DomainError {
   constructor(readonly refusals: BusinessKycReviewRefusal[]) {
     super('BUSINESS_KYC_REVIEW_REFUSED', `refused: ${refusals.join(', ')}`, 422, { refusals });
   }
+}
+// --- PC-56 KYC-1b · the vendor doors, every refusal by name (i18n `error.<CODE>` in core/i18n/locales en/hi/gu) ---
+/** D-6 · the KYC-1a Aadhaar-number + OTP route is retired: Aadhaar goes only through DigiLocker; PAN / GSTIN have their own checks. */
+export class EkycFlowRetiredError extends DomainError {
+  constructor() { super('EKYC_FLOW_RETIRED', 'Aadhaar is checked only through DigiLocker now. No Aadhaar number or OTP is taken by the app.', 410, { use: ['POST /v1/kyc/ekyc/start', 'POST /v1/kyc/ekyc/pan', 'POST /v1/kyc/ekyc/gstin'] }); }
+}
+/** E-1 · a vendor callback whose signature does not verify — nothing is looked up, nothing changes. */
+export class IdentityCallbackRefusedError extends DomainError {
+  constructor(reason: 'signature' | 'unparseable' | 'unknown_session') { super('IDENTITY_CALLBACK_REFUSED', 'identity callback refused', reason === 'unknown_session' ? 404 : 403, { reason }); }
+}
+/** E-1 · a GSTIN whose check character (mod-36) is wrong — refused before anything is counted or sent. */
+export class GstinChecksumError extends DomainError {
+  constructor() { super('GSTIN_CHECKSUM_INVALID', 'That GSTIN is not valid (its last character does not check out). Nothing was sent.', 422); }
+}
+/** E-4 · the account has not passed the ₹1 check AND the name rule — no money moves to it. `reason` says why, plainly. */
+export type BankNotVerifiedReason = 'switched_off' | 'not_checked' | 'in_progress' | 'name_mismatch' | 'failed' | 'invalid' | 'rejected';
+export class BankNotVerifiedError extends DomainError {
+  constructor(reason: BankNotVerifiedReason) { super('BANK_NOT_VERIFIED', 'This bank account is not verified yet, so no money can be sent to it.', 409, { reason }); }
+}
+/** D-13 · a decision on a name mismatch refused — every refusal at once (second person, a mismatch to decide, a written reason). */
+export class BankValidationReviewRefusedError extends DomainError {
+  constructor(readonly refusals: string[]) { super('BANK_VALIDATION_REVIEW_REFUSED', `refused: ${refusals.join(', ')}`, 422, { refusals }); }
+}
+export class BankValidationNotFoundError extends DomainError {
+  constructor(id: string) { super('BANK_VALIDATION_NOT_FOUND', `bank check ${id} not found`, 404, { id }); }
 }
 export class IllegalEkycTransitionError extends DomainError {
   constructor(from: string, to: string) { super('EKYC_ILLEGAL_TRANSITION', `Cannot move eKYC session ${from}→${to}`, 409, { from, to }); }

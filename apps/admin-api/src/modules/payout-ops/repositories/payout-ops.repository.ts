@@ -172,7 +172,7 @@ export class PayoutOpsRepository {
   async preflightSubjects(batchId: string, limit = 5_000): Promise<PreflightSubject[]> {
     const r = await this.db.query(
       `SELECT p.id, p.user_id, p.amount_minor::text AS amount_minor, p.status,
-              (ba.penny_verified_at IS NOT NULL) AS bank_verified,
+              (kv_bank_account_verified(ba.penny_verified_at, ba.penny_name_result)) AS bank_verified,
               ba.account_last4,
               (SELECT bool_or(utr.kyc_status = 'verified')
                  FROM user_tenant_roles utr

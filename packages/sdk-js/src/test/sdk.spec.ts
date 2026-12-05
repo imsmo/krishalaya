@@ -699,23 +699,36 @@ describe('HttpClient via resources', () => {
     expect(page.nextCursor).toBe('c2');
   });
 
-  it('kyc.startEkyc / verifyEkyc POST the eKYC paths with an Idempotency-Key; only masked values returned', async () => {
-    const { fn, calls } = fakeFetch(() => ({ body: { data: { id: 's1', docType: 'aadhaar', maskedId: 'XXXXXXXX0019', otpRequired: true } } }));
+  // PC-56 KYC-1b (D-6): DigiLocker-shaped — start sends NO number and gets the consent URL; the server's own fetch is `completeEkyc`;
+  // PAN / GSTIN are one keyed call each. (The KYC-1a OTP `verifyEkyc` is gone: its route answers 410 EKYC_FLOW_RETIRED.)
+  it('kyc.startEkyc / completeEkyc / checkPan / checkGstin POST the eKYC paths; only masked values returned', async () => {
+    const { fn, calls } = fakeFetch(() => ({ body: { data: { id: 's1', docType: 'aadhaar', status: 'redirected', redirectUrl: 'https://vendor.invalid/consent', maskedId: null, nameMatch: null } } }));
     const c = createClient({ ...base, fetchImpl: fn, getToken: () => 'tok' });
-    const started = await c.kyc.startEkyc({ docType: 'aadhaar', idNumber: '999999990019' }, 'idem-ek-1');
+    const started = await c.kyc.startEkyc({ docType: 'aadhaar' }, 'idem-ek-1');
     expect(calls[0].url).toBe('https://api.test/v1/kyc/ekyc/start');
     expect(calls[0].init.method).toBe('POST');
     expect((calls[0].init.headers as Record<string, string>)['idempotency-key']).toBe('idem-ek-1');
-    expect(started.maskedId).toBe('XXXXXXXX0019');
-    // the raw id must never appear in the response surface
-    expect(JSON.stringify(started)).not.toContain('999999990019');
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ docType: 'aadhaar' });
+    expect([started.status, started.redirectUrl]).toEqual(['redirected', 'https://vendor.invalid/consent']);
 
     const { fn: fn2, calls: calls2 } = fakeFetch(() => ({ body: { data: { id: 's1', status: 'verified', docType: 'aadhaar', maskedId: 'XXXXXXXX0019', nameMatch: true } } }));
     const c2 = createClient({ ...base, fetchImpl: fn2, getToken: () => 'tok' });
-    const v = await c2.kyc.verifyEkyc({ sessionId: 's1', otp: '123456' }, 'idem-ek-2');
-    expect(calls2[0].url).toBe('https://api.test/v1/kyc/ekyc/verify');
+    const v = await c2.kyc.completeEkyc('s1');
+    expect(calls2[0].url).toBe('https://api.test/v1/kyc/ekyc/sessions/s1/complete');
     expect(calls2[0].init.method).toBe('POST');
-    expect(v.status).toBe('verified');
+    expect([v.status, v.maskedId]).toEqual(['verified', 'XXXXXXXX0019']);
+    await c2.kyc.checkPan({ pan: 'ABCDE1234F' }, 'idem-pan-1');
+    await c2.kyc.checkGstin({ gstin: '24ABCDE1234F1Z6' }, 'idem-gst-1');
+    expect(calls2.slice(1).map((x) => [x.url, (x.init.headers as Record<string, string>)['idempotency-key']])).toEqual([
+      ['https://api.test/v1/kyc/ekyc/pan', 'idem-pan-1'], ['https://api.test/v1/kyc/ekyc/gstin', 'idem-gst-1']]);
+  });
+
+  it('KYC-1b · bankAccounts.check POSTs the ₹1-check path with an Idempotency-Key', async () => {
+    const { fn, calls } = fakeFetch(() => ({ body: { data: { validationId: null, status: 'not_started', gate: { verified: false, code: 'BANK_NOT_VERIFIED', reason: 'switched_off' } } } }));
+    const c = createClient({ ...base, fetchImpl: fn, getToken: () => 'tok' });
+    const r = await c.bankAccounts.check('ba1', 'idem-chk-1');
+    expect([calls[0].url, calls[0].init.method, (calls[0].init.headers as Record<string, string>)['idempotency-key']]).toEqual(['https://api.test/v1/bank-accounts/ba1/check', 'POST', 'idem-chk-1']);
+    expect(r).toMatchObject({ gate: { code: 'BANK_NOT_VERIFIED', reason: 'switched_off' } });
   });
 
   it('payments.createIntent POSTs with Idempotency-Key; devCompleteSandbox POSTs the dev-complete path (no Idempotency-Key needed)', async () => {
@@ -1432,11 +1445,11 @@ describe('HttpClient via resources', () => {
     const c = createClient({ ...base, fetchImpl: fn, getToken: () => 'tok' });
     await c.bankAccounts.add({ accountKind: 'upi', upiId: 'farm@okaxis', isPrimary: true }, 'idem-upi-1');
     await c.bankAccounts.addFull({ accountNumber: '000111222333', ifsc: 'HDFC0001234', holderName: 'Test Holder' }, 'idem-bank-2');
-    await c.kyc.startEkyc({ docType: 'aadhaar', idNumber: '999999990019' }, 'idem-ek-2');
+    await c.kyc.startEkyc({ docType: 'aadhaar' }, 'idem-ek-2');
     expect(calls[0].url).toBe('https://api.test/v1/bank-accounts');
     expect(JSON.parse(String(calls[0].init.body))).toEqual({ accountKind: 'upi', upiId: 'farm@okaxis', isPrimary: true });
     expect(Object.keys(JSON.parse(String(calls[1].init.body))).sort()).toEqual(['accountNumber', 'holderName', 'ifsc']);
-    expect(Object.keys(JSON.parse(String(calls[2].init.body))).sort()).toEqual(['docType', 'idNumber']);
+    expect(Object.keys(JSON.parse(String(calls[2].init.body))).sort()).toEqual(['docType']);   // KYC-1b (D-6): no Aadhaar number either
   });
 
   it('ambassadors.createListingOnBehalf POSTs the on-behalf path with an idempotency key (P1-16)', async () => {

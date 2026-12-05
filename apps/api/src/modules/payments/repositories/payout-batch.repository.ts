@@ -202,7 +202,7 @@ export class PayoutBatchRepository {
       bank_verified: boolean; wallet_frozen: boolean; roles: unknown;
     }>(
       `SELECT p.id::text AS payout_id, p.user_id::text AS user_id, lv.code AS purpose_code,
-              (ba.penny_verified_at IS NOT NULL) AS bank_verified,
+              (kv_bank_account_verified(ba.penny_verified_at, ba.penny_name_result)) AS bank_verified,
               COALESCE(EXISTS (SELECT 1 FROM wallet_accounts wa
                                 WHERE wa.owner_kind='user' AND wa.owner_user_id = p.user_id AND wa.is_frozen = true), false) AS wallet_frozen,
               COALESCE((
@@ -257,7 +257,7 @@ export class PayoutBatchRepository {
               p.reference_id::text AS reference_id, p.amount_minor::text AS amount_minor, p.currency_code,
               p.status::text AS status, p.priority, p.failure_code, p.failure_reason,
               p.auto_attempts, p.next_retry_at, ba.account_last4 AS bank_last4,
-              (ba.penny_verified_at IS NOT NULL) AS bank_verified,
+              (kv_bank_account_verified(ba.penny_verified_at, ba.penny_name_result)) AS bank_verified,
               u.full_name AS payee_name, u.phone AS payee_phone, p.batch_id::text AS batch_id, p.created_at
          FROM payouts p
          LEFT JOIN bank_accounts ba ON ba.id = p.bank_account_id

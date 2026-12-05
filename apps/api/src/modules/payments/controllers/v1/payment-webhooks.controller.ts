@@ -10,6 +10,7 @@ import { BadRequestError } from '../../../../shared/errors/app-error';
 import { PaymentService } from '../../services/payment.service';
 import { RazorpayPayoutWebhookHandler } from '../../events/handlers/razorpay-webhook.handler';
 import { INBOUND_WEBHOOK_SINK, InboundWebhookSink } from '../../../../core/webhooks/inbound-webhook.recorder';
+import { redactRazorpayxForReceipt } from '../../../../core/webhooks/razorpayx-event.registry';
 
 // Razorpay sends 'x-razorpay-signature'; the sandbox uses 'x-webhook-signature'. Accept either.
 function signatureOf(req: Request): string {
@@ -92,8 +93,10 @@ export class PaymentWebhooksController {
     const raw = req.rawBody ? req.rawBody.toString('utf8') : JSON.stringify(req.body ?? {});
     if (!raw) throw new BadRequestError('empty webhook body');
     // The payout leg gets the same receipt: this is the callback that says money LEFT, and it had no record either.
+    // PC-56 KYC-1b: the ₹1 bank-check events carry the bank's registered name — the receipt stores them REDACTED (the signature is
+    // still verified over the true raw body below).
     const receipt = await this.receipts.record({
-      providerCode: provider, eventType: eventTypeOf(req), raw,
+      providerCode: provider, eventType: eventTypeOf(req), raw: redactRazorpayxForReceipt(raw),
       sourceIp: req.ip ?? null, requestId: requestIdOf(req), providerEventId: eventIdOf(req) || null,
     });
     try {

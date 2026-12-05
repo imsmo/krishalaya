@@ -24,6 +24,15 @@ import { MediaModule } from '../../core/media/media.module';
 import { AddressesController } from './controllers/v1/addresses.controller';
 import { BankAccountsController } from './controllers/v1/bank-accounts.controller';
 import { ConsentsController } from './controllers/v1/consents.controller';
+// PC-56 KYC-1b · the identity vendor's callback (hint only), the ₹1 bank check, its name-mismatch desk and its poll fallback.
+import { IdentityCallbacksController } from './controllers/v1/identity-callbacks.controller';
+import { BankChecksDeskController } from './controllers/v1/bank-checks-desk.controller';
+import { fundAccountValidatorProvider } from './gateway/fund-account-validation.provider';
+import { BankValidationRepository } from './repositories/bank-validation.repository';
+import { BankValidationService } from './services/bank-validation.service';
+import { BankValidationPollJob } from './jobs/bank-validation-poll.job';
+import { FAV_WEBHOOK_EVENTS, favWebhookDelegate } from './events/handlers/fund-account-validation.webhook';
+import { RAZORPAYX_EVENT_REGISTRY, RazorpayxEventRegistry } from '../../core/webhooks/razorpayx-event.registry';
 
 // Services
 import { AuthService } from './services/auth.service';
@@ -113,13 +122,15 @@ import { DATASET_REGISTRY, DatasetRegistry } from '../../core/exports-plane/data
   // reaches back into identity's AuthService (see the note below), so the two are mutually dependent.
   imports: [forwardRef(() => TenancyModule), MediaModule],   // PC-56 TENANT-9a: the reveal mints core/media's signed read
   controllers: [AuthController, UsersController, RolesController, OnboardingController, KycController, KycDeskController, AddressesController, BankAccountsController, ConsentsController, PrivacyController, MemberRosterController, DesksController,
-    KycQueueController, MeSecurityController, TeamController],
+    KycQueueController, MeSecurityController, TeamController, IdentityCallbacksController, BankChecksDeskController],
   providers: [
     AuthService, UserService, UserTenantRoleService, OnboardingService, RoleService, PermissionService,
     KycDocumentService, EkycService, BusinessKycService, AddressService, BankAccountService, ConsentService, SessionService, PrivacyService, ChangePhoneService,
     ekycProviderProvider,
     KycSpendService, { provide: KYC_SPEND_GATE, useExisting: KycSpendService },   // PC-56 KYC-1a (D-2, E-10)
     fundAccountTokeniserProvider,
+    fundAccountValidatorProvider, BankValidationRepository, BankValidationService,   // PC-56 KYC-1b (E-3)
+    { provide: BankValidationPollJob, inject: [BankValidationService], useFactory: (s: BankValidationService) => new BankValidationPollJob(5 * 60_000, s) },
     MemberRosterReadModel, MemberDetailReadModel, MemberPiiService,
     MemberSuspensionService, MemberSuspensionRepository,
     Farmer360Service, Farmer360ReadModel,
@@ -181,6 +192,9 @@ export class IdentityModule implements OnModuleInit {
     @Inject(SMS_SENDER) private readonly sms: SmsSender,
     @Inject(DATASET_REGISTRY) private readonly datasets: DatasetRegistry,
     private readonly dpdpPersonDataset: DpdpPersonDataset,
+    private readonly bankValidationPoll: BankValidationPollJob,
+    private readonly bankValidation: BankValidationService,
+    @Inject(RAZORPAYX_EVENT_REGISTRY) private readonly razorpayxEvents: RazorpayxEventRegistry,
   ) {}
   onModuleInit(): void {
     // per-job env gate (KYC_EXPIRY_JOB_ENABLED), independent of the runner-wide JOBS_ENABLED kill-switch
@@ -203,5 +217,11 @@ export class IdentityModule implements OnModuleInit {
     // PC-56 DPDP-1: the DPDP erasure executor (identity.erasure_ready) — registered unconditionally: a statutory right has no
     // kill-switch (0214/0223 precedent). All its table work is behind migration 0245's SECURITY DEFINER wall (kv_relay: EXECUTE only).
     this.outboxHandlers.register(new ErasureReadyHandler());
+    // PC-56 KYC-1b (E-3): the ₹1 check's webhook rides the ONE signed RazorpayX path (payments verifies, identity applies), and a
+    // check no webhook answered is fetched by id after `kyc.bank_validation.poll_after_minutes` (registered unconditionally; with the
+    // `kyc_bank_validation` switch OFF nothing is ever `created`, so the sweep finds nothing).
+    const delegate = favWebhookDelegate(this.bankValidation);
+    for (const e of FAV_WEBHOOK_EVENTS) this.razorpayxEvents.register(e, delegate);
+    this.jobRegistry.register(this.bankValidationPoll);
   }
 }

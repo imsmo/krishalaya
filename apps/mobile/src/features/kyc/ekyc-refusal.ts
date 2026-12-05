@@ -6,7 +6,7 @@ import { SdkError } from '@krishalaya/sdk-js';
 /** The server's typed refusal → the sentence shown (PC-56 KYC-1a). Pure. */
 export function ekycErrorKey(e: unknown): string {
   if (e instanceof SdkError) {
-    if (e.code === 'EKYC_NOT_OFFERED') return 'kycAadhaar.notOffered.title';
+    if (e.code === 'EKYC_NOT_OFFERED' || e.code === 'EKYC_FLOW_RETIRED') return 'kycAadhaar.notOffered.title';   // KYC-1b: the OTP flow is retired
     if (e.code === 'EKYC_CONSENT_REQUIRED') return 'kycAadhaar.consent.required';
     if (e.code === 'EKYC_DAILY_LIMIT' || e.status === 429) return 'kycAadhaar.tooMany';
     if (e.isValidation || e.status === 422) return 'kycAadhaar.invalid';

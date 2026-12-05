@@ -31,20 +31,23 @@ export async function submitKyc(input: { docTypeId: string; mediaId: string; rol
   return apiClient().kyc.submit(input, newId());
 }
 
-/** Begin Aadhaar eKYC (screen 72). The RAW Aadhaar number is sent ONLY here; the server validates it, hands it to
- * the licensed verification provider, and persists ONLY a masked value (last four) + session ref (§4/DPDP — we never
- * store/log the raw id). PC-56 KYC-1a: the server needs a granted `kyc_identity_verification` consent first and matches
- * against the name ON FILE (the app sends none). Idempotent (Law 3). Throws so the screen can show a precise message. */
-export async function startAadhaarEkyc(idNumber: string): Promise<EkycStartResult> {
-  return apiClient().kyc.startEkyc({ docType: 'aadhaar', idNumber }, newId());
+/** PC-56 KYC-1b (D-6): Aadhaar is checked ONLY through DigiLocker — no Aadhaar number and no OTP pass through the app; the server
+ * returns the vendor's consent URL and then fetches the result itself. The in-app DigiLocker hand-off (open the URL, come back,
+ * `completeAadhaarEkyc`) is NOT built yet (K1-B21): until it is, screens 72/73 show "not offered" whatever the `kyc_ekyc` flag says,
+ * and collect nothing. */
+export const DIGILOCKER_IN_APP_BUILT = false;
+
+/** Begin an Aadhaar check (DigiLocker-shaped): sends the document type only. Idempotent (Law 3). Needs the KYC consent first. */
+export async function startAadhaarEkyc(): Promise<EkycStartResult> {
+  return apiClient().kyc.startEkyc({ docType: 'aadhaar' }, newId());
 }
 
 /** The consent purpose an identity check runs under (0254). Granted on screen 72 BEFORE the number is sent. */
 export const KYC_CONSENT_PURPOSE = 'kyc_identity_verification';
 
-/** Submit the OTP for an eKYC session (screen 73). Idempotent. On success the credential is tokenised server-side. */
-export async function verifyAadhaarEkyc(sessionId: string, otp: string): Promise<EkycVerifyResult> {
-  return apiClient().kyc.verifyEkyc({ sessionId, otp }, newId());
+/** Back from DigiLocker: ask the server to fetch the result itself (no OTP is sent — there is none through the app). */
+export async function completeAadhaarEkyc(sessionId: string): Promise<EkycVerifyResult> {
+  return apiClient().kyc.completeEkyc(sessionId);
 }
 
 // --- Business KYC (screen 133, P0-5). The RAW gstin/pan are sent ONCE on submit; the server masks them and only

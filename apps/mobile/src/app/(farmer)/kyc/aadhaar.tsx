@@ -20,7 +20,7 @@ import { Button, Card, EmptyState, Input, ScreenScaffold, Toggle, color, font, s
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';
 import { useSecureScreen } from '../../../core/security/screen-guard';
-import { startAadhaarEkyc, KYC_CONSENT_PURPOSE } from '../../../features/kyc/kyc.api';
+import { startAadhaarEkyc, KYC_CONSENT_PURPOSE, DIGILOCKER_IN_APP_BUILT } from '../../../features/kyc/kyc.api';
 import { setConsent } from '../../../features/system/system.api';
 import { ekycErrorKey } from '../../../features/kyc/ekyc-refusal';
 import { normalizeAadhaar, formatAadhaar, isAadhaarComplete, isValidAadhaar, maskAadhaar } from '../../../features/kyc/aadhaar';
@@ -41,7 +41,9 @@ export default function VerifyAadhaar() {
 
   if (!enabled) return <ScreenScaffold title={t('kycAadhaar.title')}><EmptyState title={t('kyc.unavailable')} /></ScreenScaffold>;
   // PC-56 KYC-1a (E-1): eKYC not offered — say so, collect nothing.
-  if (!offered) return <ScreenScaffold title={t('kycAadhaar.title')}><EmptyState title={t('kycAadhaar.notOffered.title')} message={t('kycAadhaar.notOffered.body')} /></ScreenScaffold>;
+  // PC-56 KYC-1b (D-6): the typed-number + OTP flow is retired server-side (EKYC_FLOW_RETIRED); the DigiLocker hand-off is K1-B21 —
+  // until it is built the screen says "not offered" even with the flag ON, and collects nothing.
+  if (!offered || !DIGILOCKER_IN_APP_BUILT) return <ScreenScaffold title={t('kycAadhaar.title')}><EmptyState title={t('kycAadhaar.notOffered.title')} message={t('kycAadhaar.notOffered.body')} /></ScreenScaffold>;
 
   const complete = isAadhaarComplete(digits);
 
@@ -54,10 +56,10 @@ export default function VerifyAadhaar() {
       const c = await setConsent(KYC_CONSENT_PURPOSE, true);
       if (!c.ok) { setError(t('kycAadhaar.failed')); return; }
       const masked = maskAadhaar(digits); // derive the mask BEFORE we clear the raw value
-      const res = await startAadhaarEkyc(normalizeAadhaar(digits)); // raw sent ONLY here; never logged/persisted
+      const res = await startAadhaarEkyc(); // KYC-1b: the number never leaves the phone (DigiLocker-shaped start)
       setDigits(''); // clear the raw number from state as soon as it's handed off (§4)
       // On to the OTP step (screen 73). We forward only the session id + a MASKED reference — never the raw number.
-      router.push({ pathname: '/(farmer)/kyc/verify-otp', params: { sessionId: res.id, masked: res.maskedId || masked } });
+      router.push({ pathname: '/(farmer)/kyc/verify-otp', params: { sessionId: res.id, masked } });
     } catch (e) {
       setError(t(ekycErrorKey(e)));
     } finally { setBusy(false); }

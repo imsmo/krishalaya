@@ -1,5 +1,5 @@
 // modules/identity/controllers/v1/kyc.controller.ts · KYC submission (self) + review (admin).
-import { Controller, Get, Headers, Param, Post, Query, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Headers, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
 import { Inject } from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthGuard } from '../../../../core/auth/auth.guard';
@@ -27,7 +27,7 @@ const decodeReviewCursor = (c?: string) => decodeKeyset(c, UUID_RE);
 import { EkycService } from '../../services/ekyc.service';
 import { BusinessKycService } from '../../services/business-kyc.service';
 import { SubmitKycSchema, SubmitKycDto, ReviewKycSchema, ReviewKycDto } from '../../dto/create-kyc-document.dto';
-import { StartEkycSchema, StartEkycDto, VerifyEkycSchema, VerifyEkycDto } from '../../dto/ekyc.dto';
+import { StartEkycSchema, StartEkycDto, PanCheckSchema, PanCheckDto, GstinCheckSchema, GstinCheckDto } from '../../dto/ekyc.dto';
 import { SubmitBusinessKycSchema, SubmitBusinessKycDto, ReviewBusinessKycSchema, ReviewBusinessKycDto } from '../../dto/submit-business-kyc.dto';
 import { IdentityPermissions } from '../../policies/identity.policies';
 
@@ -42,8 +42,8 @@ const actorOf = (ctx: RequestContext, req: Request) => ({ userId: ctx.userId, pe
 export class KycController {
   constructor(private readonly kyc: KycDocumentService, private readonly ekyc: EkycService, private readonly business: BusinessKycService, @Inject(IDEMPOTENCY_SERVICE) private readonly idem: IdempotencyService) {}
 
-  // --- eKYC (Aadhaar/PAN provider verification). Static paths declared BEFORE the bare @Get()/`:id`. ---
-  // The RAW id is accepted in the body, validated, sent to the provider, then discarded — only masked + ref persist.
+  // --- eKYC through the vendor-neutral port (PC-56 KYC-1b). Static paths declared BEFORE the bare @Get()/`:id`. ---
+  // Aadhaar: DigiLocker only — start returns where to send the person; the server fetches the result itself (callback or complete).
   @Post('ekyc/start')
   async ekycStart(@CurrentContext() ctx: RequestContext, @Headers('idempotency-key') key: string, @ZodBody(StartEkycSchema) dto: StartEkycDto) {
     if (!key) throw new BadRequestError('Idempotency-Key header required');
@@ -51,10 +51,29 @@ export class KycController {
     return { data };
   }
 
+  /** RETIRED (D-6): the Aadhaar OTP never passes through the app — 410 EKYC_FLOW_RETIRED, the body is not read. */
   @Post('ekyc/verify')
-  async ekycVerify(@CurrentContext() ctx: RequestContext, @Headers('idempotency-key') key: string, @ZodBody(VerifyEkycSchema) dto: VerifyEkycDto) {
+  async ekycVerify() {
+    return this.ekyc.verify();
+  }
+
+  /** The person's app, back from the vendor's consent screen: the server fetches the result itself. */
+  @Post('ekyc/sessions/:id/complete')
+  async ekycComplete(@CurrentContext() ctx: RequestContext, @Param('id', new ParseUUIDPipe()) id: string) {
+    return { data: await this.ekyc.complete(ctx.tenantId, ctx.userId, id) };
+  }
+
+  @Post('ekyc/pan')
+  async ekycPan(@CurrentContext() ctx: RequestContext, @Headers('idempotency-key') key: string, @ZodBody(PanCheckSchema) dto: PanCheckDto) {
     if (!key) throw new BadRequestError('Idempotency-Key header required');
-    const data = await this.idem.remember(key, ctx.userId, 'identity.ekyc.verify', () => this.ekyc.verify(ctx.tenantId, ctx.userId, dto));
+    const data = await this.idem.remember(key, ctx.userId, 'identity.ekyc.pan', () => this.ekyc.verifyPan(ctx.tenantId, ctx.userId, dto));
+    return { data };
+  }
+
+  @Post('ekyc/gstin')
+  async ekycGstin(@CurrentContext() ctx: RequestContext, @Headers('idempotency-key') key: string, @ZodBody(GstinCheckSchema) dto: GstinCheckDto) {
+    if (!key) throw new BadRequestError('Idempotency-Key header required');
+    const data = await this.idem.remember(key, ctx.userId, 'identity.ekyc.gstin', () => this.ekyc.verifyGstin(ctx.tenantId, ctx.userId, dto));
     return { data };
   }
 

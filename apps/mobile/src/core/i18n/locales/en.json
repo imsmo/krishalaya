@@ -1931,7 +1931,7 @@
   "kycBank.subtitle": "So we can send your earnings directly to your bank.",
   "kycBank.title": "Add Bank Account",
   "kycBank.checkTitle": "Account check:",
-  "kycBank.checkBody": "Your account is saved as not yet verified. When account checks start, we will deposit ₹1 into it to confirm it is yours — the ₹1 is yours to keep.",
+  "kycBank.checkBody": "Your account is saved as not yet verified. ₹1 will be deposited to check this account.",
   "kycBank.upiTitleTrue": "Use UPI instead",
   "kycBank.upiDescTrue": "Just enter your UPI ID. It is saved as not yet verified.",
   "kycBank.upiCtaTrue": "Add a UPI ID",

@@ -42,9 +42,9 @@ describe('KYC-1a · bank / UPI request shapes', () => {
 });
 
 describe('KYC-1a · eKYC start', () => {
-  it('sends the document type and number only — no name (matched server-side against the name on file)', async () => {
-    await startAadhaarEkyc('999999990019');
-    expect((mockStart.mock.calls[0] as unknown as [Record<string, unknown>])[0]).toEqual({ docType: 'aadhaar', idNumber: '999999990019' });
+  it('sends the document type only — no name (matched server-side against the name on file) and, since KYC-1b (D-6), no number', async () => {
+    await startAadhaarEkyc();
+    expect((mockStart.mock.calls[0] as unknown as [Record<string, unknown>])[0]).toEqual({ docType: 'aadhaar' });
   });
   it('the consent purpose granted before a start is the one 0254 seeds', () => {
     expect(KYC_CONSENT_PURPOSE).toBe('kyc_identity_verification');

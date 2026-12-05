@@ -24,6 +24,7 @@ import type { INestApplication } from '@nestjs/common';
 import { Pool } from 'pg';
 import { bootstrapE2EApp, mintToken } from '../../test/e2e/bootstrap';
 import { makeTenant } from '../../test/helpers/fixtures';
+import { markBankVerified } from '../../test/helpers/bank-verified';
 import { CACHE_SERVICE, CacheService } from '../core/cache/cache.service';
 import { OTP_SERVICE, OtpService } from '../core/auth/otp.service';
 
@@ -104,8 +105,8 @@ run('PC-56 PARTNER-4b · what a lender does not disburse: the partner realm refu
         ORDER BY lv.created_at, lv.id LIMIT 1 RETURNING id`, [P])).rows[0].id;
     for (const k of ['b1', 'b2', 'b3'] as const) {
       await admin.query(
-        `INSERT INTO bank_accounts (tenant_id, user_id, account_kind, account_last4, ifsc, holder_name, vault_ref, is_primary, penny_verified_at)
-         VALUES ($1, $2, 'bank', '0001', 'HDFC0000001', 'Fixture Holder', 'vault:fixture', true, now())`, [T, people[k].id]);
+        `INSERT INTO bank_accounts (tenant_id, user_id, account_kind, account_last4, ifsc, holder_name, vault_ref, is_primary)
+         VALUES ($1, $2, 'bank', '0001', 'HDFC0000001', 'Fixture Holder', 'vault:fixture', true) RETURNING id`, [T, people[k].id]).then((r) => markBankVerified(admin, r.rows[0].id, T));   // KYC-1b (0255)
     }
     // the consent the partner axis needs to see an application at all (0225's oracle)
     await approved('claimed', 'b1', '2200000');
@@ -357,8 +358,8 @@ run('PC-56 PARTNER-4b · what a lender does not disburse: the partner realm refu
     const B = (k: string) => people[`${k}_${sfx}`];
     for (const k of ['rA', 'rB', 'rS'] as const) {
       await admin.query(
-        `INSERT INTO bank_accounts (tenant_id, user_id, account_kind, account_last4, ifsc, holder_name, vault_ref, is_primary, penny_verified_at)
-         VALUES ($1, $2, 'bank', '0001', 'HDFC0000001', 'Fixture Holder', 'vault:fixture', true, now())`, [T, B(k).id]);
+        `INSERT INTO bank_accounts (tenant_id, user_id, account_kind, account_last4, ifsc, holder_name, vault_ref, is_primary)
+         VALUES ($1, $2, 'bank', '0001', 'HDFC0000001', 'Fixture Holder', 'vault:fixture', true) RETURNING id`, [T, B(k).id]).then((r) => markBankVerified(admin, r.rows[0].id, T));   // KYC-1b (0255)
     }
     /** An approved application with its own decision time (the candidate ORDER, `loan-disbursement.repository.ts:27`) and cooling-off. */
     const mk = async (borrowerKey: string, minor: string, decisionDays: number, coolingSql: string) => (await admin.query(

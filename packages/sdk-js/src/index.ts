@@ -117,7 +117,7 @@ export type { Page, ListingCard, ListingQuery, BoostTier, BoostWalletPayResult, 
   SupportTicket, TicketSeverity, TicketStatus, SupportThread, LandParcel, PrivacyRequest,
   OnboardRoleResult, ListingInquiry, ListingTrustDocument,
   WalletStatementFile, AutopayMandate, MandateExecution, SavedInstruments, SavedMandateInstrument, SavedBankInstrument,
-  BusinessType, BusinessKycStatus, EkycStartResult, EkycVerifyResult, ConsentRecord, DisputeMessage } from './types';
+  BusinessType, BusinessKycStatus, EkycStartResult, EkycVerifyResult, BankCheckView, ConsentRecord, DisputeMessage } from './types';
 // PC-56 HOTFIX-6 · B7: the consent answer, the address inputs and write answers, the buyer's message label, the call answer
 export type { ConsentGrantResult, AddressCreateInput, AddressUpdateInput, AddressWriteResult, AddressRemoveResult, MessageFrom, MaskedCallStarted } from './types';
 export { CONSENTS_PATH } from './resources/privacy';
