@@ -28,6 +28,8 @@ const gu: Record<string, string> = {
   'error.EKYC_CONSENT_REQUIRED': 'પહેલા ઓળખ-તપાસ સૂચના પર સંમતિ આપો. કંઈ મોકલાયું નથી.',
   'error.EKYC_DAILY_LIMIT': 'તમે દિવસમાં 3 વખત ઓળખ ચકાસણી શરૂ કરી શકો છો. કૃપા કરી કાલે ફરી પ્રયાસ કરો.',
   'error.KYC_PRICE_UNSET': 'આ તપાસ હજી ચાલી શકતી નથી: તેની કિંમત નક્કી થઈ નથી. કંઈ મોકલાયું નથી.',
+  // PC-56 FOLLOW-1a · a withdrawal to a bank account that has not passed its ₹1 check is refused by name
+  'error.BANK_ACCOUNT_NOT_VERIFIED': 'આ બેંક ખાતાની ₹1 તપાસ હજી પૂરી થઈ નથી. તમારા વૉલેટમાંથી કોઈ પૈસા લેવાયા નથી.',
   'error.KYC_CAP_UNSET': 'આ તપાસ હજી ચાલી શકતી નથી: દૈનિક મર્યાદા નક્કી થઈ નથી. કંઈ મોકલાયું નથી.',
   'error.KYC_BUDGET_EXHAUSTED': 'આ તપાસ આજે ફરી ચાલી શકતી નથી. કૃપા કરી કાલે પ્રયાસ કરો. કંઈ મોકલાયું નથી.',
   // PC-56 KYC-1b

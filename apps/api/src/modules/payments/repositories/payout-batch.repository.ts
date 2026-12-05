@@ -7,8 +7,8 @@
 // 0143 put RLS on the table (the worker roles hold BYPASSRLS, so the sweep is untouched), and EVERY read
 // here now takes `tenantId` and filters on it. Two independent gates, because a policy alone would have
 // been invisible in this file and a predicate alone was what we had.
-// Writes on the sweep path still run on the PRIVILEGED worker connection; the approval-plane writes run
-// as the app role inside a tenant-scoped UnitOfWork. Reads go to the replica (CQRS). Amounts are bigint
+// The batch CLOSE runs on the PRIVILEGED worker connection (PC-56 FOLLOW-1a; the sweep that used to write here —
+// runBatch — is deleted); the approval-plane writes run as the app role inside a tenant-scoped UnitOfWork. Reads go to the replica (CQRS). Amounts are bigint
 // minor units. Claiming uses FOR UPDATE SKIP LOCKED so concurrent workers never grab the same payout.
 import { Injectable } from '@nestjs/common';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
@@ -57,20 +57,6 @@ function toApprovalRow(r: any): PayoutBatchApprovalRow {
 export class PayoutBatchRepository {
   constructor(private readonly pools: PgPoolProvider) {}
 
-  /** Insert an OPEN batch (privileged worker tx). */
-  async insert(tx: TxContext, b: PayoutBatch): Promise<void> {
-    const v = b.toProps();
-    await tx.query(
-      `INSERT INTO payout_batches (id, tenant_id, batch_type, total_minor, count, status, executed_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-      [v.id, v.tenantId, v.batchType, v.totalMinor.toString(), v.count, v.status, v.executedAt]);
-  }
-
-  async getForUpdate(tx: TxContext, id: string): Promise<PayoutBatch | null> {
-    const r = await tx.query(`SELECT ${COLS} FROM payout_batches WHERE id=$1 FOR UPDATE`, [id]);
-    return r.rows[0] ? toDomain(r.rows[0]) : null;
-  }
-
   /** Persist the running total + status after a transition (privileged worker tx). */
   async update(tx: TxContext, b: PayoutBatch): Promise<void> {
     const v = b.toProps();
@@ -79,21 +65,39 @@ export class PayoutBatchRepository {
       [v.id, v.totalMinor.toString(), v.count, v.status, v.executedAt]);
   }
 
-  /** Atomically claim up to `limit` QUEUED payouts into a batch (set batch_id; keep status 'queued').
-   *  Lower priority number = more urgent (wage lane first). `maxPriority` (when set) restricts the lane.
-   *  FOR UPDATE SKIP LOCKED so two concurrent runs never claim the same payout. Returns (id, tenantId). */
-  async claimQueuedIntoBatch(tx: TxContext, batchId: string, opts: { limit: number; maxPriority: number | null }): Promise<Array<{ id: string; tenantId: string; amountMinor: bigint }>> {
-    const r = await tx.query<{ id: string; tenant_id: string; amount_minor: string }>(
-      `UPDATE payouts SET batch_id=$1, updated_at=now()
-        WHERE id IN (
-          SELECT id FROM payouts
-           WHERE status='queued' AND batch_id IS NULL AND ($3::int IS NULL OR priority <= $3)
-                 AND (next_retry_at IS NULL OR next_retry_at <= now())   -- 0143: respect the backoff
-           ORDER BY priority ASC, created_at ASC
-           FOR UPDATE SKIP LOCKED LIMIT $2)
-        RETURNING id, tenant_id, amount_minor`,
-      [batchId, opts.limit, opts.maxPriority]);
-    return r.rows.map((x) => ({ id: x.id, tenantId: x.tenant_id, amountMinor: BigInt(x.amount_minor) }));
+  /* PC-56 FOLLOW-1a (founder D-3): `claimQueuedIntoBatch` — the sweep's cross-tenant claim of EVERY tenant's queued payouts
+   * into one `open` batch, for `PayoutBatchService.runBatch` — is deleted with runBatch. It had no other caller. */
+
+  /* ---------------- the batch close (PC-56 FOLLOW-1a, founder D-4) ---------------- */
+
+  /** Batches that MAY be finished: approved-and-due (the DB clock, NULL = as soon as approved) or already executing. A
+   *  candidate list only — each is re-read under its own lock and decided by `batchCloseVerdict`. Privileged worker tx. */
+  async closeCandidates(tx: TxContext, limit: number): Promise<string[]> {
+    const r = await tx.query<{ id: string }>(
+      `SELECT id::text AS id FROM payout_batches
+        WHERE status IN ('approved','executing') AND (execute_at IS NULL OR execute_at <= now())
+        ORDER BY created_at ASC LIMIT $1`, [limit]);
+    return r.rows.map((x) => x.id);
+  }
+
+  /** Lock ONE batch for the close and read what the verdict needs, with the DATABASE's clock (`now()`), never the
+   *  process's: the claim and 0257's trigger measure `execute_at` against the same clock. SKIP LOCKED: a batch another
+   *  worker is closing is simply not this tick's. */
+  async lockForClose(tx: TxContext, id: string): Promise<{ batch: PayoutBatch; batchType: string; executeAt: Date | null; dbNow: Date } | null> {
+    const r = await tx.query(`SELECT ${COLS}, now() AS db_now FROM payout_batches WHERE id=$1 FOR UPDATE SKIP LOCKED`, [id]);
+    const x = r.rows[0];
+    return x ? { batch: toDomain(x), batchType: x.batch_type, executeAt: x.execute_at ?? null, dbNow: x.db_now } : null;
+  }
+
+  /** Every payout's status in the batch, and the Σ of the ones that SUCCEEDED (what actually left). */
+  async itemsForClose(tx: TxContext, batchId: string): Promise<{ statuses: string[]; settledMinor: bigint }> {
+    const r = await tx.query<{ status: string; n: string; s: string }>(
+      `SELECT status::text AS status, count(*)::text AS n, COALESCE(SUM(amount_minor),0)::text AS s
+         FROM payouts WHERE batch_id=$1 GROUP BY status`, [batchId]);
+    return {
+      statuses: r.rows.map((x) => x.status),
+      settledMinor: BigInt(r.rows.find((x) => x.status === 'success')?.s ?? '0'),
+    };
   }
 
   /* ---------------- the approval plane (PC-56 TENANT-4b) ---------------- */
@@ -171,15 +175,6 @@ export class PayoutBatchRepository {
       `UPDATE payouts SET batch_id=NULL, updated_at=now()
         WHERE tenant_id=$1 AND batch_id=$2 AND status='queued'`, [tenantId, batchId]);
     return r.rowCount ?? 0;
-  }
-
-  /** The payouts already claimed into a batch (the approved run's item list). */
-  async claimedPayouts(tx: TxContext, tenantId: string, batchId: string): Promise<Array<{ id: string; amountMinor: bigint }>> {
-    const r = await tx.query<{ id: string; amount_minor: string }>(
-      `SELECT id::text AS id, amount_minor::text AS amount_minor
-         FROM payouts WHERE tenant_id=$1 AND batch_id=$2 AND status='queued'
-        ORDER BY priority ASC, created_at ASC`, [tenantId, batchId]);
-    return r.rows.map((x) => ({ id: x.id, amountMinor: BigInt(x.amount_minor) }));
   }
 
   /** A tenant setting, raw (the shape 0139's refund gate reads its threshold with — one dialect, not two). */

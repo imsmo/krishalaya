@@ -80,8 +80,29 @@ Run a payout (or the weekly batch). RazorpayX returns async → our payout webho
 SELECT status FROM payouts ORDER BY created_at DESC LIMIT 1;   -- 'success' (or 'reversed' on failure)
 ```
 
+**The two payout gates (PC-56 FOLLOW-1a · 0257).** Every payout — a member's own withdrawal (`POST /v1/payouts`) and every
+batched payout alike, every purpose — leaves `queued` for `processing` only when:
+- **the destination passed its ₹1 check and the name rule** (§6b) and is still active (not deleted / erased). A withdrawal to any
+  other account is refused by name, `BANK_ACCOUNT_NOT_VERIFIED` (409), BEFORE the wallet is debited — nothing is reserved. A
+  payout already claimed whose account stops being verified is refused under the lock to `failed` (`bank_account_not_verified`)
+  and **reversed** (the money goes back to the member's wallet). A **UPI** destination has no ₹1 check yet (VPA validation is a
+  later wave), so it cannot receive a payout today — by decision, not by accident;
+- **its batch, if it has one, is approved AND due**: an approved batch pays at its `execute_at` (the database clock) and not
+  before. When every payout in it has settled, the batch moves to `executed` on the next tick.
+Both are enforced three times: the service (the refusal a member reads), the claim (it skips quietly; the money stays reserved),
+and the database (`assert_payout_batch_approved()`, 0257: 23514 `PAYOUT_DESTINATION_NOT_VERIFIED` / `PAYOUT_BATCH_NOT_DUE`).
+Smoke: request a withdrawal to an account with no ₹1 check → 409 `BANK_ACCOUNT_NOT_VERIFIED`, and
+```sql
+SELECT count(*) FROM payouts WHERE bank_account_id = '<that account>';   -- 0
+```
+
 ## 6b. The ₹1 bank-account check (PC-56 KYC-1b · RazorpayX Fund Account Validation)
-Every payout gate (batch pre-flight, loan disbursal, co-op payout runs, go-live step 6, the admin pre-flight) reads ONE rule —
+> **NOTE (PC-56 FOLLOW-1a, correcting 0255's header and the KYC-1b record):** 0255 said this rule is read by "every payout
+> pre-flight". It was NOT read by a member's own withdrawal — `requestPayout`, the cadence claim and the payout trigger never looked
+> at it, so the commonest payout of all went to accounts that never passed the check. 0257 closes that (above); 0255 itself is not
+> edited (applied migrations never are).
+
+Every payout gate (a member's own withdrawal since 0257, batch pre-flight, loan disbursal, co-op payout runs, go-live step 6, the admin pre-flight) reads ONE rule —
 `kv_bank_account_verified(penny_verified_at, penny_name_result)` (0255): the ₹1 deposit succeeded AND the bank's registered name
 passed OUR name rule (`kyc.bank_name_match_rule`, default exact normalised token set) or a SECOND person approved the mismatch. Until
 this runs, **no batch payout can pass approval**.

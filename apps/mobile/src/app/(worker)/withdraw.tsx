@@ -20,7 +20,7 @@ import { useTranslation } from '../../core/i18n/useTranslation';
 import { useFlag } from '../../core/flags/useFlag';
 import { useSecureScreen } from '../../core/security/screen-guard';
 import { rupeesToPaiseMinor } from '../../core/payments/money';
-import { withdrawable } from '../../features/wallet/txn';
+import { withdrawable, withdrawErrorKind, withdrawErrorKey } from '../../features/wallet/txn';
 import { withdrawChipRupees, groupDigits } from '../../features/wallet/amount-entry';
 import { walletBalance, listBankAccounts, requestWithdrawal } from '../../features/wallet/wallet.api';
 
@@ -60,9 +60,8 @@ export default function WorkerWithdraw() {
       await requestWithdrawal(minor, selected);
       router.replace({ pathname: '/(worker)/earnings', params: { notice: t('withdraw.requested') } });
     } catch (e) {
-      const msg = e instanceof SdkError && e.status === 403 ? t('withdraw.notAllowed')
-        : e instanceof SdkError && (e.status === 409 || e.status === 422) ? t('withdraw.exceeds')
-        : t('withdraw.failed');
+      // PC-56 FOLLOW-1a: one classifier for every withdraw screen — the ₹1-gate refusal (409) is no longer read as "exceeds"
+      const msg = t(withdrawErrorKey(withdrawErrorKind(e instanceof SdkError ? e.status : undefined, e instanceof SdkError ? e.code : undefined)));
       setError(msg);
     } finally { setBusy(false); }
   };

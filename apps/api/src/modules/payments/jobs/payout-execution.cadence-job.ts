@@ -42,23 +42,22 @@
 // touches gateway selection — it only drives PayoutService.execute on a timer, so whichever gateway
 // the module wired is whichever gateway every disbursement uses, in every environment.
 //
-// WAGE-PRIORITY LANE (WagePriorityLaneJob) — GA-DEFERRED, not wired here: PayoutRepository.claimQueued
-// orders `ORDER BY priority ASC, created_at ASC` with NO priority filter, so wage-lane payouts
-// (priority=WAGE_LANE_PRIORITY=10, promoted by BookingClockedOutHandler) are already claimed AND
-// disbursed ahead of default-priority (100) payouts by THIS job, within its own batch limit, on every
-// 5-minute tick — the general execution job alone already drains the priority queue in priority order.
-// WagePriorityLaneJob's only DISTINCT value is a separate `payout_batches` bookkeeping envelope scoped
-// to `batchType: 'wage_lane'` (an auditable "here's what the wage lane settled this run" report via
-// PayoutBatchService.runBatch) — that reporting envelope is not required for a wage payout to actually
-// reach the bank; money movement is identical either way. Deferred to GA: if a future need emerges to
-// report on wage-lane disbursement runs separately from this job's ticks (e.g. a dashboard needing
-// "wages settled today" as its own auditable batch rather than interleaved with settlement payouts),
-// wire WagePriorityLaneJob as its own ScheduledJob at that time.
+// WAGE-PRIORITY LANE: PayoutRepository.claimQueued orders `priority ASC, created_at ASC`, so wage payouts promoted by
+// BookingClockedOutHandler (priority=WAGE_LANE_PRIORITY=10) are claimed ahead of default-priority (100) payouts by THIS
+// job on every tick. The separate `WagePriorityLaneJob` (a `wage_lane` batch envelope via `PayoutBatchService.runBatch`)
+// was never wired and is deleted (PC-56 FOLLOW-1a, founder D-3): runBatch would have stranded every tenant's reserved
+// payouts in an unapprovable batch.
+//
+// THE BATCH CLOSE (PC-56 FOLLOW-1a, founder D-4): after disbursing, each tick asks PayoutBatchService.closeFinished to
+// move any approved-and-due (or executing) batch whose payouts have ALL settled to `executed`. Bookkeeping only — this
+// job's claim stays the ONE path that moves money. A close failure is logged and never fails the tick (the money already
+// moved, or did not, by then).
 import { Injectable, Logger } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { ScheduledJob } from '../../../core/jobs/scheduled-job';
 import { PayoutRepository } from '../repositories/payout.repository';
 import { PayoutService } from '../services/payout.service';
+import type { PayoutBatchService } from '../services/payout-batch.service';
 import { PayoutExecutionJob } from './payout-execution.job';
 
 @Injectable()
@@ -71,6 +70,7 @@ export class PayoutExecutionCadenceJob implements ScheduledJob {
     private readonly repo: PayoutRepository,
     private readonly payouts: PayoutService,
     private readonly batchSize = 100,
+    private readonly batches: Pick<PayoutBatchService, 'closeFinished'> | null = null,
   ) {}
 
   /** `pool` is the runner's shared kv_relay (BYPASSRLS) pool — the same role PayoutExecutionJob's
@@ -81,5 +81,12 @@ export class PayoutExecutionCadenceJob implements ScheduledJob {
     const job = new PayoutExecutionJob(pool, this.repo, this.payouts);
     const result = await job.run(this.batchSize);
     this.log.log(`payout-execution cycle: claimed=${result.claimed} executed=${result.executed} failed=${result.failed}`);
+    if (!this.batches) return;
+    try {
+      const c = await this.batches.closeFinished(pool);
+      if (c.examined > 0) this.log.log(`payout-batch close: examined=${c.examined} closed=${c.closed} left=${JSON.stringify(c.left)}`);
+    } catch (e) {
+      this.log.warn(`payout-batch close failed (no money moved by the close; retried next tick): ${(e as Error).message}`);
+    }
   }
 }

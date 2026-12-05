@@ -15,6 +15,7 @@ import { composeOrderSettlement } from '../services/order-settlement.service';
 import { randomUUID, createHmac } from 'node:crypto';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
+import { markBankVerified } from '../../../../test/helpers/bank-verified';
 
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
@@ -76,7 +77,10 @@ run('orders ↔ payments end-to-end via outbox relay (integration, real Postgres
     admin = new Pool({ connectionString: ADMIN_URL ?? APP_URL });
     await makeTenant(admin, tenantA, 'A');
     await makeUser(admin, buyer); await makeUser(admin, seller);
-    await admin.query(`INSERT INTO bank_accounts (id, user_id, tenant_id, account_kind, vault_ref) VALUES ($1,$2,$3,'upi','vault_seller') ON CONFLICT DO NOTHING`, [bankAccountId, seller, tenantA]);
+    // PC-56 FOLLOW-1a: a withdrawal goes only to a bank account that passed its own ₹1 check (0257; the legal path is KYC-1b's
+    // helper). This was a UPI row with no check — which a withdrawal can no longer reach (D-2: no ₹1 check exists for UPI yet).
+    await admin.query(`INSERT INTO bank_accounts (id, user_id, tenant_id, account_kind, account_last4, ifsc, holder_name, vault_ref) VALUES ($1,$2,$3,'bank','5521','TEST0000003','Seller','vault_seller') ON CONFLICT DO NOTHING`, [bankAccountId, seller, tenantA]);
+    await markBankVerified(admin, bankAccountId, tenantA);
     // S3 review finding: requestPayout now gates on kyc_status='verified' — seed a verified role for
     // the seller (this fixture predates the KYC gate; makeUser() alone leaves no role row).
     await admin.query(

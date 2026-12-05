@@ -117,6 +117,18 @@ export class PayoutRepository {
     return { id: prior.rows[0].id, replayed: true };
   }
 
+  /** THE ₹1 GATE'S READ (PC-56 FOLLOW-1a). The database answers `verified` with 0255's `kv_bank_account_verified()` — never a
+   *  second copy of the rule here — and `active` with `deleted_at IS NULL`. `destinationVerdict` (domain/payout-destination.ts)
+   *  decides. Read inside the caller's tx (request: before the debit; execute: under the payout's row lock). Null = no row. */
+  async destinationGate(tx: TxContext, tenantId: string, bankAccountId: string): Promise<{ verified: boolean; active: boolean } | null> {
+    const r = await tx.query<{ verified: boolean; active: boolean }>(
+      `SELECT kv_bank_account_verified(penny_verified_at, penny_name_result) AS verified, (deleted_at IS NULL) AS active
+         FROM bank_accounts WHERE id=$1 AND (tenant_id=$2 OR tenant_id IS NULL)`,
+      [bankAccountId, tenantId]);
+    const x = r.rows[0];
+    return x ? { verified: x.verified === true, active: x.active === true } : null;
+  }
+
   /** The gateway fund-account token for a payout's bank account (never raw bank details). */
   /** The last four digits of the payee's bank account, for the `payout.credited` notification body.
    *
@@ -157,9 +169,18 @@ export class PayoutRepository {
    *  (leaving it queued for the next tick) instead of the trigger raising and aborting the whole claim transaction —
    *  which would take every other payout in the tick down with it. The trigger is the guarantee; this is the manners.
    *
-   *  'executing' passes as well as 'approved' because `PayoutBatchService.runBatch` marks the batch executing BEFORE
-   *  disbursing its payouts. Accepting only 'approved' would refuse every payout in a run that had correctly announced
-   *  itself. */
+   *  'executing' passes as well as 'approved' because the batch close (`PayoutBatchService.closeFinished`, PC-56 FOLLOW-1a)
+   *  moves a finished batch `approved → executing → executed` in one transaction, and a payout a webhook or an operator
+   *  requeues must not be stranded by a batch that is mid-close. (This comment used to justify the clause by
+   *  `PayoutBatchService.runBatch`, which could never reach 'executing' — 0174's evidence CHECK refused it — and was
+   *  deleted in FOLLOW-1a, founder D-3.)
+   *
+   *  PC-56 FOLLOW-1a · TWO MORE MANNERS, each the twin of a 0257 trigger refusal (the guarantee):
+   *   • THE BATCH PAYS AT ITS `execute_at` AND NOT BEFORE (founder D-4), on the DATABASE clock `now()`. A NULL execute_at
+   *     means "as soon as approved" — `executionVerdict` (domain/payout-approval.ts) says the same. The batch was claimed
+   *     on the next 5-minute tick after approval whatever time the maker set and the checker signed.
+   *   • THE DESTINATION PASSES THE ₹1 GATE (founder D-1/D-2): `kv_bank_account_verified()` and still active. No purpose
+   *     is exempt. An unverified destination is SKIPPED (left queued, money still reserved) rather than aborting the tick. */
   async claimQueued(systemTx: TxContext, limit: number): Promise<Array<{ id: string; tenantId: string }>> {
     const r = await systemTx.query<{ id: string; tenant_id: string }>(
       `UPDATE payouts SET status='processing', updated_at=now()
@@ -168,7 +189,15 @@ export class PayoutRepository {
            WHERE p.status='queued'
              AND (p.batch_id IS NULL
                   OR EXISTS (SELECT 1 FROM payout_batches b
-                              WHERE b.id = p.batch_id AND b.status IN ('approved','executing')))
+                              WHERE b.id = p.batch_id AND b.status IN ('approved','executing')
+                                AND (b.execute_at IS NULL OR b.execute_at <= now())))
+             -- PC-56 FOLLOW-1a (0257): the destination must pass the ₹1 gate — the trigger refuses it otherwise. Read through
+             -- 0257's definer lookup: this runs as kv_relay, which holds no privilege on bank_accounts (0078) and must not.
+             AND kv_payout_destination_verified(p.bank_account_id)
+             -- PC-56 FOLLOW-1a · FOUND ON THE WAY: a payout the W145 console requeued (failed -> queued, batch_id cleared,
+             -- next_retry_at = its backoff, 0143) was claimed again on the very next tick here — a loop, not a backoff. The
+             -- batch claims always respected it; the claim that actually moves the money now does too. Refuses more only.
+             AND (p.next_retry_at IS NULL OR p.next_retry_at <= now())
              -- PC-56 TENANT-7d-money (0174): a purpose whose lookup meta declares rides_batch (course_royalty) is NEVER
              -- claimed unbatched — the trigger would refuse it anyway; this is the manners, as above.
              AND (p.batch_id IS NOT NULL

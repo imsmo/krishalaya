@@ -1,7 +1,8 @@
 // modules/payments/__tests__/payout-batch.integration.spec.ts
 // REAL Postgres proof of the API-W3-08 batched-payout slice:
-//   1. queued payouts (across tenants) are CLAIMED into a batch + disbursed via the wallet boundary →
-//      'success' with a zero-sum payouts→gateway ledger move; the batch records total + count, 'executed';
+//   1. a maker's batch, signed by a checker, is paid by the cadence tick only at its execute_at (DB clock) — 0257 refuses a
+//      direct move ahead of time — then disbursed via the wallet boundary → 'success' with a zero-sum payouts→gateway ledger
+//      move; once every payout has settled the batch closes 'executed' with what actually left (PC-56 FOLLOW-1a · I2);
 //   2. the booking-clocked-out handler (labour.wages_paid) PROMOTES a booking's queued payouts into the
 //      wage lane only when the `wage_priority_payout` flag is ON (default OFF) — and only its own table;
 //   3. the async RazorpayX payout webhook confirms a 'processing' payout → 'success' (idempotent on the
@@ -37,6 +38,7 @@ import { PaymentsPublisher } from '../events/payments.publisher';
 import { BookingClockedOutHandler } from '../events/handlers/booking-clocked-out.handler';
 import { RazorpayPayoutWebhookHandler } from '../events/handlers/razorpay-webhook.handler';
 import { SandboxPayoutGateway } from '../gateway/sandbox-payout.gateway';
+import { PayoutExecutionCadenceJob } from '../jobs/payout-execution.cadence-job';
 import { PayoutWebhookSignatureError } from '../domain/payments.errors';
 import { WAGE_LANE_PRIORITY } from '../domain/payout.state';
 
@@ -110,7 +112,7 @@ run('payout batch + wage lane + async webhook (integration, real Postgres + RLS)
     repo = new PayoutRepository(replica as any);
     batchRepo = new PayoutBatchRepository(pools);
     publisher = new PaymentsPublisher(outbox);
-    batches = new PayoutBatchService(metrics, batchRepo, svc('success'), publisher);
+    batches = new PayoutBatchService(metrics, batchRepo, publisher);   // FOLLOW-1a: it closes runs; it no longer holds a PayoutService
     approvals = new PayoutApprovalService(uow, batchRepo, new OrgWalletReadModel(pools));
     const webhookConfig = new AppConfig({ NODE_ENV: 'test', DATABASE_URL: process.env.DATABASE_URL ?? 'postgres://localhost/test', JWT_ACCESS_SECRET: 'test-access-secret-min-16-chars', SANDBOX_WEBHOOK_SECRET: 'sandbox-secret' });
     webhook = new RazorpayPayoutWebhookHandler(uow, idem, metrics, wallet, audit, repo, publisher, webhookConfig);
@@ -131,45 +133,86 @@ run('payout batch + wage lane + async webhook (integration, real Postgres + RLS)
   // into it and marks it `executing` with no approval. TENANT-4b ("money never moves without two humans") and the DB rule
   // that carries it — ck_payout_batch_approval_evidence (0114, widened to the tenant plane by 0174): `approved|executing|
   // executed` only with approver evidence — make that impossible, so the old test failed with 23514 after its claim had
-  // already committed. runBatch is reached only by the GA-deferred, unwired WagePriorityLaneJob; it is NOT called here
-  // (in a shared database it would claim and strand other suites' payouts — reported, not exercised). What is proven instead
+  // already committed. runBatch was reached only by the GA-deferred, unwired WagePriorityLaneJob — both DELETED in PC-56
+  // FOLLOW-1a (founder D-3): in a shared database it would claim and strand other suites' payouts. What is proven instead
   // is the path the decision requires, end to end against the real schema: a MAKER prepares the tenant's batch, a different
   // CHECKER approves it against a passing pre-flight, and the executor disburses it only once it is due.
-  it('claims queued payouts into a batch + disburses them → executed with a zero-sum ledger (maker → checker → due → runApproved)', async () => {
-    await fund(tenantA, sellerA, AMOUNT);
+  // PC-56 FOLLOW-1a · I2 (founder D-4). This test used to end in `runApproved` — a second executor nothing in
+  // production called, while the cadence claim (the ONE thing that moves money) paid an approved batch on the next tick whatever
+  // its execute_at, and the batch never reached `executed`. runApproved is deleted; this proves the real path instead: the
+  // cadence TICK (claim → execute → close) against the real schema, on the database clock.
+  it('I2 · maker → checker → the tick pays NOTHING before execute_at (the trigger refuses a direct move) → due → paid → the batch closes executed', async () => {
+    const PAYOUTS = 2;
+    for (let k = 0; k < PAYOUTS; k++) await fund(tenantA, sellerA, AMOUNT);
     // the organisation's own main balance — the pre-flight's funds_available line reads it
     await uow.run(tenantA, async (tx) => {
       await wallet.post(tx, { tenantId: tenantA, txnType: 'order_payment', idempotencyKey: `fund-org:${randomUUID()}`,
-        legs: [ { account: { kind: 'tenant', tenantId: tenantA, accountCode: 'main', currencyCode: 'INR' }, amountMinor: AMOUNT }, { account: platform(PlatformAccount.Gateway), amountMinor: -AMOUNT } ] });
+        legs: [ { account: { kind: 'tenant', tenantId: tenantA, accountCode: 'main', currencyCode: 'INR' }, amountMinor: AMOUNT * BigInt(PAYOUTS) }, { account: platform(PlatformAccount.Gateway), amountMinor: -AMOUNT * BigInt(PAYOUTS) } ] });
     }, { userId: 'system' });
-    const p = await svc('success').requestPayout(tenantA, sellerA, `idem-${randomUUID()}`, { amountMinor: AMOUNT.toString(), bankAccountId: bankA, purpose: 'settlement', currencyCode: 'INR' } as any);
+    const p1 = await svc('success').requestPayout(tenantA, sellerA, `idem-${randomUUID()}`, { amountMinor: AMOUNT.toString(), bankAccountId: bankA, purpose: 'settlement', currencyCode: 'INR' } as any);
+    const p2 = await svc('success').requestPayout(tenantA, sellerA, `idem-${randomUUID()}`, { amountMinor: AMOUNT.toString(), bankAccountId: bankA, purpose: 'settlement', currencyCode: 'INR' } as any);
+    const status = async (id: string) => (await admin.query(`SELECT status FROM payouts WHERE id=$1`, [id])).rows[0].status as string;
+    const batchRow = async (id: string) => (await admin.query(`SELECT status, total_minor::text t, count, decided_by, executed_at FROM payout_batches WHERE id=$1`, [id])).rows[0];
+    const tick = () => new PayoutExecutionCadenceJob(300_000, repo, svc('success'), 100, batches).run(admin);
+    const asRelay = async (sql: string, params: unknown[]): Promise<{ code: string | null; message: string | null }> => {
+      const c = await admin.connect();
+      try { await c.query('BEGIN'); await c.query('SET LOCAL ROLE kv_relay'); await c.query(sql, params); await c.query('COMMIT'); return { code: null, message: null }; }
+      catch (e: any) { await c.query('ROLLBACK').catch(() => undefined); return { code: e.code ?? null, message: e.message ?? null }; }
+      finally { c.release(); }
+    };
 
     const t0 = new Date();
-    const executeAt = new Date(t0.getTime() + 6 * 3600_000);
+    const executeAt = new Date(t0.getTime() + 3600_000);   // due in an hour
     const prep = await approvals.prepare(tenantA, maker, { batchType: 'settlement_run', executeAt }, t0);
-    expect(prep.claimed).toBe(1);
-    expect(prep.itemsTotalMinor).toBe(AMOUNT.toString());
-    // nothing moves before a second person signs, nor before it is due
-    expect((await batches.runApproved(admin as any, { batchId: prep.batchId, tenantId: tenantA, approvalRequired: true, now: executeAt })).refusedReason).toBe('not_approved');
+    expect(prep.claimed).toBe(PAYOUTS);
+    expect(prep.itemsTotalMinor).toBe((AMOUNT * BigInt(PAYOUTS)).toString());
+    // nothing moves before a second person signs
+    await tick();
+    expect([await status(p1.payoutId), await status(p2.payoutId)]).toEqual(['queued', 'queued']);
     await expect(approvals.decide(tenantA, maker, prep.batchId, { decision: 'approved' }, t0)).rejects.toMatchObject({ details: expect.objectContaining({ code: 'PAYOUT_BATCH_CHECKER_IS_MAKER' }) });
     const d = await approvals.decide(tenantA, checker, prep.batchId, { decision: 'approved' }, t0);
     expect(d.status).toBe('approved');
     expect(d.preflight.passed).toBe(true);
-    expect((await batches.runApproved(admin as any, { batchId: prep.batchId, tenantId: tenantA, approvalRequired: true, now: t0 })).refusedReason).toBe('not_due');
 
-    const result = await batches.runApproved(admin as any, { batchId: prep.batchId, tenantId: tenantA, approvalRequired: true, now: executeAt });
-    expect(result.status).toBe('executed');
-    expect(result.succeeded).toBe(1);
+    // APPROVED BUT NOT DUE: the tick claims 0 of its payouts and the batch stays approved; a direct move ahead of time → 23514.
+    await tick();
+    expect([await status(p1.payoutId), await status(p2.payoutId)]).toEqual(['queued', 'queued']);
+    expect((await batchRow(prep.batchId)).status).toBe('approved');
+    const early = await asRelay(`UPDATE payouts SET status='processing', updated_at=now() WHERE id=$1`, [p1.payoutId]);
+    expect(early.code).toBe('23514');
+    expect(early.message).toContain('PAYOUT_BATCH_NOT_DUE');
+    expect(await status(p1.payoutId)).toBe('queued');
 
-    const row = await admin.query(`SELECT status, batch_id FROM payouts WHERE id=$1`, [p.payoutId]);
-    expect(row.rows[0].status).toBe('success');
-    expect(row.rows[0].batch_id).toBe(prep.batchId);
-    const batch = await admin.query(`SELECT status, total_minor::text t, count, decided_by FROM payout_batches WHERE id=$1`, [prep.batchId]);
-    expect(batch.rows[0].status).toBe('executed');
-    expect(batch.rows[0].decided_by).toBe(checker);
-    expect(BigInt(batch.rows[0].t)).toBe(AMOUNT);
-    const exec = await admin.query(`SELECT COALESCE(SUM(amount_minor),0)::text s FROM ledger_entries WHERE txn_id=(SELECT id FROM ledger_transactions WHERE idempotency_key=$1)`, [`payout-exec:${p.payoutId}`]);
-    expect(exec.rows[0].s).toBe('0');
+    // DUE (the database clock): one payout is taken by another worker first (processing), the tick pays the other — and the
+    // batch does NOT close while a payout is still in flight.
+    await admin.query(`UPDATE payout_batches SET cut_off_at = now() - interval '2 minutes', execute_at = now() - interval '1 minute' WHERE id=$1`, [prep.batchId]);
+    expect((await asRelay(`UPDATE payouts SET status='processing', updated_at=now() WHERE id=$1`, [p2.payoutId])).code).toBeNull();
+    await tick();
+    expect(await status(p1.payoutId)).toBe('success');
+    expect(await status(p2.payoutId)).toBe('processing');
+    expect((await batchRow(prep.batchId)).status).toBe('approved');
+
+    // the in-flight payout settles → the next close marks the batch executed with what actually left
+    expect(((await svc('success').execute(tenantA, p2.payoutId)) as any).status).toBe('success');
+    const closed = await batches.closeFinished(admin);
+    expect(closed.closed).toBeGreaterThanOrEqual(1);
+    const batch = await batchRow(prep.batchId);
+    expect(batch.status).toBe('executed');
+    expect(batch.decided_by).toBe(checker);
+    expect(BigInt(batch.t)).toBe(AMOUNT * BigInt(PAYOUTS));
+    expect(batch.count).toBe(PAYOUTS);
+    expect(batch.executed_at).not.toBeNull();
+    const ev = await admin.query(`SELECT count(*)::int n FROM outbox_events WHERE aggregate_type='payout_batch' AND aggregate_id=$1 AND event_type='payments.payout_batch_executed'`, [prep.batchId]);
+    expect(ev.rows[0].n).toBe(1);
+    for (const id of [p1.payoutId, p2.payoutId]) {
+      const row = await admin.query(`SELECT batch_id FROM payouts WHERE id=$1`, [id]);
+      expect(row.rows[0].batch_id).toBe(prep.batchId);
+      const exec = await admin.query(`SELECT COALESCE(SUM(amount_minor),0)::text s FROM ledger_entries WHERE txn_id=(SELECT id FROM ledger_transactions WHERE idempotency_key=$1)`, [`payout-exec:${id}`]);
+      expect(exec.rows[0].s).toBe('0');
+    }
+    // closing is idempotent: an executed batch is never closed twice (no second event)
+    await batches.closeFinished(admin);
+    expect((await admin.query(`SELECT count(*)::int n FROM outbox_events WHERE aggregate_type='payout_batch' AND aggregate_id=$1`, [prep.batchId])).rows[0].n).toBe(1);
   });
 
   it('booking-clocked-out promotes a booking\'s queued payouts into the wage lane only when flagged ON', async () => {

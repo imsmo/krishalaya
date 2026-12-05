@@ -4634,6 +4634,7 @@ const ar: Messages = {
   'withdraw.bankAccount': 'الحساب البنكي',
   'withdraw.completeKyc': 'أكمل التحقق',
   'withdraw.exceeds': 'المبلغ أكبر من رصيدك المتاح.',
+  'withdraw.bankNotVerified': 'لم يجتز هذا الحساب المصرفي فحص الروبية الواحدة بعد. لم يُخصم أي مبلغ من محفظتك. لا يمكن لمعرّف UPI استلام السحوبات حتى تتوفر فحوص UPI.',
   'withdraw.failed': 'تعذّر طلب السحب. يُرجى المحاولة مرة أخرى.',
   'withdraw.howMuch': 'كم تريد أن تسحب؟',
   'withdraw.instant': '⚡ تحويل فوري: يصل المال إلى بنكك خلال 2–5 دقائق عبر IMPS. بدون رسوم. متاح 24×7.',

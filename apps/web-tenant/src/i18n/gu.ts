@@ -281,6 +281,7 @@ export const gu: Messages = {
   'payouts.error.payout': 'અમે હમણાં ચુકવણીની વિનંતી કરી શક્યા નહીં. કૃપા કરી ફરી પ્રયાસ કરો.',
   'payouts.error.bank_upi': 'કૃપા કરી માન્ય UPI આઈડી દાખલ કરો (દા.ત. name@bank).',
   'payouts.error.bank_failed': 'અમે હમણાં ગંતવ્ય ઉમેરી શક્યા નહીં. કૃપા કરી ફરી પ્રયાસ કરો.',
+  'payouts.error.bank_unverified': 'આ બેંક ખાતાની ₹1 તપાસ હજી પૂરી થઈ નથી, તેથી તમારા વૉલેટમાંથી કોઈ પૈસા લેવાયા નથી. UPI તપાસ ઉપલબ્ધ થાય ત્યાં સુધી UPI ID પર ચુકવણી મોકલી શકાતી નથી.',   // PC-56 FOLLOW-1a
 
   'wallet.title': 'વૉલેટ અને પતાવટ',
   'wallet.intro': 'તમારું સમાધાન થયેલું વૉલેટ બેલેન્સ અને સંપૂર્ણ ખાતાવહી વિવરણ.',
@@ -5573,6 +5574,7 @@ export const gu: Messages = {
   'earnings.payout.refusal.CURRENCY_UNKNOWN': "તે ચલણમાં તમારી કોઈ રોયલ્ટી નથી.",
   'earnings.payout.refusal.ROYALTY_INSUFFICIENT': "તમારી ઉપલબ્ધ રોયલ્ટીથી વધુ. રોકેલી રોયલ્ટીની વિનંતી કરાર સ્વીકારાય ત્યાં સુધી થઈ શકતી નથી.",
   'earnings.payout.refusal.NOT_INSTRUCTOR': "ફક્ત પ્રોફાઇલવાળો પ્રશિક્ષક રોયલ્ટી ચુકવણીની વિનંતી કરી શકે.",
+  'earnings.payout.refusal.BANK_ACCOUNT_NOT_VERIFIED': "આ બેંક ખાતાની ₹1 તપાસ હજી પૂરી થઈ નથી. કોઈ વિનંતી થઈ નથી અને તમારી રોયલ્ટી બદલાઈ નથી.",   // PC-56 FOLLOW-1a
   'earnings.payout.status.queued': "કતારમાં",
   'earnings.payout.status.processing': "ચૂકવાઈ રહી છે",
   'earnings.payout.status.success': "ચૂકવાઈ",

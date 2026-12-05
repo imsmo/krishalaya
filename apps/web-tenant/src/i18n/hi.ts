@@ -281,6 +281,7 @@ export const hi: Messages = {
   'payouts.error.payout': 'हम अभी भुगतान का अनुरोध नहीं कर सके। कृपया फिर से प्रयास करें।',
   'payouts.error.bank_upi': 'कृपया मान्य UPI आईडी दर्ज करें (जैसे name@bank)।',
   'payouts.error.bank_failed': 'हम अभी गंतव्य नहीं जोड़ सके। कृपया फिर से प्रयास करें।',
+  'payouts.error.bank_unverified': 'इस बैंक खाते की ₹1 जाँच अभी पूरी नहीं हुई है, इसलिए आपके वॉलेट से कोई पैसा नहीं लिया गया। UPI जाँच उपलब्ध होने तक UPI ID पर भुगतान नहीं भेजा जा सकता।',   // PC-56 FOLLOW-1a
 
   'wallet.title': 'वॉलेट और निपटान',
   'wallet.intro': 'आपका समाधानित वॉलेट बैलेंस और पूरा बही विवरण।',
@@ -5573,6 +5574,7 @@ export const hi: Messages = {
   'earnings.payout.refusal.CURRENCY_UNKNOWN': "उस मुद्रा में आपकी कोई रॉयल्टी नहीं है।",
   'earnings.payout.refusal.ROYALTY_INSUFFICIENT': "आपकी उपलब्ध रॉयल्टी से अधिक। रोकी गई रॉयल्टी समझौता स्वीकृत होने तक अनुरोध नहीं की जा सकती।",
   'earnings.payout.refusal.NOT_INSTRUCTOR': "केवल प्रोफ़ाइल वाला प्रशिक्षक रॉयल्टी भुगतान का अनुरोध कर सकता है।",
+  'earnings.payout.refusal.BANK_ACCOUNT_NOT_VERIFIED': "इस बैंक खाते की ₹1 जाँच अभी पूरी नहीं हुई है। कोई अनुरोध नहीं हुआ और आपकी रॉयल्टी में कोई बदलाव नहीं हुआ।",   // PC-56 FOLLOW-1a
   'earnings.payout.status.queued': "कतार में",
   'earnings.payout.status.processing': "भुगतान हो रहा",
   'earnings.payout.status.success': "भुगतान हुआ",

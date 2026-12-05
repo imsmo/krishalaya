@@ -185,9 +185,10 @@ import { AutopayController } from './controllers/v1/autopay.controller';
       // by default (core/jobs/jobs.runner.ts hosts it; this factory just supplies the configured
       // interval + batch size — see AppConfig.jobs.payoutExecution).
       provide: PayoutExecutionCadenceJob,
-      useFactory: (config: AppConfig, repo: PayoutRepository, payouts: PayoutService) =>
-        new PayoutExecutionCadenceJob(config.jobs.payoutExecution.intervalMs, repo, payouts, config.jobs.payoutExecution.batchSize),
-      inject: [AppConfig, PayoutRepository, PayoutService],
+      // PC-56 FOLLOW-1a: + the batch close after each tick (PayoutBatchService.closeFinished — bookkeeping, never money).
+      useFactory: (config: AppConfig, repo: PayoutRepository, payouts: PayoutService, batches: PayoutBatchService) =>
+        new PayoutExecutionCadenceJob(config.jobs.payoutExecution.intervalMs, repo, payouts, config.jobs.payoutExecution.batchSize, batches),
+      inject: [AppConfig, PayoutRepository, PayoutService, PayoutBatchService],
     },
   ],
   // MandateService added DEV-25/KV-BL-057 (§8 FLAGGED — payments-module gap fix): InsuranceModule needs it

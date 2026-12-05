@@ -33,6 +33,15 @@ export function buildBankAccount(raw: { upiId?: string; holderName?: string; isP
   return { ok: true, value: { accountKind: 'upi', upiId, holderName, isPrimary } };
 }
 
+/** PC-56 FOLLOW-1a · the server's typed withdrawal refusal → this page's error key. `BANK_ACCOUNT_NOT_VERIFIED` (409) means the
+ *  destination has not passed its ₹1 check (and a UPI ID cannot pass one yet — D-2): nothing was taken from the wallet. Every
+ *  other code keeps its old path (the generic sentence for PAYOUT_FAILED; any other server code as it was). */
+export function payoutErrorParam(code: string | null | undefined): string {
+  if (code === 'BANK_ACCOUNT_NOT_VERIFIED') return 'bank_unverified';
+  if (!code || code === 'PAYOUT_FAILED') return 'payout';
+  return code;
+}
+
 /** Human label for a tokenised destination (masked — only the last 4 / VPA, never a full number). */
 export function bankLabel(a: BankAccount): string {
   if (a.accountKind === 'upi') return a.upiId ?? 'UPI';

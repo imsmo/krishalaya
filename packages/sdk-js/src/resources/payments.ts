@@ -378,7 +378,10 @@ export class PaymentsResource {
 
 export class PayoutsResource {
   constructor(private readonly http: HttpClient) {}
-  /** Request a withdrawal from the caller's wallet to a tokenised bank account (ownership enforced server-side). */
+  /** Request a withdrawal from the caller's wallet to a tokenised bank account (ownership enforced server-side).
+   *  PC-56 FOLLOW-1a: refused `BANK_ACCOUNT_NOT_VERIFIED` (409, `details.reason` = `not_verified` | `inactive`) unless the account
+   *  passed its ₹1 check and the name rule — BEFORE the wallet is debited, so nothing is reserved. A UPI destination has no ₹1
+   *  check yet and is always refused. Read `SdkError.code`, never the status alone (409 is also a balance conflict). */
   async request(input: { amountMinor: string; bankAccountId: string; purpose?: string; currencyCode?: string }, idempotencyKey: string): Promise<PayoutSummary> {
     return (await this.http.request<PayoutSummary>('POST', 'payouts', { idempotencyKey, body: input })).data;
   }

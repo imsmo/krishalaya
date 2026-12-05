@@ -25,7 +25,7 @@ export function generateMetadata(): Metadata {
   return { title: getTranslator().t('payouts.title'), robots: { index: false, follow: false } };
 }
 
-const ERR = new Set(['amount', 'account', 'payout', 'bank_upi', 'bank_failed']);
+const ERR = new Set(['amount', 'account', 'payout', 'bank_upi', 'bank_failed', 'bank_unverified']);   // + FOLLOW-1a: the ₹1 gate
 const OK = new Set(['requested', 'bank_added']);
 
 export default async function PayoutsPage(

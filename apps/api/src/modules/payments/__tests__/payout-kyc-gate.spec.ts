@@ -33,6 +33,9 @@ function harness(roles: RoleKyc[], purposeRoles: string[] = ['farmer', 'dairy_fa
     callerRoleKyc: jest.fn(async () => roles),
     rolesForPurpose: jest.fn(async () => purposeRoles),
     bankAccountBelongsTo: jest.fn(async () => true),
+    // PC-56 FOLLOW-1a: the destination passes the ₹1 gate here — this file pins the ROLE gate; the destination gate is
+    // pinned (refusals included) in follow1a-payout-gates.spec.ts.
+    destinationGate: jest.fn(async () => ({ verified: true, active: true })),
     resolvePurposeId: jest.fn(async () => 'purpose1'),
     insertIdempotent: jest.fn(async () => ({ id: 'po1', replayed: false })),
   };

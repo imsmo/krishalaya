@@ -5,8 +5,8 @@
 // Consumes `labour.wages_paid` (a labour engagement "clocked out" + settled into worker wallets,
 // delivered by the outbox relay). Behind the `wage_priority_payout` flag (default OFF, kill-switch —
 // Law 10), it PROMOTES that booking's still-queued payouts into the wage priority lane so a worker's
-// money reaches their bank ahead of the bulk settlement queue (the wage-priority-lane worker job
-// disburses low-priority-number payouts first).
+// money reaches their bank ahead of the bulk settlement queue (the cadence claim orders priority ASC; the separate
+// wage-priority-lane job was never wired and is deleted — PC-56 FOLLOW-1a).
 //
 // It MOVES NO MONEY and reads ONLY payments' own `payouts` table (the booking id comes from the event
 // payload — never a cross-module table read, Law 11). Runs INSIDE the relay's per-event tx in the

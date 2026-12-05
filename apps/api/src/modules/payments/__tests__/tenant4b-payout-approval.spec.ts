@@ -226,29 +226,55 @@ describe('TENANT-4b · THE LEAK IS CLOSED: every batch read takes a tenant', () 
       expect(body).not.toContain('this.pools.replica(0).query');
       expect(body).toMatch(/tenant_id\s*=\s*\$|tenant_id=\$\{/);
     }
-    // The ONE tx-level read without a tenant predicate is `getForUpdate`, which the privileged worker path
-    // uses on a batch id ALREADY resolved through a tenant-scoped read (runApproved calls getApprovalById
-    // first) — and 0143's RLS covers kv_app regardless. Named here so it is a decision, not an oversight.
-    const forUpdate = code.slice(code.indexOf('async getForUpdate('), code.indexOf('async getForUpdate(') + 400);
+    // The ONE tx-level read without a tenant predicate is the batch CLOSE's lock (`lockForClose`, PC-56 FOLLOW-1a — it
+    // replaced `getForUpdate`, whose only caller `runApproved` was deleted). It runs on the privileged worker pool over a
+    // batch id the close found itself, writes only status bookkeeping, and 0143's RLS covers kv_app regardless. Named here
+    // so it is a decision, not an oversight — and pinned to the same shape the old read had.
+    expect(code).not.toContain('async getForUpdate(');
+    const forUpdate = code.slice(code.indexOf('async lockForClose('), code.indexOf('async lockForClose(') + 400);
     expect(forUpdate).toContain('FOR UPDATE');
     expect(forUpdate).not.toContain('this.pools.replica');
   });
   it('and the claim respects the backoff, so a requeue is not a tight loop against the bank', () => {
-    expect((sql.match(/next_retry_at IS NULL OR next_retry_at <= now\(\)/g) ?? []).length).toBeGreaterThanOrEqual(2);
+    // PC-56 FOLLOW-1a: this counted TWO claims in this file (the sweep's claimQueuedIntoBatch + the tenant's). The sweep claim is
+    // deleted with runBatch (founder D-3), so the two claims that exist are counted where they live — the tenant batch claim
+    // here and the cadence claim that actually moves money (PayoutRepository.claimQueued), which never respected the backoff
+    // until this wave. Still two; one of them is now the one that matters.
+    expect((sql.match(/next_retry_at IS NULL OR next_retry_at <= now\(\)/g) ?? []).length).toBeGreaterThanOrEqual(1);
+    const pr = fs.readFileSync(path.join(__dirname, '..', 'repositories', 'payout.repository.ts'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/--[^\n]*/g, '');
+    const claim = pr.slice(pr.indexOf('async claimQueued('), pr.indexOf('async awaitingApproval('));
+    expect((claim.match(/next_retry_at IS NULL OR p\.next_retry_at <= now\(\)/g) ?? []).length).toBe(1);
+    expect((sql.match(/next_retry_at IS NULL OR next_retry_at <= now\(\)/g) ?? []).length
+      + (claim.match(/next_retry_at IS NULL OR p\.next_retry_at <= now\(\)/g) ?? []).length).toBeGreaterThanOrEqual(2);
   });
   it('a run is never deleted from this file', () => {
     expect(code).not.toMatch(/DELETE FROM payout_batches/);
   });
 });
 
-describe('TENANT-4b · the executor gate is in the service, not only in the docs', () => {
+describe('TENANT-4b · the executor gate is in the code that moves money, not only in the docs', () => {
   const svc = fs.readFileSync(path.join(__dirname, '..', 'services', 'payout-batch.service.ts'), 'utf8');
-  it('runApproved asks executionVerdict before it moves anything, and counts its refusals', () => {
-    expect(svc).toContain('executionVerdict(');
-    expect(svc).toContain('payments.payout_batch_execution_refused');
-    const body = svc.slice(svc.indexOf('async runApproved'));
-    // The verdict is consulted BEFORE the batch is marked executing.
-    expect(body.indexOf('executionVerdict(')).toBeLessThan(body.indexOf('markExecuting()'));
+  // PC-56 FOLLOW-1a (founder D-4): `runApproved` — the only reader of executionVerdict, and a second executor nothing in
+  // production called — is deleted. The ONE executor is the cadence claim, so the gate is asserted THERE (and in 0257's
+  // trigger) — a stronger pin than the old one, which guarded a method no money ever went through:
+  it('the cadence claim asks the same question executionVerdict answers — approved AND due — before it moves anything', () => {
+    const claimSrc = fs.readFileSync(path.join(__dirname, '..', 'repositories', 'payout.repository.ts'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const claim = claimSrc.slice(claimSrc.indexOf('async claimQueued('), claimSrc.indexOf('async awaitingApproval('));
+    expect(claim).toContain(`b.status IN ('approved','executing')`);
+    expect(claim).toContain('(b.execute_at IS NULL OR b.execute_at <= now())');
+    // rejected / expired / pending never pass, whatever any flag says (executionVerdict's first rule, mirrored)
+    expect(claim).not.toMatch(/'(rejected|expired|pending_approval)'/);
+  });
+  it('the batch close decides with executionVerdict, BEFORE it marks anything, and never disburses', () => {
+    const vsrc = fs.readFileSync(path.join(__dirname, '..', 'domain', 'payout-approval.ts'), 'utf8');
+    const verdict = vsrc.slice(vsrc.indexOf('export function batchCloseVerdict('));
+    expect(verdict).toContain('executionVerdict(');
+    const body = svc.slice(svc.indexOf('async closeFinished'));
+    expect(body.indexOf('batchCloseVerdict(')).toBeGreaterThan(-1);
+    expect(body.indexOf('batchCloseVerdict(')).toBeLessThan(body.indexOf('.close('));
+    expect(svc).not.toMatch(/\.execute\(/);
   });
   it('the approval service re-reads UNDER LOCK before recording a decision', () => {
     const s = fs.readFileSync(path.join(__dirname, '..', 'services', 'payout-approval.service.ts'), 'utf8');

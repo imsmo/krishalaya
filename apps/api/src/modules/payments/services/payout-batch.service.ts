@@ -1,124 +1,74 @@
 // modules/payments/services/payout-batch.service.ts
-// Orchestrates a batched payout RUN (daily settlement run / weekly ambassador run / wage lane). A batch
-// is a bookkeeping envelope: it groups queued payouts and records the settled total + count so a run is
-// auditable. The MONEY moves per-payout, each in its own ACID tx via PayoutService.execute (wallet
-// boundary, Law 2) — the batch never moves money itself, so a single payout failing can never poison
-// the run. Lifecycle: open → (claim payouts) → executing → disburse each → executed.
-//
-// Driven by the WORKER (apps/worker) which owns a privileged Pool (kv_relay/kv_wallet) — payout_batches
-// is an operational table outside tenant RLS. Bounded per run (Law 5); claiming uses FOR UPDATE SKIP
-// LOCKED so concurrent runs never grab the same payout (no double-disburse). Read methods (getById/list)
-// serve from the replica (CQRS).
+// A batch is a bookkeeping envelope: it groups queued payouts (prepared by a maker, signed by a checker —
+// PayoutApprovalService) and records the settled total + count so a run is auditable. The MONEY moves per-payout,
+// each in its own ACID tx via PayoutService.execute (wallet boundary, Law 2), driven by the ONE disbursement path —
+// the cadence claim (PayoutRepository.claimQueued), which takes an approved batch's payouts only once `execute_at`
+// has arrived (PC-56 FOLLOW-1a). This service never moves money: it CLOSES a finished batch (approved → executing →
+// executed) and serves the reads. The close runs on the worker's privileged Pool (kv_relay); reads serve from the
+// replica (CQRS), tenant-scoped.
 import { Inject, Injectable } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { METRICS, Metrics } from '../../../core/observability/metrics';
 import { TxContext } from '../../../core/database/unit-of-work';
-import { uuidv7 } from '../../../core/database/uuid.util';
 import { PayoutBatch } from '../domain/payout-batch.entity';
 import { PayoutBatchStatus } from '../domain/payout-batch.state';
 import { PayoutBatchRepository } from '../repositories/payout-batch.repository';
-import { PayoutService } from './payout.service';
 import { PaymentsPublisher } from '../events/payments.publisher';
 import { decodePayoutBatchCursor } from '../dto/query-payout-batch.dto';
-import { executionVerdict } from '../domain/payout-approval';
+import { batchCloseVerdict } from '../domain/payout-approval';
 
-export interface RunBatchParams { batchType: string; tenantId?: string | null; maxPriority?: number | null; limit?: number; }
-/** PC-56 TENANT-4b: disburse a batch a human already signed (W146). The sweep above opens its own batch;
- *  this path is handed one and must decide whether it is allowed to move the money. */
-export interface RunApprovedParams { batchId: string; tenantId: string; approvalRequired: boolean; limit?: number; now?: Date }
-export interface RunApprovedResult extends RunBatchResult { refusedReason?: string }
-export interface RunBatchResult { batchId: string; claimed: number; succeeded: number; failed: number; totalMinor: string; status: PayoutBatchStatus; }
+/** PC-56 FOLLOW-1a · one close pass: how many batches were looked at, closed, and left (and why). */
+export interface CloseFinishedResult { examined: number; closed: number; left: Record<string, number> }
 
 @Injectable()
 export class PayoutBatchService {
   constructor(
     @Inject(METRICS) private readonly metrics: Metrics,
     private readonly repo: PayoutBatchRepository,
-    private readonly payouts: PayoutService,
     private readonly publisher: PaymentsPublisher,
   ) {}
 
-  /** Run one batch over the worker's privileged `pool`. Returns a bounded, auditable summary. */
-  async runBatch(pool: Pool, params: RunBatchParams): Promise<RunBatchResult> {
-    const limit = Math.min(Math.max(params.limit ?? 200, 1), 1000);
-    const maxPriority = params.maxPriority ?? null;
-    const batch = PayoutBatch.open({ id: uuidv7(), tenantId: params.tenantId ?? null, batchType: params.batchType });
+  /* PC-56 FOLLOW-1a · WHAT WAS HERE AND WHY IT WENT (founder D-3, D-4).
+   *  • `runBatch` opened an `open` batch with no tenant, claimed EVERY tenant's queued payouts into it, then failed 0174's
+   *    evidence CHECK at `markExecuting` — stranding the claimed (already reserved) money in the platform payouts account,
+   *    across tenants, through no approval and no pre-flight. Its only caller was the unwired `WagePriorityLaneJob`. Both
+   *    are deleted; the wage lane loses nothing, because the cadence claim already serves `priority ASC` first.
+   *  • `runApproved` was a second executor beside the cadence claim, with no production caller (a spec and a unit guard
+   *    only) — and, had it been wired, it double-counted (`count` rehydrated as the item count, then `addSettled` added
+   *    one per success). The cadence claim stays the ONE disbursement path; it now honours `execute_at` itself (D-4), and
+   *    the batch reaches `executed` through `closeFinished` below. `executionVerdict` stays the domain's statement of the
+   *    "is it due" rule, read by `batchCloseVerdict`, and its table of unit tests stays. */
 
-    // 1) open the batch (committed so claimed payouts can reference a real batch_id row)
-    await this.withTx(pool, async (tx) => this.repo.insert(tx, batch));
-
-    // 2) claim queued payouts into the batch (own tx; commit so 'batch_id' marks are durable)
-    const claimed = await this.withTx(pool, async (tx) => this.repo.claimQueuedIntoBatch(tx, batch.id, { limit, maxPriority }));
-
-    // 3) mark executing (durable; a crash mid-run leaves the batch in 'executing' for recon to flag)
-    batch.markExecuting();
-    await this.withTx(pool, async (tx) => this.repo.update(tx, batch));
-
-    // 4) disburse each — its own tenant-scoped tx via PayoutService.execute (gateway + ledger move)
-    let succeeded = 0, failed = 0;
-    for (const c of claimed) {
+  /** THE BATCH CLOSE (PC-56 FOLLOW-1a, D-4). STATUS BOOKKEEPING ONLY — it moves no money and disburses nothing. For each
+   *  approved-and-due or executing batch, under its own lock and in its own transaction: when every payout in it has
+   *  settled (`batchCloseVerdict`), it moves `approved → executing → executed` through the state machine, records what
+   *  actually left (Σ of the successful payouts), and emits `batch_executed` in the same transaction (Law 4). Run after
+   *  each cadence tick on the worker's privileged pool. One batch failing to close never blocks the others. */
+  async closeFinished(pool: Pool, limit = 50): Promise<CloseFinishedResult> {
+    const ids = await this.withTx(pool, (tx) => this.repo.closeCandidates(tx, Math.min(Math.max(limit, 1), 500)));
+    const out: CloseFinishedResult = { examined: ids.length, closed: 0, left: {} };
+    for (const id of ids) {
       try {
-        const r = await this.payouts.execute(c.tenantId, c.id);
-        if (r.status === 'success') { batch.addSettled(c.amountMinor); succeeded++; }
-        else if (r.status === 'failed' || r.status === 'reversed') { failed++; }
-        // 'processing' (async) / 'skipped' → neither settled nor failed; confirmed later via webhook
-      } catch { failed++; /* ambiguous transport error: payout stays claimed, retried; never double-paid */ }
+        const verdict = await this.withTx(pool, async (tx) => {
+          const head = await this.repo.lockForClose(tx, id);
+          if (!head) return 'locked_elsewhere';
+          const b = head.batch.toProps();
+          const items = await this.repo.itemsForClose(tx, id);
+          const v = batchCloseVerdict({ status: b.status, tenantId: b.tenantId, executeAt: head.executeAt }, items.statuses, head.dbNow);
+          if (!v.close) return v.reason;
+          head.batch.close(items.settledMinor, head.dbNow);
+          await this.repo.update(tx, head.batch);
+          await this.publisher.batchExecuted(tx, b.tenantId, id, head.batchType, items.settledMinor, b.count);
+          return 'closed';
+        });
+        if (verdict === 'closed') { out.closed++; this.metrics.inc('payments.payout_batch_closed', {}); }
+        else out.left[verdict] = (out.left[verdict] ?? 0) + 1;
+      } catch {
+        out.left.error = (out.left.error ?? 0) + 1;
+        this.metrics.inc('payments.payout_batch_close_failed', {});
+      }
     }
-
-    // 5) finalize: persist totals + 'executed' + emit one batch event (in the same tx, Law 4)
-    batch.markExecuted();
-    await this.withTx(pool, async (tx) => {
-      await this.repo.update(tx, batch);
-      await this.publisher.batchExecuted(tx, batch.toProps().tenantId, batch.id, params.batchType, batch.totalMinor, batch.count);
-    });
-    this.metrics.inc('payments.payout_batch_executed', { type: params.batchType });
-    return { batchId: batch.id, claimed: claimed.length, succeeded, failed, totalMinor: batch.totalMinor.toString(), status: batch.status };
-  }
-
-  /** THE EXECUTOR'S GATE (PC-56 TENANT-4b). Before this wave `runBatch` opened a batch and disbursed it in
-   *  one call, so a cron tick was the only actor between a queued payout and a farmer's bank account —
-   *  under three screens promising "money never moves without two humans". Now a batch inside the approval
-   *  plane is disbursed only on the verdict of `executionVerdict`, and a REJECTED or EXPIRED batch is
-   *  refused whatever the feature flag says: nothing justifies paying out a run a human declined. */
-  async runApproved(pool: Pool, params: RunApprovedParams): Promise<RunApprovedResult> {
-    const now = params.now ?? new Date();
-    const head = await this.repo.getApprovalById(params.tenantId, params.batchId);
-    const empty = (reason: string): RunApprovedResult => ({
-      batchId: params.batchId, claimed: 0, succeeded: 0, failed: 0, totalMinor: '0',
-      status: (head?.status ?? 'failed') as PayoutBatchStatus, refusedReason: reason,
-    });
-    if (!head) return empty('not_found');
-
-    const verdict = executionVerdict({ status: head.status, tenantId: head.tenantId, executeAt: head.executeAt }, now, params.approvalRequired);
-    if (verdict.kind === 'refuse') {
-      // A refusal is COUNTED, not silent: an operator reading the metrics can tell "nothing was due" from
-      // "somebody's run was blocked", which is the difference between a quiet day and an incident.
-      this.metrics.inc('payments.payout_batch_execution_refused', { reason: verdict.reason });
-      return empty(verdict.reason);
-    }
-    this.metrics.inc('payments.payout_batch_execution_allowed', { basis: verdict.basis });
-
-    const batch = await this.withTx(pool, async (tx) => this.repo.getForUpdate(tx, params.batchId));
-    if (!batch) return empty('not_found');
-    batch.markExecuting();
-    await this.withTx(pool, async (tx) => this.repo.update(tx, batch));
-
-    const items = await this.withTx(pool, async (tx) => this.repo.claimedPayouts(tx, params.tenantId, params.batchId));
-    let succeeded = 0, failed = 0;
-    for (const c of items) {
-      try {
-        const r = await this.payouts.execute(params.tenantId, c.id);
-        if (r.status === 'success') { batch.addSettled(c.amountMinor); succeeded++; }
-        else if (r.status === 'failed' || r.status === 'reversed') { failed++; }
-      } catch { failed++; }
-    }
-    batch.markExecuted();
-    await this.withTx(pool, async (tx) => {
-      await this.repo.update(tx, batch);
-      await this.publisher.batchExecuted(tx, params.tenantId, batch.id, head.batchType, batch.totalMinor, batch.count);
-    });
-    this.metrics.inc('payments.payout_batch_executed', { type: head.batchType });
-    return { batchId: batch.id, claimed: items.length, succeeded, failed, totalMinor: batch.totalMinor.toString(), status: batch.status };
+    return out;
   }
 
   // --- reads (replica, CQRS) ---

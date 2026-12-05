@@ -29,7 +29,7 @@ import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';
 import { useSecureScreen } from '../../../core/security/screen-guard';
 import { rupeesToPaiseMinor } from '../../../core/payments/money';
-import { withdrawable, withdrawErrorKind } from '../../../features/wallet/txn';
+import { withdrawable, withdrawErrorKind, withdrawErrorKey } from '../../../features/wallet/txn';
 import { withdrawChipRupees, groupDigits } from '../../../features/wallet/amount-entry';
 import { walletBalance, listBankAccounts, requestWithdrawal } from '../../../features/wallet/wallet.api';
 import { arrowFwd } from '../../../core/i18n/bidi';
@@ -74,9 +74,9 @@ export default function Withdraw() {
     } catch (e) {
       // The SERVER is the authority on WHY a payout was refused (Law 11) — 403 is the KYC gate (S3), surfaced
       // here as an actionable prompt (not just inline text) so the farmer can go straight to eKYC.
-      const kind = withdrawErrorKind(e instanceof SdkError ? e.status : undefined);
+      const kind = withdrawErrorKind(e instanceof SdkError ? e.status : undefined, e instanceof SdkError ? e.code : undefined);
       setKycRequired(kind === 'kyc');
-      setError(t(kind === 'kyc' ? 'withdraw.notAllowed' : kind === 'exceeds' ? 'withdraw.exceeds' : 'withdraw.failed'));
+      setError(t(withdrawErrorKey(kind)));
     } finally { setBusy(false); }
   };
 

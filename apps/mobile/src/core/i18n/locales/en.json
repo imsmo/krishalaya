@@ -4619,6 +4619,7 @@
   "withdraw.bankAccount": "Bank account",
   "withdraw.completeKyc": "Complete verification",
   "withdraw.exceeds": "Amount is more than your available balance.",
+  "withdraw.bankNotVerified": "This bank account has not passed its ₹1 check yet. No money was taken from your wallet. A UPI ID cannot receive withdrawals until UPI checks are available.",
   "withdraw.failed": "Could not request the withdrawal. Please try again.",
   "withdraw.howMuch": "How much to withdraw?",
   "withdraw.instant": "⚡ Instant transfer: money reaches your bank in 2–5 minutes via IMPS. No fees. Available 24×7.",

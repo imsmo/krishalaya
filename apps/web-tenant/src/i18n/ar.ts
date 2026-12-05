@@ -278,6 +278,7 @@ export const ar: Messages = {
   'payouts.error.payout': 'تعذّر طلب الدفعة الآن. يُرجى المحاولة مرة أخرى.',
   'payouts.error.bank_upi': 'يُرجى إدخال معرّف UPI صالح (مثلًا name@bank).',
   'payouts.error.bank_failed': 'تعذّرت إضافة الوجهة الآن. يُرجى المحاولة مرة أخرى.',
+  'payouts.error.bank_unverified': 'لم يجتز هذا الحساب المصرفي فحص الروبية الواحدة بعد، لذلك لم يُخصم أي مبلغ من محفظتك. لا يمكن لمعرّف UPI استلام المدفوعات حتى تتوفر فحوص UPI.',   // PC-56 FOLLOW-1a
   'wallet.title': 'المحفظة والتسويات',
   'wallet.intro': 'رصيد محفظتك المُسوّى وكشف الدفتر الكامل.',
   'wallet.empty': 'لا يوجد نشاط في المحفظة بعد.',
@@ -5460,6 +5461,7 @@ export const ar: Messages = {
   'earnings.payout.refusal.CURRENCY_UNKNOWN': 'ليس لديك حقوق مؤلف بتلك العملة.',
   'earnings.payout.refusal.ROYALTY_INSUFFICIENT': 'أكثر من حقوقك المتاحة. لا يمكن طلب الحقوق المحجوزة حتى تُقبل اتفاقيتك.',
   'earnings.payout.refusal.NOT_INSTRUCTOR': 'المدرّس الذي لديه ملف شخصي فقط يمكنه طلب صرف حقوق المؤلف.',
+  'earnings.payout.refusal.BANK_ACCOUNT_NOT_VERIFIED': 'لم يجتز هذا الحساب المصرفي فحص الروبية الواحدة بعد. لم يُرسل أي طلب ولم تتغير حقوقك.',   // PC-56 FOLLOW-1a
   'earnings.payout.status.queued': 'في قائمة الانتظار',
   'earnings.payout.status.processing': 'قيد الدفع',
   'earnings.payout.status.success': 'مدفوع',

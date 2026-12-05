@@ -114,14 +114,25 @@ export function withdrawable(balanceMinor: string, amountMinor: string | null): 
   return { ok: true };
 }
 
-export type WithdrawErrorKind = 'kyc' | 'exceeds' | 'failed';
+export type WithdrawErrorKind = 'kyc' | 'exceeds' | 'bank_unverified' | 'failed';
 
 /** Classify a failed POST /v1/payouts request by its HTTP status — pure, no message text (the screen owns i18n).
  * The SERVER is the sole authority on WHY a payout was refused (Law 11): 403 is the KYC gate (S3 — `kyc_status`
  * must be 'verified'), 409/422 is a balance/limit conflict re-asserted at request time, anything else is a
  * generic failure (network, 5xx). Never guesses a status the server didn't send. */
-export function withdrawErrorKind(status: number | undefined | null): WithdrawErrorKind {
+export function withdrawErrorKind(status: number | undefined | null, code?: string | null): WithdrawErrorKind {
+  // PC-56 FOLLOW-1a · the server's ₹1 gate refuses by NAME (BANK_ACCOUNT_NOT_VERIFIED, 409) before any debit. Read the CODE
+  // first: by status alone this 409 read as "more than your balance", which is false and sends the member to the wrong fix.
+  if (code === 'BANK_ACCOUNT_NOT_VERIFIED') return 'bank_unverified';
   if (status === 403) return 'kyc';
   if (status === 409 || status === 422) return 'exceeds';
   return 'failed';
+}
+
+/** PC-56 FOLLOW-1a · the i18n key each kind shows — one table for all three withdraw screens (farmer, worker, ambassador). */
+export function withdrawErrorKey(kind: WithdrawErrorKind): string {
+  return kind === 'kyc' ? 'withdraw.notAllowed'
+    : kind === 'bank_unverified' ? 'withdraw.bankNotVerified'
+    : kind === 'exceeds' ? 'withdraw.exceeds'
+    : 'withdraw.failed';
 }

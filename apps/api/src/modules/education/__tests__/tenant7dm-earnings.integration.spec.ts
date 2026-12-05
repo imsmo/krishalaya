@@ -198,7 +198,9 @@ run('PC-56 TENANT-7d-money · the earnings (integration, real Postgres + RLS + 0
     expect(v.courses.find((c) => c.courseId === courseA)).toMatchObject({ enrollments: 1, paid: 1, gross: '14900', instructor: '11175', tenantPlatform: '3725', priceMinor: '14900', currencyCode: 'INR', minorUnits: 2 });
     expect(v.payoutRefusals).toEqual([{ currencyCode: 'INR', refusals: ['AGREEMENT_NOT_ACCEPTED', 'ROYALTY_INSUFFICIENT'] }]);
     expect(v.refusedByName).toEqual(['monthlyLaneClock', 'refunds', 'cachedFigures', 'retry']);
-    await admin.query(`INSERT INTO bank_accounts (id, user_id, tenant_id, account_kind, upi_id, vault_ref) VALUES ($1,$2,$3,'upi','kalpana@upi','fa_instr')`, [bankAccountId = randomUUID(), instr, tenantA]);
+    // PC-56 FOLLOW-1a: a BANK account (a UPI id has no ₹1 check yet, so it can never receive a payout — D-2); verified below,
+    // through its own check, before the first withdrawal that is meant to pass.
+    await admin.query(`INSERT INTO bank_accounts (id, user_id, tenant_id, account_kind, account_last4, ifsc, holder_name, vault_ref) VALUES ($1,$2,$3,'bank','7730','TEST0000004','Instructor','fa_instr')`, [bankAccountId = randomUUID(), instr, tenantA]);
     await expect(earnings.requestPayout(tenantA, I, key(), { amountMinor: '1000', currencyCode: 'INR', bankAccountId })).rejects.toMatchObject({ code: 'ROYALTY_PAYOUT_REFUSED', details: { refusals: ['AGREEMENT_NOT_ACCEPTED', 'ROYALTY_INSUFFICIENT'] } });
     expect((await admin.query(`SELECT count(*)::int AS n FROM payouts WHERE user_id=$1`, [instr])).rows[0].n).toBe(0);
   });
@@ -275,6 +277,12 @@ run('PC-56 TENANT-7d-money · the earnings (integration, real Postgres + RLS + 0
     await roleRow(instr, tenantA, 'instructor', 'pending');
     await expect(earnings.requestPayout(tenantA, I, key(), { amountMinor: '10000', currencyCode: 'INR', bankAccountId })).rejects.toMatchObject({ details: expect.objectContaining({ purpose: 'course_royalty', decidingRole: 'instructor', decidingStatus: 'pending' }) });
     await admin.query(`UPDATE user_tenant_roles SET kyc_status='verified' WHERE user_id=$1 AND tenant_id=$2 AND role_id=(SELECT id FROM roles WHERE code='instructor')`, [instr, tenantA]);
+    // PC-56 FOLLOW-1a (D-1): the role is verified, the destination is NOT — refused by name, nothing reserved.
+    const mainUnreserved = await bal(instr, 'main');
+    await expect(earnings.requestPayout(tenantA, I, key(), { amountMinor: '10000', currencyCode: 'INR', bankAccountId })).rejects.toMatchObject({ code: 'BANK_ACCOUNT_NOT_VERIFIED' });
+    expect(await bal(instr, 'main')).toBe(mainUnreserved);
+    expect((await admin.query(`SELECT count(*)::int AS n FROM payouts WHERE user_id=$1`, [instr])).rows[0].n).toBe(0);
+    await markBankVerified(admin, bankAccountId, tenantA);   // KYC-1b: verified only through its own ₹1 check (0255)
     const mainBefore = await bal(instr, 'main');
     const k = key();
     const p: any = await earnings.requestPayout(tenantA, I, k, { amountMinor: '10000', currencyCode: 'INR', bankAccountId });
@@ -296,14 +304,14 @@ run('PC-56 TENANT-7d-money · the earnings (integration, real Postgres + RLS + 0
       expect(claimed.map((c) => c.id)).not.toContain(payoutId);
       await client.query('ROLLBACK');
     } finally { client.release(); }
-    // … and the wall refuses a direct claim (0174's fix-forward of 0114's trigger)
-    await expect(admin.query(`UPDATE payouts SET status='processing' WHERE id=$1`, [payoutId])).rejects.toMatchObject({ code: '23514' });
+    // … and the wall refuses a direct claim (0174's fix-forward of 0114's trigger) — for THAT reason: the destination is verified
+    await expect(admin.query(`UPDATE payouts SET status='processing' WHERE id=$1`, [payoutId])).rejects.toMatchObject({ code: '23514', message: expect.stringContaining('rides the batch') });
     // the tenant maker batches it (TENANT-4b); the maker cannot approve their own batch; an unapproved batch still refuses.
     // The tenant's checker threshold is set to 0 (a tenant SETTING — 0143) so THIS batch needs two humans; the destination is
     // penny-verified and the tenant's main wallet funded so 4b's pre-flight passes (its funds check reads the TENANT's main —
     // named in the report: a royalty was already reserved from the payee's wallet).
     await admin.query(`INSERT INTO tenant_settings (tenant_id, key, value) VALUES ($1, 'payouts.batch_checker_threshold_minor', '0'::jsonb) ON CONFLICT (tenant_id, key) DO UPDATE SET value='0'::jsonb`, [tenantA]);
-    await markBankVerified(admin, bankAccountId, tenantA);   // KYC-1b: verified only through its own ₹1 check (0255)
+    // (the destination was verified above, through its own ₹1 check — FOLLOW-1a moved it ahead of the first withdrawal)
     await uow.run(tenantA, (tx) => wallet.post(tx, { tenantId: tenantA, txnType: 'order_payment', idempotencyKey: `fund-tenant:${randomUUID()}`, initiatedBy: 'system', legs: [{ account: { kind: 'tenant', tenantId: tenantA, accountCode: 'main', currencyCode: 'INR' }, amountMinor: 50_000n }, { account: platform(PlatformAccount.Gateway), amountMinor: -50_000n }] }), { userId: 'system' });
     const prep = await approval.prepare(tenantA, fin1, { batchType: 'course_royalty', executeAt: new Date(Date.now() + 3_600_000) });
     expect(prep).toMatchObject({ claimed: 1, itemsTotalMinor: '10000' });
@@ -316,6 +324,10 @@ run('PC-56 TENANT-7d-money · the earnings (integration, real Postgres + RLS + 0
     expect(decided).toMatchObject({ batchId: prep.batchId, status: 'approved' });
     expect(decided.preflight.passed).toBe(true);
     expect((await admin.query(`SELECT status, decided_by FROM payout_batches WHERE id=$1`, [prep.batchId])).rows[0]).toEqual({ status: 'approved', decided_by: fin2 });
+    // PC-56 FOLLOW-1a (D-4): approved is not enough — the batch pays at its execute_at (an hour away) and not before. This line
+    // used to move the payout to processing right here, an hour early: that was the defect (survey C-3), proven.
+    await expect(admin.query(`UPDATE payouts SET status='processing' WHERE id=$1`, [payoutId])).rejects.toMatchObject({ code: '23514', message: expect.stringContaining('PAYOUT_BATCH_NOT_DUE') });
+    await admin.query(`UPDATE payout_batches SET cut_off_at = now() - interval '2 minutes', execute_at = now() - interval '1 minute' WHERE id=$1`, [prep.batchId]);   // now due (the DB clock)
     expect((await admin.query(`UPDATE payouts SET status='processing' WHERE id=$1 RETURNING status`, [payoutId])).rows[0].status).toBe('processing');
     await admin.query(`UPDATE payouts SET status='queued' WHERE id=$1`, [payoutId]);   // put back for the ledger check below; the run itself is the executor's (4b)
   });

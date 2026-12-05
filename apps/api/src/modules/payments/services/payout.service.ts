@@ -6,6 +6,8 @@
 // is itself idempotent, so a retry can never double-debit.
 // S3 review finding: requestPayout is gated on the caller's KYC (kyc_status='verified' on any active
 // role in this tenant) BEFORE any debit/ledger work.
+// PC-56 FOLLOW-1a: and on the DESTINATION — the ₹1 check + name rule (0255's kv_bank_account_verified) — before the debit,
+// again under the lock in `execute`, and in the database (0257's trigger on queued → processing).
 //
 // **PC-56 TENANT-1 CORRECTED THAT PARENTHESIS.** "Any active role" was the defect: KYC is per ROLE (W153), so the gate
 // now resolves the payout's PURPOSE first, reads the roles that purpose accepts (0125's declared map), and requires a
@@ -25,8 +27,9 @@ import { PayoutRepository } from '../repositories/payout.repository';
 import { PAYOUT_GATEWAY, PayoutGateway } from '../gateway/payout-gateway.port';
 import { CreatePayoutDto } from '../dto/create-payout.dto';
 import { BadRequestError, ForbiddenError } from '../../../shared/errors/app-error';
-import { RoleKycRequiredError } from '../domain/payments.errors';
+import { BankAccountNotVerifiedError, RoleKycRequiredError } from '../domain/payments.errors';
 import { kycVerdictFor } from '../domain/payout-kyc';
+import { destinationVerdict, DESTINATION_REFUSED_FAILURE_CODE } from '../domain/payout-destination';
 
 export interface PayoutActor { userId: string; canModerate: boolean; }
 
@@ -77,6 +80,15 @@ export class PayoutService {
           if (!(await this.repo.bankAccountBelongsTo(tx, tenantId, userId, dto.bankAccountId))) {
             throw new ForbiddenError('bank account does not belong to you');   // anti-IDOR / anti-fraud
           }
+          // **THE ₹1 GATE (PC-56 FOLLOW-1a, founder D-1).** The destination must pass 0255's `kv_bank_account_verified()` —
+          // the ₹1 check landed AND the name rule passed (or a second person approved the mismatch) — and still be active.
+          // BEFORE the wallet debit below, so a refusal reserves no money and writes no ledger row. No purpose is exempt (D-2).
+          // 0257's trigger refuses the same destination at `queued → processing`; this is the refusal a member can read.
+          const dest = destinationVerdict(await this.repo.destinationGate(tx, tenantId, dto.bankAccountId));
+          if (!dest.allowed) {
+            this.metrics.inc('payments.payout.destination_refused', { tenant: tenantId, stage: 'request', reason: dest.reason });
+            throw new BankAccountNotVerifiedError(dto.bankAccountId, dest.reason);
+          }
 
           const amount = BigInt(dto.amountMinor);
           const id = uuidv7();
@@ -113,6 +125,26 @@ export class PayoutService {
         const p = await this.repo.getForUpdate(tx, tenantId, payoutId);
         if (!p || (p.status !== 'queued' && p.status !== 'processing')) return { skipped: true, status: p?.status ?? 'missing' };
         const v = p.toProps();
+        // **THE ₹1 GATE AGAIN, UNDER THE ROW LOCK (PC-56 FOLLOW-1a, D-1).** The account passed at request time; it may not
+        // pass now (a DPDP erasure soft-deleted it, a check was re-run and failed). Nothing reaches the gateway for it.
+        //   • claimed ('processing'): refused to `failed` with the reason, then REVERSED by the existing definitive-failure
+        //     posting (payouts → the user's wallet, the same legs and idempotency key as a gateway rejection) — the money goes
+        //     back; no new posting shape.
+        //   • still 'queued' (a direct call, never claimed): left queued and counted — 0257's trigger would refuse the
+        //     `queued → processing` move anyway, and leaving it queued keeps the reservation intact for a later, verified run.
+        const dest = destinationVerdict(await this.repo.destinationGate(tx, tenantId, v.bankAccountId));
+        if (!dest.allowed) {
+          this.metrics.inc('payments.payout.destination_refused', { tenant: tenantId, stage: 'execute', reason: dest.reason });
+          if (v.status === 'queued') return { skipped: true, status: 'queued', refusedReason: dest.reason };
+          await this.wallet.post(tx, { tenantId, txnType: 'payout', idempotencyKey: `payout-reverse:${payoutId}`, referenceType: 'payout', referenceId: payoutId, initiatedBy: 'system',
+            legs: [ { account: platform(PlatformAccount.Payouts, v.currencyCode), amountMinor: -v.amountMinor }, { account: userMain(v.userId ?? '', v.currencyCode), amountMinor: v.amountMinor } ] });
+          p.markFailed(DESTINATION_REFUSED_FAILURE_CODE, `destination ${dest.reason}: refused before the gateway (₹1 gate, 0257)`);
+          p.reverse();                                  // funds returned to the user wallet
+          await this.repo.update(tx, p);
+          await this.outbox.write(tx, { tenantId, aggregateType: 'payout', aggregateId: payoutId, eventType: 'payments.payout_failed', payload: { v: 1, payoutId, failureCode: DESTINATION_REFUSED_FAILURE_CODE } });
+          await this.audit.write(tx, { tenantId, actorUserId: 'system', action: 'payout.reversed', entityType: 'payout', entityId: payoutId, newValue: { failureCode: DESTINATION_REFUSED_FAILURE_CODE, reason: dest.reason }, ip: null });
+          return { payoutId, status: p.status, refusedReason: dest.reason };
+        }
         const fundRef = await this.repo.fundAccountRef(tx, tenantId, v.bankAccountId);
         if (!fundRef) throw new BadRequestError('payout bank account missing fund-account token');
 

@@ -12,7 +12,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { tenantClient } from '../../../lib/api-client';
 import { requireSession } from '../../../lib/session';
-import { buildPayoutRequest, buildBankAccount } from '../../../features/payouts/form';
+import { buildPayoutRequest, buildBankAccount, payoutErrorParam } from '../../../features/payouts/form';
 import { SdkError } from '@krishalaya/sdk-js';
 
 function back(qs: string): never { redirect(`/payouts/my?${qs}`); }
@@ -25,7 +25,7 @@ export async function requestPayoutAction(formData: FormData): Promise<void> {
     await tenantClient().payouts.request(built.value, randomUUID());
   } catch (e) {
     const code = e instanceof SdkError ? (e.code || 'PAYOUT_FAILED') : 'PAYOUT_FAILED';
-    back(`error=${encodeURIComponent(code === 'PAYOUT_FAILED' ? 'payout' : code)}`);
+    back(`error=${encodeURIComponent(payoutErrorParam(code))}`);   // FOLLOW-1a: BANK_ACCOUNT_NOT_VERIFIED → a plain sentence
   }
   revalidatePath('/payouts/my');
   back('ok=requested');

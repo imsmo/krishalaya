@@ -23,7 +23,9 @@ export async function requestRoyaltyPayoutAction(formData: FormData): Promise<vo
   try { payoutId = (await tenantClient().instructorEarnings.requestPayout({ amountMinor, currencyCode, bankAccountId }, randomUUID())).payoutId; }
   catch (e) {
     const code = e instanceof SdkError ? (e.code || 'payout') : 'payout';
-    const detail = e instanceof SdkError && Array.isArray(e.details?.refusals) ? (e.details!.refusals as string[]).join(',') : '';
+    // FOLLOW-1a: the payment plane's ₹1 gate refuses by code, not by a refusal list — carried as one so the page names it
+    const detail = e instanceof SdkError && Array.isArray(e.details?.refusals) ? (e.details!.refusals as string[]).join(',')
+      : code === 'BANK_ACCOUNT_NOT_VERIFIED' ? code : '';
     redirect(`${PAYOUT_PATH}?${carryValues('failure', values).query}&error=${encodeURIComponent(code)}${detail ? `&refusals=${encodeURIComponent(detail)}` : ''}`);
   }
   revalidatePath(EARNINGS_PATH);

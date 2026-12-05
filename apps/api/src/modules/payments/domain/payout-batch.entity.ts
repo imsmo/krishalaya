@@ -49,5 +49,17 @@ export class PayoutBatch {
   markExecuted(now?: Date): void { this.to('executed'); this.props.executedAt = now ?? new Date(); }
   markFailed(): void { this.to('failed'); }
 
+  /** PC-56 FOLLOW-1a · the batch close: every payout in it has settled (`batchCloseVerdict`), so the run is over. An
+   *  approved batch passes through `executing` (the machine has no approved → executed edge, and keeps none). The total
+   *  becomes what actually LEFT (Σ of the successful payouts, computed by the caller from the payouts table); `count` keeps
+   *  the number of payouts the batch grouped. */
+  close(settledTotalMinor: bigint, now: Date): void {
+    if (settledTotalMinor < 0n) throw new Error('settled total cannot be negative');
+    if (this.props.status === 'approved') this.to('executing');
+    this.to('executed');
+    this.props.totalMinor = settledTotalMinor;
+    this.props.executedAt = now;
+  }
+
   private to(status: PayoutBatchStatus): void { assertTransition(this.props.status, status); this.props.status = status; }
 }

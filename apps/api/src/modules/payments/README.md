@@ -148,18 +148,25 @@ The B2B-invoicing surface now has first-class, unit-tested domain value objects 
 The money-OUT pipeline now has its batching, async-confirmation, and reconciliation glue:
 - **Payout batches** (`domain/payout-batch.entity.ts` + `payout-batch.state.ts`, `repositories/payout-batch.repository.ts`,
   `services/payout-batch.service.ts`) — a `PayoutBatch` is a bookkeeping envelope for a disbursement RUN
-  (daily settlement run / weekly ambassador run / wage lane): `open → executing → executed` (or `failed`),
-  recording `total_minor` + `count`. `PayoutBatchService.runBatch(pool, …)` opens a batch, CLAIMS queued
-  payouts into it (`FOR UPDATE SKIP LOCKED`, lowest priority number first), then disburses each via
-  `PayoutService.execute` (the wallet boundary — the batch NEVER moves money itself, so one failing payout
-  can't poison the run). `payout_batches` is an operational table outside tenant RLS (like
-  `reconciliation_runs`) — runs are driven by the worker on a privileged connection and can span tenants.
+  (a tenant maker prepares it, a different checker approves it — `PayoutApprovalService`, TENANT-4b), recording
+  `total_minor` (what actually left) + `count`. **PC-56 FOLLOW-1a:** the ONE thing that moves money is the
+  5-minute cadence claim (`PayoutRepository.claimQueued` → `PayoutService.execute`, the wallet boundary); it takes an
+  approved batch's payouts only once the batch's `execute_at` has arrived (the database clock; NULL = as soon as
+  approved), and 0257's trigger refuses an early move. After each tick `PayoutBatchService.closeFinished` moves a batch
+  whose payouts have ALL settled (`success|failed|reversed|cancelled`) `approved → executing → executed` and emits
+  `payments.payout_batch_executed` — bookkeeping only. `runBatch` (an unapproved cross-tenant sweep that would have
+  stranded reserved money) and `runApproved` (a second executor nothing called) are DELETED (founder D-3/D-4).
+- **The ₹1 gate on every payout (PC-56 FOLLOW-1a, 0257).** `requestPayout` refuses `BANK_ACCOUNT_NOT_VERIFIED` (409)
+  before the debit unless the destination passes 0255's `kv_bank_account_verified()` and is still active; `execute`
+  re-checks under the row lock (claimed → `failed` + the existing reversal); the claim skips such payouts; the trigger
+  refuses `queued → processing` (23514). No purpose is exempt; a UPI destination waits for VPA validation.
 - **Wage priority lane** — labour wages should reach a worker's bank ahead of the bulk queue. The
   `booking-clocked-out` handler consumes `labour.wages_paid` and, behind the `wage_priority_payout` flag
   (default OFF, kill-switch), PROMOTES that booking's still-queued payouts into the wage lane
   (`priority = WAGE_LANE_PRIORITY`). It touches ONLY payments' own `payouts` table (the booking id comes
-  from the event payload — never a cross-module table read, Law 11) and is idempotent. The
-  `wage-priority-lane` worker job then drains that lane first via a `wage_lane` batch.
+  from the event payload — never a cross-module table read, Law 11) and is idempotent. The cadence claim
+  orders `priority ASC`, so the lane is drained first on every tick (the separate `wage-priority-lane` job was never
+  wired and is deleted — PC-56 FOLLOW-1a).
 - **Async payout webhook** (`events/handlers/razorpay-webhook.handler.ts`, ingress
   `POST /v1/payments/webhooks/:provider/payouts`) — closes the gap `PayoutService.execute` leaves when the
   gateway returns asynchronously ('processing'). RazorpayX later POSTs a signed callback:

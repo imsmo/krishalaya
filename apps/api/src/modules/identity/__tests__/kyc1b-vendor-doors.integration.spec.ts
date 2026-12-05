@@ -163,7 +163,16 @@ run('KYC-1b · vendor doors (integration, real Postgres + RLS, stub vendors on 1
     expect(row0).toMatchObject({ tenant_id: tenantOn, status: 'created', provider_code: 'razorpayx', amount_paise: '100', cost_paise: '100', user_id: u, requested_by: u });
 
     // a payout to that account, prepared into a batch: the pre-flight does NOT count the payee yet (unverified destination)
-    await payouts(tenantOn, u, added.id);
+    // PC-56 FOLLOW-1a (0257, D-1): the WITHDRAWAL itself is now refused by name while the check is in progress — nothing reserved…
+    await expect(payouts(tenantOn, u, added.id)).rejects.toMatchObject({ code: 'BANK_ACCOUNT_NOT_VERIFIED', details: { reason: 'not_verified' } });
+    expect((await admin.query(`SELECT count(*)::int n FROM payouts WHERE bank_account_id=$1`, [added.id])).rows[0].n).toBe(0);
+    // …so the batch pre-flight's refusal is exercised on the only shape that can still reach it: a payout queued BEFORE 0257
+    // (legacy data — 0257's NOTICE counts such rows and rewrites none). Inserted as it would have been then.
+    await admin.query(
+      `INSERT INTO payouts (tenant_id, user_id, bank_account_id, purpose_id, amount_minor, currency_code, status, provider_code, idempotency_key)
+       SELECT $1, $2, $3, lv.id, $4, 'INR', 'queued', 'razorpayx', $5 FROM lookup_values lv
+        WHERE lv.type_code='payout_purpose' AND lv.tenant_id IS NULL AND lv.code='settlement'`,
+      [tenantOn, u, added.id, AMOUNT.toString(), `payout:legacy-${randomUUID()}`]);
     const maker = await makeUser(admin);
     const prep = await approvals.prepare(tenantOn, maker, { batchType: 'settlement_run', executeAt: new Date(Date.now() + 6 * 3600_000) });
     const batch = { id: prep.batchId, itemsTotalMinor: BigInt(prep.itemsTotalMinor) } as any;

@@ -1,5 +1,6 @@
 // modules/payments/domain/payments.errors.ts · typed errors with stable codes.
 import { AppError, DomainError, InfraError, NotFoundError } from '../../../shared/errors/app-error';
+import type { DestinationRefusal } from './payout-destination';
 
 export class PaymentNotFoundError extends NotFoundError {
   constructor(id: string) { super('Payment not found'); (this as any).details = { id }; }
@@ -88,6 +89,19 @@ export class RoleKycRequiredError extends DomainError {
         ? `${detail.purpose} money is claimed as ${detail.eligibleRoles.join(' or ') || 'a fully verified member'}; your ${detail.decidingRole} verification is ${detail.decidingStatus}`
         : `${detail.purpose} money is claimed as ${detail.eligibleRoles.join(' or ') || 'a fully verified member'}, and you hold no such verified role in this organisation`,
       403, detail);
+  }
+}
+
+/**
+ * **THE ₹1 GATE ON A MEMBER'S OWN WITHDRAWAL (PC-56 FOLLOW-1a, founder D-1).** The destination bank account has not passed
+ * `kv_bank_account_verified()` (0255: the ₹1 check landed AND the name rule passed, or a second person approved the
+ * mismatch), or it is no longer active (deleted / erased). Raised BEFORE any wallet debit, so a refusal reserves nothing.
+ * 409: the request is well formed and the account is the caller's own; it is the account's STATE that does not allow money
+ * yet. `reason` names which half failed, so a screen can say what to do next.
+ */
+export class BankAccountNotVerifiedError extends DomainError {
+  constructor(bankAccountId: string, reason: DestinationRefusal) {
+    super('BANK_ACCOUNT_NOT_VERIFIED', 'This bank account has not passed its ₹1 check yet. No money was taken from your wallet.', 409, { bankAccountId, reason });
   }
 }
 

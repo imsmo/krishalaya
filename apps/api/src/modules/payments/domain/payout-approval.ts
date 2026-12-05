@@ -206,6 +206,40 @@ export function executionVerdict(
 }
 
 /* ------------------------------------------------------------------------------------------------
+ * THE BATCH CLOSE (PC-56 FOLLOW-1a, founder D-4) — status bookkeeping, never a second executor
+ * ---------------------------------------------------------------------------------------------- */
+
+/** The payout states that END a payout's part in a batch run. `success` and `reversed` are final; `cancelled` never
+ *  moves; `failed` is final FOR THE BATCH because the one edge out of it (`failed → queued`, the requeue) also clears
+ *  `batch_id` (`PayoutBatchRepository.requeueFailed`), so a requeued payout leaves the batch rather than reopening it.
+ *  `queued` and `processing` are in flight: a batch holding either is not finished. */
+export const BATCH_ITEM_SETTLED_STATES: readonly string[] = Object.freeze(['success', 'failed', 'reversed', 'cancelled']);
+
+export type BatchCloseVerdict =
+  | { close: true }
+  | { close: false; reason: 'not_executable' | 'not_due' | 'items_in_flight' };
+
+/** May this batch be marked `executed`? WHAT WAS TRUE: an approved batch's payouts were disbursed by the cadence claim and
+ *  the batch stayed `approved` forever — the only path to `executed` was `runApproved`, which nothing in production called.
+ *  NOW: once the batch is executable (approved and due — `executionVerdict`, the same question the claim and 0257 ask — or
+ *  already executing) and EVERY payout in it has settled, it closes `approved → executing → executed`. The cadence claim
+ *  stays the ONLY thing that moves money; this decides a label. */
+export function batchCloseVerdict(
+  b: { status: string; tenantId: string | null; executeAt: Date | null },
+  itemStatuses: readonly string[],
+  now: Date,
+): BatchCloseVerdict {
+  if (b.status === 'approved') {
+    const v = executionVerdict(b, now, true);
+    if (v.kind === 'refuse') return { close: false, reason: v.reason === 'not_due' ? 'not_due' : 'not_executable' };
+  } else if (b.status !== 'executing') {
+    return { close: false, reason: 'not_executable' };
+  }
+  if (itemStatuses.some((s) => !BATCH_ITEM_SETTLED_STATES.includes(s))) return { close: false, reason: 'items_in_flight' };
+  return { close: true };
+}
+
+/* ------------------------------------------------------------------------------------------------
  * W145's FAILURE COLUMN: "Failures state the real reason and the exact retry time"
  * ---------------------------------------------------------------------------------------------- */
 

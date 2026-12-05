@@ -282,7 +282,8 @@ export class InstructorEarningsResource {
   async payoutReview(input: RoyaltyPayoutInput): Promise<RoyaltyPayoutReview> {
     return (await this.http.request<RoyaltyPayoutReview>('POST', 'education/earnings/payouts/review', { body: input })).data;
   }
-  /** The payout request — queued on the payment plane; it leaves only through the tenant's approved batch. */
+  /** The payout request — queued on the payment plane; it leaves only through the tenant's approved batch, at its execute_at.
+   *  PC-56 FOLLOW-1a: refused `BANK_ACCOUNT_NOT_VERIFIED` (409) unless the bank account passed its ₹1 check and the name rule. */
   async requestPayout(input: RoyaltyPayoutInput, idempotencyKey: string): Promise<PayoutSummary & { payoutId: string }> {
     return (await this.http.request<PayoutSummary & { payoutId: string }>('POST', 'education/earnings/payouts', { idempotencyKey, body: input })).data;
   }

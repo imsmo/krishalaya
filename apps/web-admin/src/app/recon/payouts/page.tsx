@@ -5,9 +5,10 @@
 // five-minute timer with no reference to a batch at all, and `payout_batches` has never had an approval column. 0114
 // adds the columns and the trigger; this is the screen that uses them.
 //
-// AND THE TABLE IS EMPTY IN PRODUCTION. The only caller of `PayoutBatchService.runBatch` is `WagePriorityLaneJob`, which
-// is registered in no module and no job registry — the cadence job's own header says "GA-DEFERRED, not wired here". So
-// the empty state below is the state this screen is actually in today, and it says why rather than implying a quiet day.
+// AND THE TABLE IS EMPTY IN PRODUCTION. The only caller of `PayoutBatchService.runBatch` was `WagePriorityLaneJob`, which
+// was registered in no module and no job registry — both are DELETED (PC-56 FOLLOW-1a, founder D-3), so nothing opens an
+// admin-plane `open` batch at all. The empty state below is the state this screen is actually in, and it says why rather
+// than implying a quiet day. (Tenant-plane batches are prepared/approved in apps/api and paid at their execute_at.)
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { requireAdmin } from '../../../lib/admin-auth';

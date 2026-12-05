@@ -282,6 +282,7 @@ export const en: Messages = {
   'payouts.error.payout': 'We couldn’t request the payout just now. Please try again.',
   'payouts.error.bank_upi': 'Please enter a valid UPI ID (e.g. name@bank).',
   'payouts.error.bank_failed': 'We couldn’t add the destination just now. Please try again.',
+  'payouts.error.bank_unverified': 'This bank account has not passed its ₹1 check yet, so no money was taken from your wallet. A UPI ID cannot receive payouts until UPI checks are available.',   // PC-56 FOLLOW-1a
 
   'wallet.title': 'Wallet & settlements',
   'wallet.intro': 'Your reconciled wallet balance and full ledger statement.',
@@ -5579,6 +5580,7 @@ export const en: Messages = {
   'earnings.payout.refusal.CURRENCY_UNKNOWN': "You have no royalty in that currency.",
   'earnings.payout.refusal.ROYALTY_INSUFFICIENT': "More than your available royalty. Held royalty cannot be requested until your agreement is accepted.",
   'earnings.payout.refusal.NOT_INSTRUCTOR': "Only an instructor with a profile can request a royalty payout.",
+  'earnings.payout.refusal.BANK_ACCOUNT_NOT_VERIFIED': "This bank account has not passed its ₹1 check yet. Nothing was requested and your royalty is unchanged.",   // PC-56 FOLLOW-1a
   'earnings.payout.status.queued': "queued",
   'earnings.payout.status.processing': "being paid",
   'earnings.payout.status.success': "paid",
