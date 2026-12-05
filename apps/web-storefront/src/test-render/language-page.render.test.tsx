@@ -21,14 +21,14 @@ import { text } from './store1b-harness';
 import { S, SLUG, reset } from './sweep-fixtures';
 import { sweepRefusalKeys } from '../features/sweep/refusals';
 
-const platform = (sp: Record<string, string> = {}) => renderToStaticMarkup(<>{PlatformLanguage({ searchParams: Promise.resolve(sp) })}</>);
-const store = (sp: Record<string, string> = {}) => renderToStaticMarkup(<>{TenantLanguage({ params: Promise.resolve({ tenantSlug: SLUG }), searchParams: Promise.resolve(sp) })}</>);
+const platform = async (sp: Record<string, string> = {}) => renderToStaticMarkup(<>{await PlatformLanguage({ searchParams: Promise.resolve(sp) })}</>);
+const store = async (sp: Record<string, string> = {}) => renderToStaticMarkup(<>{await TenantLanguage({ params: Promise.resolve({ tenantSlug: SLUG }), searchParams: Promise.resolve(sp) })}</>);
 const fromOf = (h: string) => h.match(/<input type="hidden" name="from" value="([^"]*)"/)?.[1];
 beforeEach(() => reset());
 
 describe('STORE-SWEEP-b · W323 the language page', () => {
-  it.each([['the platform', platform], ['a store', store]] as const)('%s: exactly the live languages, each in itself, one form to /api/lang', (_n, render) => {
-    const h = render();
+  it.each([['the platform', platform], ['a store', store]] as const)('%s: exactly the live languages, each in itself, one form to /api/lang', async (_n, render) => {
+    const h = await render();
     expect(h.match(/<form [^>]*action="\/api\/lang"[^>]*method="post"/g)).toHaveLength(1);
     const choices = [...h.matchAll(/data-kv-lang-choice="([a-z]+)"/g)].map((m) => m[1]);
     expect(choices).toEqual(['hi', 'en', 'gu']);
@@ -37,41 +37,41 @@ describe('STORE-SWEEP-b · W323 the language page', () => {
     expect(h).toMatch(/value="en"[^>]*aria-pressed="true"/);                  // the language in use
     expect(text(h)).toContain(en['sweep.language.inUse']);
   });
-  it('the rest as ONE "not available yet" line — never a button', () => {
-    const h = platform();
+  it('the rest as ONE "not available yet" line — never a button', async () => {
+    const h = await platform();
     expect(h).toContain('data-kv-coming-soon="11"');
     expect(text(h)).toContain('Not available yet (11), so they cannot be chosen:');
     expect(h).toContain('<span lang="mr" dir="ltr" data-kv-soon-lang="mr">मराठी</span>');
     expect(h).toContain('<span lang="ur" dir="rtl" data-kv-soon-lang="ur">اردو</span>');
     expect(h).not.toMatch(/value="(mr|ur|ar|ta)"/);
   });
-  it('`from`: the link\'s ?from=, else a same-host Referer, else home (/ on the platform, /<slug> on a path store, / on the store\'s own host)', () => {
-    expect(fromOf(platform({ from: '/orders?tab=active' }))).toBe('/orders?tab=active');
+  it('`from`: the link\'s ?from=, else a same-host Referer, else home (/ on the platform, /<slug> on a path store, / on the store\'s own host)', async () => {
+    expect(fromOf(await platform({ from: '/orders?tab=active' }))).toBe('/orders?tab=active');
     S.headers = { host: 'shop.example.test', referer: 'https://shop.example.test/listings/abc?x=1' };
-    expect(fromOf(platform())).toBe('/listings/abc?x=1');
-    expect(fromOf(store())).toBe('/listings/abc?x=1');
+    expect(fromOf(await platform())).toBe('/listings/abc?x=1');
+    expect(fromOf(await store())).toBe('/listings/abc?x=1');
     S.headers = { host: 'shop.example.test', referer: 'https://elsewhere.example.test/x' };
-    expect(fromOf(platform())).toBe('/');
-    expect(fromOf(store())).toBe(`/${SLUG}`);
+    expect(fromOf(await platform())).toBe('/');
+    expect(fromOf(await store())).toBe(`/${SLUG}`);
     S.headers = { host: 'mandi.anandfpo.test', 'x-kv-tenant-slug': SLUG };        // host-routed by the middleware
-    expect(fromOf(store())).toBe('/');
-    expect(fromOf(platform({ from: '//evil.example.test' }))).toBe('/');
-    expect(store({ from: `/${SLUG}/cart` })).toContain(`<a href="/${SLUG}/cart" class="kv-btn--link" data-kv-link="back">`);
+    expect(fromOf(await store())).toBe('/');
+    expect(fromOf(await platform({ from: '//evil.example.test' }))).toBe('/');
+    expect(await store({ from: `/${SLUG}/cart` })).toContain(`<a href="/${SLUG}/cart" class="kv-btn--link" data-kv-link="back">`);
   });
-  it('"change it later" links THIS chrome\'s preferences page; the browser\'s own setting is named', () => {
-    expect(platform()).toContain('href="/account/preferences"');
-    expect(store()).toContain(`href="/${SLUG}/account/preferences"`);
-    expect(text(platform())).toContain(en['sweep.language.browserNote']);
+  it('"change it later" links THIS chrome\'s preferences page; the browser\'s own setting is named', async () => {
+    expect(await platform()).toContain('href="/account/preferences"');
+    expect(await store()).toContain(`href="/${SLUG}/account/preferences"`);
+    expect(text(await platform())).toContain(en['sweep.language.browserNote']);
   });
-  it('the refusals by name: no IP guess, no speaker, no font download, no first-visit interstitial; no platform name under a store', () => {
-    const h = store(); const w = text(h);
+  it('the refusals by name: no IP guess, no speaker, no font download, no first-visit interstitial; no platform name under a store', async () => {
+    const h = await store(); const w = text(h);
     for (const k of sweepRefusalKeys('language')) expect(w).toContain(en[k as keyof typeof en]);
     expect(h).not.toMatch(/<audio|speaker-btn|data-kv-speaker|geo|@font-face/i);
     for (const lit of [PLATFORM_BRAND.name, PLATFORM_BRAND.platformStoreName]) expect(w).not.toContain(lit);
   });
-  it('in Gujarati: the page in Gujarati, the buttons still each in itself', () => {
+  it('in Gujarati: the page in Gujarati, the buttons still each in itself', async () => {
     S.lang = 'gu';
-    const h = store(); const w = text(h);
+    const h = await store(); const w = text(h);
     expect(w).toContain(gu['sweep.language.title']);
     expect(h).toMatch(/value="gu"[^>]*aria-pressed="true"/);
     expect(h).toMatch(/lang="en"[^>]*>English/);

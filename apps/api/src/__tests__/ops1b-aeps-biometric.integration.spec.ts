@@ -205,14 +205,17 @@ run('PC-56 OPS-1b · AePS and biometrics the platform does not run (integration,
     const ids = (await admin.query(`SELECT id::text FROM aeps_service_events WHERE ambassador_id = $1`, [amb1])).rows.map((r) => r.id as string);
     expect(ids.length).toBeGreaterThanOrEqual(20);
     const operators = [ambUser, ambUser2, amb1, amb2];
+    // [PC-56 FOLLOW-1e · §1-12(e)] the WINDOW counts are scoped to THIS spec's own two organisations (A, B): unscoped, they also counted
+    // ledger rows another spec's background work wrote in the same window (the cross-spec flake). The expected zeros are unchanged.
+    const own = [A, B];
     expect({
-      txnWindow: await n(`SELECT count(*)::int n FROM ledger_transactions WHERE created_at >= $1`, [t0]),
+      txnWindow: await n(`SELECT count(*)::int n FROM ledger_transactions WHERE created_at >= $1 AND tenant_id = ANY($2::uuid[])`, [t0, own]),
       txnRefs: await n(`SELECT count(*)::int n FROM ledger_transactions WHERE tenant_id = $1 OR initiated_by = ANY($2::uuid[]) OR reference_id = ANY($2::uuid[])
                           OR reference_type ILIKE '%aeps%' OR idempotency_key ILIKE '%aeps%' OR description ILIKE '%aeps%'`, [A, operators]),
-      entriesWindow: await n(`SELECT count(*)::int n FROM ledger_entries WHERE created_at >= $1`, [t0]),
+      entriesWindow: await n(`SELECT count(*)::int n FROM ledger_entries WHERE created_at >= $1 AND tenant_id = ANY($2::uuid[])`, [t0, own]),
       entriesOrg: await n(`SELECT count(*)::int n FROM ledger_entries WHERE tenant_id = $1`, [A]),
       payouts: await n(`SELECT count(*)::int n FROM payouts WHERE tenant_id = $1 OR user_id = ANY($2::uuid[]) OR reference_id = ANY($2::uuid[]) OR reference_type ILIKE '%aeps%'`, [A, operators]),
-      earnings: await n(`SELECT count(*)::int n FROM ambassador_earnings WHERE tenant_id = $1 OR ambassador_id = ANY($2::uuid[]) OR created_at >= $3 OR reference_type ILIKE '%aeps%'`, [A, operators, t0]),
+      earnings: await n(`SELECT count(*)::int n FROM ambassador_earnings WHERE tenant_id = $1 OR ambassador_id = ANY($2::uuid[]) OR (created_at >= $3 AND tenant_id = ANY($4::uuid[])) OR reference_type ILIKE '%aeps%'`, [A, operators, t0, own]),
     }).toEqual({ txnWindow: 0, txnRefs: 0, entriesWindow: 0, entriesOrg: 0, payouts: 0, earnings: 0 });
     // (an event id is a bigint; no money table's reference column could name one — the window and the organisation are the reachable references)
   }, 90_000);

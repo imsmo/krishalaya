@@ -539,6 +539,17 @@ export interface BankCheckView {
   status: 'not_started' | 'requested' | 'created' | 'verified' | 'name_mismatch' | 'failed' | 'invalid' | 'manual_approved' | 'manual_rejected';
   gate: { verified: boolean; code: 'BANK_VERIFIED' | 'BANK_NOT_VERIFIED'; reason: BankGateReason | null };
 }
+/** PC-56 FOLLOW-1e (F-13) · one row of the bank-check desk's queue (`GET kyc/desk/bank-checks`): a ₹1 check whose registered name did not
+ *  pass the organisation's rule, waiting for a SECOND person. It carries NO registered name and NO account number — only the last four
+ *  digits, the member's KYC name and the holder name they typed. The registered name exists only in a `reveal` answer. */
+export interface BankCheckDeskRow {
+  validationId: string; bankAccountId: string; userId: string | null; accountLast4: string | null; kycName: string | null; holderNameTyped: string | null;
+  nameMatchScore: number | null; nameRule: string | null; requestedBy: string; createdAt: string;
+}
+/** The bank's registered name, fetched live from the vendor for ONE reveal (audited with the reason), stored nowhere. */
+export interface BankCheckReveal { registeredName: string | null; nameMatchScore: number | null }
+/** Every refusal the desk can name (the API's `bankReviewRefusals`). OWN_ACCOUNT and MAKER_IS_CHECKER are the second-person rule. */
+export type BankCheckRefusal = 'NO_PERMISSION' | 'NOT_A_MISMATCH' | 'OWN_ACCOUNT' | 'MAKER_IS_CHECKER' | 'NOTE_REQUIRED';
 export interface EkycSessionSummary { id: string; docType: EkycDocType; flow?: 'otp' | 'digilocker' | 'sync'; maskedId: string | null; status: EkycStatus; nameMatch: boolean | null; }
 
 // --- notifications (communication module) ---

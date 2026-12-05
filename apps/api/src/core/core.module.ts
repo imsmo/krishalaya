@@ -49,7 +49,6 @@ import { LedgerRepository } from './wallet/ledger.repository';
 import { ReconciliationService } from './wallet/reconciliation.service';
 import { PromMetrics } from './observability/metrics.prom';
 import { AppConfig } from './config/app-config';
-import { FlagsService } from './feature-flags/flags.service';
 import { REALTIME_PUBLISHER, NoopRealtimePublisher } from './realtime/realtime-publisher';
 import { RedisRealtimePublisher } from './realtime/realtime-publisher.redis';
 import { RealtimeFanoutRegistrar } from './realtime/realtime.registrar';

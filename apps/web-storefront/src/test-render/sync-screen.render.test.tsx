@@ -29,13 +29,13 @@ import { C, SESSION, reset, withCookies } from './store6a-fixtures';
 import { phone, SYNC_LABELS as L, NOW, SLUG, CONVO, ORDER, ORDER2 } from './store6b-fixtures';
 
 beforeEach(() => reset());
-const plat = (sp: Record<string, string> = {}) => renderToStaticMarkup(PlatformSync({ searchParams: Promise.resolve(sp) }));
-const ten = (sp: Record<string, string> = {}) => renderToStaticMarkup(TenantSync({ params: Promise.resolve({ tenantSlug: SLUG }), searchParams: Promise.resolve(sp) }));
+const plat = async (sp: Record<string, string> = {}) => renderToStaticMarkup(await PlatformSync({ searchParams: Promise.resolve(sp) }));
+const ten = async (sp: Record<string, string> = {}) => renderToStaticMarkup(await TenantSync({ params: Promise.resolve({ tenantSlug: SLUG }), searchParams: Promise.resolve(sp) }));
 const ID = 'd_msg0000000000000000000';
 
 describe('STORE-6b · W315 rebuilt — "On this phone" under both chromes, no session read', () => {
-  it('both chromes: the title, the lead, "this page loaded at", the no-JavaScript sentence, the rules, the refusals', () => {
-    for (const [h, lead] of [[plat(), en['store6b.sync.leadPlatform']], [ten(), en['store6b.sync.lead']]] as const) {
+  it('both chromes: the title, the lead, "this page loaded at", the no-JavaScript sentence, the rules, the refusals', async () => {
+    for (const [h, lead] of [[await plat(), en['store6b.sync.leadPlatform']], [await ten(), en['store6b.sync.lead']]] as const) {
       const w = text(h);
       expect(w).toContain(en['store6b.sync.title']); expect(w).toContain(lead);
       expect(w).toContain(en['store6b.sync.loadedAt']);
@@ -47,28 +47,28 @@ describe('STORE-6b · W315 rebuilt — "On this phone" under both chromes, no se
     }
     expect(store6bRefusalKeys('sync').length).toBe(12);
   });
-  it('the links are THIS chrome\'s: /offline + /queued, or /<slug>/offline + /<slug>/queued', () => {
-    expect(plat()).toContain('href="/offline"'); expect(plat()).toContain('href="/queued"');
-    expect(ten()).toContain(`href="/${SLUG}/offline"`); expect(ten()).toContain(`href="/${SLUG}/queued"`);
+  it('the links are THIS chrome\'s: /offline + /queued, or /<slug>/offline + /<slug>/queued', async () => {
+    expect(await plat()).toContain('href="/offline"'); expect(await plat()).toContain('href="/queued"');
+    expect(await ten()).toContain(`href="/${SLUG}/offline"`); expect(await ten()).toContain(`href="/${SLUG}/queued"`);
   });
-  it('NO session: with every session cookie on the device, none is read, no API is called, no session string is printed', () => {
+  it('NO session: with every session cookie on the device, none is read, no API is called, no session string is printed', async () => {
     withCookies(SESSION);
-    for (const h of [plat(), ten()]) {
+    for (const h of [await plat(), await ten()]) {
       for (const c of ['kv_session', 'kv_refresh', 'kv_tid', 'kvs_owner']) expect([c, C.read.includes(c)]).toEqual([c, false]);
       for (const v of Object.values(SESSION)) expect(h).not.toContain(v);
       expect(text(h)).not.toMatch(/Sign out|Account/);
     }
     expect(C.api).toEqual([]);
   });
-  it('outside the refusals, the page claims no sync: no "sync", "synced", "Wi-Fi", "Last full sync", "Merge by hand"', () => {
-    const w = text(plat().replace(/<section class="kv-refused"[\s\S]*<\/section>/, ''));
+  it('outside the refusals, the page claims no sync: no "sync", "synced", "Wi-Fi", "Last full sync", "Merge by hand"', async () => {
+    const w = text((await plat()).replace(/<section class="kv-refused"[\s\S]*<\/section>/, ''));
     expect(w).not.toMatch(/\bsync(ed|ing)?\b|wi-?fi|last full sync|merge by hand|keep (phone|computer) version/i);
   });
-  it('never marked cacheable; `/sync` on a store\'s own host is the organisation\'s page', () => {
+  it('never marked cacheable; `/sync` on a store\'s own host is the organisation\'s page', async () => {
     expect(cacheableScope(`/${SLUG}/sync`)).toBeNull(); expect(cacheableScope('/sync')).toBeNull();
     expect(hostRewritePath(SLUG, '/sync')).toBe(`/${SLUG}/sync`);
   });
-  it('the 8 canon files of the wave are recorded with their verdicts', () => {
+  it('the 8 canon files of the wave are recorded with their verdicts', async () => {
     expect(STORE6B_CHAIN_PAGES.map((p) => p.file.slice(0, 5))).toEqual(['W315-', 'W3151', 'W3152', 'W3153', 'W3137', 'W3138', 'W3139', 'W3140']);
   });
 });
@@ -103,7 +103,7 @@ describe('STORE-6b · the list, from a fixture phone (the real sweep)', () => {
     expect(h).toContain(`href="/${SLUG}/sync?discard=d_rev0000000000000000000"`);
     expect(h).toContain('data-kv-sync-expired="1"'); expect(text(h)).toContain(L.expired);
   });
-  it('empty · no owner marker (OFF) · storage unreadable · no JavaScript — each says so', () => {
+  it('empty · no owner marker (OFF) · storage unreadable · no JavaScript — each says so', async () => {
     const r = (view: Parameters<typeof SyncListView>[0]['view']) => renderToStaticMarkup(<SyncListView chrome={PLATFORM_CHROME} state={{ kind: 'list' }} view={view} labels={L} />);
     expect(r({ kind: 'ready', drafts: [], now: NOW, expired: 0 })).toContain('data-kv-sync="empty"');
     expect(r({ kind: 'off' })).toContain('data-kv-sync="off"');
@@ -114,7 +114,7 @@ describe('STORE-6b · the list, from a fixture phone (the real sweep)', () => {
 
 describe('STORE-6b · the discard chain (W3151 → W3152 / W3153) — a REAL device act', () => {
   it('W3151 confirm: "Discard this draft? Nothing on the server changes"; Proceed is a client button; Cancel → the list', async () => {
-    const h = ten({ discard: ID }); const w = text(h);
+    const h = await ten({ discard: ID }); const w = text(h);
     expect(h).toContain('data-kv-sync-state="confirm"');
     expect(w).toContain(en['store6b.sync.confirm.title']); expect(w).toContain(en['store6b.sync.confirm.body']);
     expect(h).toContain(`href="/${SLUG}/sync" class="kv-btn--link" data-kv-cancel="discard"`);
@@ -124,22 +124,22 @@ describe('STORE-6b · the discard chain (W3151 → W3152 / W3153) — a REAL dev
     const gone = renderToStaticMarkup(<SyncListView chrome={tenantChrome(SLUG)} state={{ kind: 'confirm', id: 'd_frn0000000000000000000' }} view={{ kind: 'ready', drafts, now: NOW, expired: 0 }} labels={L} />);
     expect(gone).toContain('data-kv-sync="gone"'); expect(gone).not.toContain('SOMEONE ELSE');          // another owner's id is never confirmable
   });
-  it('W3152 "Discarded from this phone"; W3153 "the draft is kept" + Retry → the confirm, Back → the list', () => {
-    const ok = text(plat({ done: 'discarded' }));
+  it('W3152 "Discarded from this phone"; W3153 "the draft is kept" + Retry → the confirm, Back → the list', async () => {
+    const ok = text(await plat({ done: 'discarded' }));
     expect(ok).toContain(en['store6b.sync.done.title']); expect(ok).toContain(en['store6b.sync.done.body']);
-    const f = plat({ done: 'failed', discard: ID });
+    const f = await plat({ done: 'failed', discard: ID });
     expect(text(f)).toContain(en['store6b.sync.failed.title']); expect(text(f)).toContain(en['store6b.sync.failed.body']);
     expect(f).toContain(`href="/sync?discard=${ID}" class="kv-btn" data-kv-retry="discard"`);
     expect(f).toContain('href="/sync" class="kv-btn--link" data-kv-back="list"');
   });
-  it('no audit, zero-sum or on-call sentence on any state (a device act) — the refusal says so instead', () => {
-    for (const h of [plat({ discard: ID }), plat({ done: 'discarded' }), plat({ done: 'failed', discard: ID })]) {
+  it('no audit, zero-sum or on-call sentence on any state (a device act) — the refusal says so instead', async () => {
+    for (const h of [await plat({ discard: ID }), await plat({ done: 'discarded' }), await plat({ done: 'failed', discard: ID })]) {
       const w = text(h.replace(/<section class="kv-refused"[\s\S]*<\/section>/, ''));
       expect(w).not.toMatch(/audit trail|zero-sum|on-call/i);
       expect(text(h)).toContain(en['store6b.refusal.chainSentences']);
     }
   });
-  it('a malformed id in the query is the plain list (never an error page)', () => {
-    expect(plat({ discard: '<script>' })).toContain('data-kv-sync-state="list"');
+  it('a malformed id in the query is the plain list (never an error page)', async () => {
+    expect(await plat({ discard: '<script>' })).toContain('data-kv-sync-state="list"');
   });
 });

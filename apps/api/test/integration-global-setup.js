@@ -19,6 +19,18 @@ const MIGRATIONS_DIR = path.join(ROOT, 'db', 'migrations');
 const SEEDS_DIR = path.join(ROOT, 'db', 'seeds');
 const APP_ROLE_SQL = path.join(__dirname, 'sql', '01_app_role.sql');
 
+// PC-56 FOLLOW-1e · §1-12(f): dropping an already-BUILT schema takes one lock per object (thousands: every table, partition, index,
+// policy …). On a Postgres with the default `max_locks_per_transaction` (64) that fails with "out of shared memory" (SQLSTATE 53200),
+// which says nothing about what to do. Refuse by name instead: hand the setup an EMPTY database, or raise the lock table.
+const DROP_REFUSAL = 'integration needs an EMPTY database, or max_locks_per_transaction ≥ 512';
+function dropSchemaRefusal(e) {
+  const msg = e && e.message ? String(e.message) : String(e);
+  if ((e && e.code === '53200') || /out of shared memory/i.test(msg)) {
+    return new Error(`${DROP_REFUSAL} (DROP SCHEMA public CASCADE on an already-built database ran out of lock slots: ${msg})`);
+  }
+  return e;
+}
+
 module.exports = async function integrationGlobalSetup() {
   const adminUrl = process.env.DATABASE_ADMIN_URL;
   if (!adminUrl) {
@@ -40,8 +52,12 @@ module.exports = async function integrationGlobalSetup() {
       }
     }
     // 1) Reset to a clean schema so the run is deterministic and repeatable.
-    await admin.query(`DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;
-      GRANT ALL ON SCHEMA public TO public; GRANT ALL ON SCHEMA public TO CURRENT_USER;`);
+    try {
+      await admin.query(`DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;
+        GRANT ALL ON SCHEMA public TO public; GRANT ALL ON SCHEMA public TO CURRENT_USER;`);
+    } catch (e) {
+      throw dropSchemaRefusal(e);
+    }
 
     // 2) Apply the REAL migrations in ascending order (no params → simple-query, multi-statement OK).
     const migrations = fs.readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith('.sql')).sort();
@@ -98,3 +114,5 @@ module.exports = async function integrationGlobalSetup() {
     await admin.end();
   }
 };
+module.exports.dropSchemaRefusal = dropSchemaRefusal;
+module.exports.DROP_REFUSAL = DROP_REFUSAL;

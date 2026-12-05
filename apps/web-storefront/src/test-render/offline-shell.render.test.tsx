@@ -55,7 +55,7 @@ const render = (cookies: Record<string, string>) => {
   S.jar = new Map(Object.entries(cookies)); S.read = []; S.api = [];
   // the platform chrome's async components are named so that IF the shell ever renders them again (M1), they are resolved and their
   // markup judged by the assertions below — never a render crash standing in for the proof
-  return renderResolved(ShellLayout({ children: <OfflinePage /> }), [SiteHeader, SiteFooter]);   // the layout CALLED, as Next does
+  return renderResolved(ShellLayout({ children: <OfflinePage searchParams={Promise.resolve({})} /> }), [SiteHeader, SiteFooter, OfflinePage]);   // the layout CALLED, as Next does
 };
 const SESSION_WORDS = [en['nav.account'], en['nav.notifications'], en['nav.logout'], en['nav.offers'], en['nav.messages'], en['nav.cart']];
 

@@ -41,7 +41,7 @@ run('PC-56 PARTNER-4a · the lending servicing plane is behind the `fintech` fla
   const P = randomUUID();
   let banker = ''; let checker = ''; let borrower = '';
   let token = '';
-  let productId = ''; let activeLoan = ''; let overdueLoan = ''; let approvedApp = ''; let restructureId = '';
+  let productId = ''; let activeLoan = ''; let overdueLoan = ''; let restructureId = '';
   const backup: Record<string, { is_enabled: boolean; rollout_pct: number; rules: unknown } | null> = {};
 
   const H = () => ({ authorization: `Bearer ${token}`, 'x-tenant-id': T });
@@ -98,9 +98,11 @@ run('PC-56 PARTNER-4a · the lending servicing plane is behind the `fintech` fla
     };
     activeLoan = await mkLoan('active'); overdueLoan = await mkLoan('overdue');
     // an APPROVED application with a penny-verified primary bank account — the one candidate a disbursement run can claim
-    approvedApp = (await admin.query(
+    // [PC-56 FOLLOW-1e · D-4] the id was kept in a variable nothing read (lint: no-unused-vars); the row must still exist, so say so loudly
+    const approvedApp = await admin.query(
       `INSERT INTO loan_applications (tenant_id, applicant_user_id, product_id, amount_requested_minor, amount_approved_minor, status, cooling_off_until)
-       VALUES ($1, $2, $3, 5000000, 5000000, 'approved', now() - interval '1 day') RETURNING id`, [T, borrower, productId])).rows[0].id;
+       VALUES ($1, $2, $3, 5000000, 5000000, 'approved', now() - interval '1 day') RETURNING id`, [T, borrower, productId]);
+    if (approvedApp.rowCount !== 1) throw new Error('fixture: the approved loan application was not inserted');
     // no silent catch: without this row the run has no eligible candidate and the non-regression case below is meaningless
     await admin.query(
       `INSERT INTO bank_accounts (tenant_id, user_id, account_kind, account_last4, ifsc, holder_name, vault_ref, is_primary)

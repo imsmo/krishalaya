@@ -2,6 +2,8 @@
 // accepts (`unitId` | `deviceRef`, `tempC`, `humidityPct`) and NEVER `recordedAt` — a manual reading is recorded at the SERVER's time, and the API
 // refuses the key by name. A caller that passes `recordedAt` anyway (untyped JS, a cast) still does not send it. The answer's type is the
 // service's return, field for field. Pinned with a fake fetch.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createClient } from '../client';
 import type { DairyBmcReading, DairyBmcReadingInput } from '../types';
 
@@ -34,7 +36,7 @@ describe('PC-56 OPS-3b · OPS3-B17 · recordBmcReading sends no recordedAt', () 
     expect(json(calls[0])).toEqual({ deviceRef: 'dev-1', tempC: '4.0', humidityPct: '61.5' });
   });
   it('the input type has no recordedAt (a compile-time pin, read from the source)', () => {
-    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'types.ts'), 'utf8') as string;
+    const src = readFileSync(join(__dirname, '..', 'types.ts'), 'utf8');
     const body = src.slice(src.indexOf('export interface DairyBmcReadingInput'), src.indexOf('}', src.indexOf('export interface DairyBmcReadingInput')));
     expect(body).toMatch(/tempC: string;/); expect(/recordedAt/.test(body)).toBe(false);
   });

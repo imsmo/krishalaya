@@ -18,6 +18,7 @@ import { AddressInfo } from 'node:net';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
 import { allowDeliveryChannels } from '../../../../test/helpers/delivery-channels';
+import { tamperBase64url } from '../../../../test/helpers/tamper';   // PC-56 FOLLOW-1e: a tamper that always changes the MAC's bytes
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
 import { ShardRouter } from '../../../core/sharding/shard-router';
@@ -303,7 +304,7 @@ run('NOTIFY-1c · consent, unsubscribe, locked notices, the tenant\'s own sender
     const forged = Buffer.from(JSON.stringify({ v: 1, u: staleMember, t: tenant, c: 'promotional', e: 9_999_999_999 })).toString('base64url');
     const expired = signUnsubscribeToken(SECRET, { userId: member, tenantId: tenant, now: new Date(Date.now() - 100 * 86_400_000) });
     const before = (await consentRows(member)).length + (await consentRows(staleMember)).length;
-    for (const [tok, status] of [[`${forged}.${mac}`, 400], [`${payload}.${mac.slice(0, -1)}${mac.endsWith('A') ? 'B' : 'A'}`, 400], [payload, 400], [expired, 410]] as const) {
+    for (const [tok, status] of [[`${forged}.${mac}`, 400], [`${payload}.${tamperBase64url(mac)}`, 400], [payload, 400], [expired, 410]] as const) {
       const e = await ctrl.unsubscribe(tok, req(), res() as never).catch((x) => x);
       expect(e).toBeInstanceOf(UnsubscribeTokenRefusedError);
       expect([tok.slice(0, 12), (e as { httpStatus: number }).httpStatus]).toEqual([tok.slice(0, 12), status]);

@@ -33,8 +33,8 @@ import { text } from './store1b-harness';
 import { C, reset, SLUG } from './store5a-fixtures';
 import { store5aRefusalKeys } from '../features/store5a/refusals';
 
-const platform = (sp: Record<string, string> = {}) => renderToStaticMarkup(PlatformA11yPage({ searchParams: Promise.resolve(sp) }));
-const tenant = (sp: Record<string, string> = {}) => renderToStaticMarkup(TenantA11yPage({ params: Promise.resolve({ tenantSlug: SLUG }), searchParams: Promise.resolve(sp) }));
+const platform = async (sp: Record<string, string> = {}) => renderToStaticMarkup(await PlatformA11yPage({ searchParams: Promise.resolve(sp) }));
+const tenant = async (sp: Record<string, string> = {}) => renderToStaticMarkup(await TenantA11yPage({ params: Promise.resolve({ tenantSlug: SLUG }), searchParams: Promise.resolve(sp) }));
 type Req = Parameters<typeof POST>[0];
 const req = (body: Record<string, string> | null, referer = 'http://store.test/account/accessibility') => ({
   formData: async () => { if (!body) throw new Error('not a form'); const f = new FormData(); for (const [k, v] of Object.entries(body)) f.set(k, v); return f; },
@@ -44,29 +44,29 @@ const cookiesOf = (res: Response) => (res.headers.get('set-cookie') ?? '').split
 beforeEach(() => { reset(); });
 
 describe('STORE-5a · W324 the page under both chromes', () => {
-  it('three modes, each a form posting /api/mechanism with chain=a11y and the value that TOGGLES it; the device\'s state; no sign-in needed', () => {
-    const h = platform();
+  it('three modes, each a form posting /api/mechanism with chain=a11y and the value that TOGGLES it; the device\'s state; no sign-in needed', async () => {
+    const h = await platform();
     expect(h).toContain('data-kv-screen="accessibility" data-kv-chrome="platform" data-kv-active="none"');
     for (const [m, v] of [['senior', 'on'], ['contrast', 'on'], ['motion', 'calm']]) {
       expect(h).toMatch(new RegExp(`data-kv-mode="${m}" data-kv-on="false"`));
       expect(h).toMatch(new RegExp(`<form action="/api/mechanism" method="post" class="kv-inline-form" data-kv-form="a11y-${m}"><input type="hidden" name="chain" value="a11y"/><input type="hidden" name="${m}" value="${v}"/>`));
     }
     expect(text(h)).toContain(en['store5a.a11y.deviceOnly']);
-    const t = tenant();
+    const t = await tenant();
     expect(t).toContain(`data-kv-chrome="${SLUG}"`);
     expect(t).toContain(`href="/${SLUG}/account"`);
   });
-  it('with the cookies on: each mode says On and posts the value that turns it OFF', () => {
+  it('with the cookies on: each mode says On and posts the value that turns it OFF', async () => {
     C.cookies.set('kvs_senior', 'on'); C.cookies.set('kvs_contrast', 'on'); C.cookies.set('kvs_motion', 'calm');
-    const h = platform();
+    const h = await platform();
     expect(h).toContain('data-kv-active="senior contrast motion"');
     for (const [m, v] of [['senior', 'off'], ['contrast', 'off'], ['motion', 'off']]) {
       expect(h).toMatch(new RegExp(`data-kv-mode="${m}" data-kv-on="true"`));
       expect(h).toContain(`<input type="hidden" name="${m}" value="${v}"/>`);
     }
   });
-  it('"Always true" — only the floor the stylesheet proves (44 · 56 · focus); the refusals by name (Voice-first, speaking buttons, …)', () => {
-    const h = platform();
+  it('"Always true" — only the floor the stylesheet proves (44 · 56 · focus); the refusals by name (Voice-first, speaking buttons, …)', async () => {
+    const h = await platform();
     expect(h).toContain('data-kv-floor="3"');
     expect(text(h)).toContain('Every button and field is at least 44 pixels tall.');
     expect(text(h)).toMatch(/is at least 56 pixels tall, in every mode\./);
@@ -85,7 +85,7 @@ describe('STORE-5a · W3075 / W3076 the save chain (no confirm — a device pref
     expect(res.headers.get('location')).toBe('http://store.test/account/accessibility?a11y=saved&mode=contrast');
     expect(cookiesOf(res)).toEqual(['kvs_contrast=on']);
     C.cookies.set('kvs_contrast', 'on'); C.cookies.set('kvs_motion', 'calm');
-    const h = platform({ a11y: 'saved', mode: 'contrast' });
+    const h = await platform({ a11y: 'saved', mode: 'contrast' });
     expect(h).toContain('data-kv-a11y="saved" data-kv-saved-mode="contrast"');
     expect(text(h)).toContain(en['store5a.a11y.saved']);
     expect(h).toContain('data-kv-stacked="2"');
@@ -98,12 +98,12 @@ describe('STORE-5a · W3075 / W3076 the save chain (no confirm — a device pref
     expect(cookiesOf(none)).toEqual([]);
     expect(none.headers.get('location')).toContain('a11y=err');
   });
-  it('W3076 page: "Couldn\'t save — the previous setting still applies" + Retry re-posting the SAME values (only a real mode and value)', () => {
-    const h = platform({ a11y: 'err', want: 'motion:calm' });
+  it('W3076 page: "Couldn\'t save — the previous setting still applies" + Retry re-posting the SAME values (only a real mode and value)', async () => {
+    const h = await platform({ a11y: 'err', want: 'motion:calm' });
     expect(h).toContain('data-kv-a11y="err"');
     expect(text(h)).toContain(en['store5a.a11y.failed']);
     expect(h).toMatch(/data-kv-form="a11y-retry"><input type="hidden" name="chain" value="a11y"\/><input type="hidden" name="motion" value="calm"\/><button[^>]*data-kv-want="motion:calm"/);
-    expect(platform({ a11y: 'err', want: 'motion:wild' })).not.toContain('data-kv-form="a11y-retry"');
+    expect(await platform({ a11y: 'err', want: 'motion:wild' })).not.toContain('data-kv-form="a11y-retry"');
   });
   it('a post WITHOUT the chain (4c\'s senior toggle, the theme) keeps its old answer: back to the page as it was, the lenient senior rule', async () => {
     const res = await POST(req({ senior: 'on' }, 'http://store.test/account/preferences'));
@@ -114,7 +114,7 @@ describe('STORE-5a · W3075 / W3076 the save chain (no confirm — a device pref
 });
 
 describe('STORE-5a · the modes STACK (the root layout)', () => {
-  it('senior + contrast + calm motion together: three attributes on <html>; none without the cookies', () => {
+  it('senior + contrast + calm motion together: three attributes on <html>; none without the cookies', async () => {
     C.cookies.set('kvs_senior', 'on'); C.cookies.set('kvs_contrast', 'on'); C.cookies.set('kvs_motion', 'calm');
     const h = renderToStaticMarkup(RootLayout({ children: <main id="main">x</main> }));
     expect(h).toMatch(/<html[^>]*data-senior="true"/);

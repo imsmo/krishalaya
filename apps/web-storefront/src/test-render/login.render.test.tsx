@@ -17,6 +17,9 @@ const mockState: {
 } = { lang: 'en', tenant: null, pending: null, twoFa: null, sessions: [], signedIn: false };
 
 jest.mock('react-dom', () => ({ ...jest.requireActual('react-dom'), useFormStatus: () => ({ pending: false }) }));
+// PC-56 FOLLOW-1e (W322 flake): the render-minted Idempotency-Key is a FIXED fixture v4 UUID with no run of 7+ digits. A random one had 7
+// consecutive decimal digits in about 1 run in 6, which tripped `noPhoneAnywhere`'s 7-digit rule (that rule is unchanged).
+jest.mock('crypto', () => ({ ...jest.requireActual('crypto'), randomUUID: () => 'fa0b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d' }));
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); } }));
 jest.mock('../lib/i18n', () => {
   const { Translator: T } = jest.requireActual('@krishalaya/i18n');

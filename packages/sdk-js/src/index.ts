@@ -117,7 +117,7 @@ export type { Page, ListingCard, ListingQuery, BoostTier, BoostWalletPayResult, 
   SupportTicket, TicketSeverity, TicketStatus, SupportThread, LandParcel, PrivacyRequest,
   OnboardRoleResult, ListingInquiry, ListingTrustDocument,
   WalletStatementFile, AutopayMandate, MandateExecution, SavedInstruments, SavedMandateInstrument, SavedBankInstrument,
-  BusinessType, BusinessKycStatus, EkycStartResult, EkycVerifyResult, BankCheckView, ConsentRecord, DisputeMessage } from './types';
+  BusinessType, BusinessKycStatus, EkycStartResult, EkycVerifyResult, BankCheckView, BankCheckDeskRow, BankCheckReveal, BankCheckRefusal, ConsentRecord, DisputeMessage } from './types';
 // PC-56 HOTFIX-6 · B7: the consent answer, the address inputs and write answers, the buyer's message label, the call answer
 export type { ConsentGrantResult, AddressCreateInput, AddressUpdateInput, AddressWriteResult, AddressRemoveResult, MessageFrom, MaskedCallStarted } from './types';
 export { CONSENTS_PATH } from './resources/privacy';
@@ -149,6 +149,7 @@ export * from './resources/land'; // PC-56 TENANT-12 (crop seasons + soil tests)
 export type { ParcelBoundary, ParcelUpdateInput } from './resources/parcels'; // PC-56 TENANT-12
 export * from './resources/returns';
 export { StorefrontResource } from './resources/storefront'; // PC-56 STORE-1a
+export { KycDeskResource, BankChecksDeskResource } from './resources/identity'; // PC-56 FOLLOW-1e (F-13)
 // PC-56 TENANT-3b: the dispute console reads + the refund maker-checker plane live in resources/admin.ts.
 export type { DisputeKpis, DisputeQueueRow, DisputeMoneyState, RefundGateState, RefundApproval } from './resources/admin';
 export { RefundApprovalsResource } from './resources/admin';

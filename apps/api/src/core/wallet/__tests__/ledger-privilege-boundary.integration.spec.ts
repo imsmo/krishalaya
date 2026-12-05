@@ -331,7 +331,7 @@ run('ledger/wallet privilege boundary — permanent P0 regression (migration 007
       // untouched). Updated to assert the CORRECTED, code-verified shape: kv_relay keeps
       // table-wide SELECT only; kv_app holds the narrow column UPDATE.
       it('ambassador_earnings/milk_collections: kv_relay holds table-wide SELECT ONLY (its narrow column UPDATE was proven dead and removed at DEV-54/0080); kv_app holds the narrow column UPDATE instead (the actual writer)', async () => {
-        for (const [table, col] of [['ambassador_earnings', 'payout_id'], ['milk_collections', 'milk_bill_id']] as const) {
+        for (const [table] of [['ambassador_earnings', 'payout_id'], ['milk_collections', 'milk_bill_id']] as const) {   // [FOLLOW-1e D-4] the column was never read here
           const selectGrant = await admin47.query(
             `SELECT 1 FROM information_schema.role_table_grants WHERE table_schema='public' AND table_name=$1 AND grantee='kv_relay' AND privilege_type='SELECT'`,
             [table],
@@ -739,7 +739,7 @@ run('ledger/wallet privilege boundary — permanent P0 regression (migration 007
       it.each([
         ['milk_collections', 'milk_bill_id'],
         ['ambassador_earnings', 'payout_id'],
-      ])('%s: kv_app holds SELECT + the narrow column UPDATE(%s), no DELETE; kv_relay holds SELECT only, no UPDATE at all', async (table, col) => {
+      ])('%s: kv_app holds SELECT + the narrow column UPDATE(%s), no DELETE; kv_relay holds SELECT only, no UPDATE at all', async (table) => {   // [FOLLOW-1e D-4] the title prints the column; the body never read it
         const appCol = await admin54.query(
           `SELECT column_name FROM information_schema.column_privileges
            WHERE table_schema='public' AND table_name=$1 AND grantee='kv_app' AND privilege_type='UPDATE'`,
@@ -808,12 +808,16 @@ run('ledger/wallet privilege boundary — permanent P0 regression (migration 007
         const mccId = '33333333-3333-3333-3333-333333333333';
         const billId = '44444444-4444-4444-4444-444444444444';
         const collectionId = '55555555-5555-5555-5555-555555555555';
+        // [PC-56 FOLLOW-1e · F-12] ONE day string for the insert AND the update. The insert used to write `CURRENT_DATE` (the session
+        // zone's day) while the update matched the UTC day, so whenever the two days differ (00:00–05:30 IST on the Mac, or any
+        // PGOPTIONS zone west of UTC) the probe matched 0 rows. The product passes the row's own day back (milk-collection.repository.ts).
+        const collectedOn = new Date().toISOString().slice(0, 10);
         try {
           await admin54.query(
             `INSERT INTO milk_collections (id, tenant_id, mcc_id, membership_id, shift, collected_on, weight_kg,
                fat_pct, snf_pct, water_flag, adulteration_flags, rate_card_id, amount_minor, entered_by)
-             VALUES ($1,$2,$3,$4,'morning',CURRENT_DATE,'10.000','4.00','8.50',false,'[]'::jsonb,gen_random_uuid(),5000,gen_random_uuid())`,
-            [collectionId, tenantId, mccId, membershipId],
+             VALUES ($1,$2,$3,$4,'morning',$5::date,'10.000','4.00','8.50',false,'[]'::jsonb,gen_random_uuid(),5000,gen_random_uuid())`,
+            [collectionId, tenantId, mccId, membershipId, collectedOn],
           );
           const client = await admin54.connect();
           let updateResult: { rowCount: number | null };
@@ -824,7 +828,7 @@ run('ledger/wallet privilege boundary — permanent P0 regression (migration 007
             // byte-for-byte the real attachToBill() statement (milk-collection.repository.ts:62)
             updateResult = await client.query(
               `UPDATE milk_collections SET milk_bill_id=$4 WHERE id=$1 AND collected_on=$2::date AND tenant_id=$3`,
-              [collectionId, new Date().toISOString().slice(0, 10), tenantId, billId],
+              [collectionId, collectedOn, tenantId, billId],
             );
             await client.query('COMMIT');
           } catch (e) {

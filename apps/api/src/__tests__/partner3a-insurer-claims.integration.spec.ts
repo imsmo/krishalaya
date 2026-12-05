@@ -46,8 +46,10 @@ function deepKeys(v: unknown, out: string[] = []): string[] {
   return out;
 }
 const flagKeys = (k: string) => [`flag:${k}`, 'flags:all', `flagstale:${k}`];
-/** The Indian financial year the clock is in (Apr 1 IST start), as its first calendar year. */
-const istFy = (): number => { const d = new Date(Date.now() + 330 * 60_000); return d.getUTCMonth() >= 3 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; };
+/** The Indian financial year the DATABASE clock is in (Apr 1 IST start), as its first calendar year. [PC-56 FOLLOW-1e · F-16] it was the JS
+ *  clock; the counts endpoint reads the database's, so the fixture now asks the same clock (as (6) already does). */
+const FY_SQL = `SELECT CASE WHEN extract(month FROM (now() AT TIME ZONE 'Asia/Kolkata')::date) >= 4 THEN extract(year FROM (now() AT TIME ZONE 'Asia/Kolkata')::date)::int
+  ELSE extract(year FROM (now() AT TIME ZONE 'Asia/Kolkata')::date)::int - 1 END AS y`;
 const NOTE = 'Surveyor note: the animal was found near the canal; owner distraught';
 const DESC = 'My buffalo died after the storm, please help';
 
@@ -146,21 +148,28 @@ run('PC-56 PARTNER-3a · an insurer reads the claim facts on its own products �
           extra.report ? JSON.stringify(extra.report) : null, extra.approved ?? null, at])).rows[0].id;
     };
     const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
+    const fy0 = (await admin.query(FY_SQL)).rows[0].y as number;
+    // [PC-56 FOLLOW-1e · F-16] a fresh claim's created_at is the DATABASE clock minus `min` minutes, anchored no earlier than 91 minutes
+    // after this FY's 1 April 00:00 IST: in the first 90 minutes of a financial year, `now() - 90 min` would land in the PREVIOUS FY and
+    // move (6)'s counts. Same order (oldest first), same FY, one clock.
+    const fresh = async (min: number) => ((await admin.query(
+      `SELECT (GREATEST(now(), (make_date($1::int, 4, 1)::timestamp AT TIME ZONE 'Asia/Kolkata') + interval '91 minutes') - make_interval(mins => $2::int)) AS t`,
+      [fy0, min])).rows[0].t as Date).toISOString();
     // A's claims, one per status (oldest first = the order below), across two tenants; the old one before the FY start
     // PC-56 TEST-1: the old claim sits a fortnight before the CURRENT FY's start (it was the literal 2025-12-01 — and (6)'s "wide"
     // window the literal 2025-11-01 → 2026-11-01, which stopped holding the fixture's fresh claims the day the calendar passed it).
-    await claim('old', T1, 'p1', 'h1', 'closed', ev.death, `${istFy()}-03-20T06:00:00Z`);
-    await claim('c1', T1, 'p1', 'h1', 'intimated', ev.death, ago(90), { within: false });
-    await claim('c2', T2, 'p2', 'h2', 'docs_pending', foreignLookup, ago(80));
-    await claim('c3', T1, 'p1', 'h1', 'survey_scheduled', ev.flood, ago(70), { surveyor: true });
-    await claim('c4', T1, 'p1', 'h1', 'surveyed', ev.death, ago(60), { surveyor: true, report: { damagePercent: 62, notes: NOTE, surveyedAt: ago(61) } });
-    await claim('c5', T2, 'p2', 'h2', 'approved', ev.hail, ago(50), { surveyor: true, approved: '6400000', report: { damagePercent: 80, notes: NOTE } });
-    await claim('c6', T2, 'p2', 'h2', 'partially_approved', ev.hail, ago(40), { surveyor: true, approved: '2850000' });
-    await claim('c7', T1, 'p1', 'h1', 'rejected', ev.fire, ago(30));
-    await claim('c8', T2, 'p2', 'h2', 'paid', ev.pest, ago(20), { approved: '1000000' });
-    await claim('c9', T1, 'p1', 'h1', 'closed', ev.death, ago(10));
+    await claim('old', T1, 'p1', 'h1', 'closed', ev.death, `${fy0}-03-20T06:00:00Z`);
+    await claim('c1', T1, 'p1', 'h1', 'intimated', ev.death, await fresh(90), { within: false });
+    await claim('c2', T2, 'p2', 'h2', 'docs_pending', foreignLookup, await fresh(80));
+    await claim('c3', T1, 'p1', 'h1', 'survey_scheduled', ev.flood, await fresh(70), { surveyor: true });
+    await claim('c4', T1, 'p1', 'h1', 'surveyed', ev.death, await fresh(60), { surveyor: true, report: { damagePercent: 62, notes: NOTE, surveyedAt: ago(61) } });
+    await claim('c5', T2, 'p2', 'h2', 'approved', ev.hail, await fresh(50), { surveyor: true, approved: '6400000', report: { damagePercent: 80, notes: NOTE } });
+    await claim('c6', T2, 'p2', 'h2', 'partially_approved', ev.hail, await fresh(40), { surveyor: true, approved: '2850000' });
+    await claim('c7', T1, 'p1', 'h1', 'rejected', ev.fire, await fresh(30));
+    await claim('c8', T2, 'p2', 'h2', 'paid', ev.pest, await fresh(20), { approved: '1000000' });
+    await claim('c9', T1, 'p1', 'h1', 'closed', ev.death, await fresh(10));
     // B's claim
-    await claim('b1', T2, 'q1', 'h3', 'intimated', ev.theft, ago(5));
+    await claim('b1', T2, 'q1', 'h3', 'intimated', ev.theft, await fresh(5));
 
     await setFlag('partner_console', true); await setFlag('insurance', true);
     app = await bootstrapE2EApp(); http = app.getHttpServer();

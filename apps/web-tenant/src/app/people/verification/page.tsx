@@ -24,6 +24,7 @@ import {
 // PC-56 TENANT-SW-c (W157): the median verify time (read), Take next (FOR UPDATE SKIP LOCKED, 15 minutes), claimed rows, recusal printed.
 import { ME_SECURITY_HREF, VERIFICATION_REFUSED_BY_NAME, medianLabel, parseCodes, swcCodeKey } from '../../../features/swc/console';
 import { takeNextAction } from './actions';
+import { BANK_CHECKS_HREF } from '../../../features/kyc/bank-checks';
 import { AsOf } from '../../../components/AsOf';
 import { asOfLabels } from '../../../features/swf/console';
 
@@ -80,7 +81,9 @@ export default async function KycDeskPage(
       <p className="kv-field__hint">{t.t('kyc.desk.subtitle')}</p>
       <p>
         {ov.can.manage && <Link href={submitHref({ subjectKind: 'organisation' })} className="kv-btn kv-btn--primary">{t.t('kyc.desk.upload')}</Link>}{' '}
-        <Link href={KYC_ME_HREF} className="kv-btn--link">{t.t('kyc.desk.myOwn')}</Link>
+        <Link href={KYC_ME_HREF} className="kv-btn--link">{t.t('kyc.desk.myOwn')}</Link>{' · '}
+        {/* PC-56 FOLLOW-1e (F-13): the ₹1 checks whose bank name did not match, waiting for a second person */}
+        <Link href={BANK_CHECKS_HREF} className="kv-btn--link" data-kv-link="bank-checks">{t.t('kyc.bank.deskLink')}</Link>
       </p>
       {!ov.can.manage && <div className="kv-card kv-card--notice" role="note"><p>{t.t('kyc.desk.state.restricted.uploadBody')}</p></div>}
 

@@ -54,12 +54,12 @@ describe('STORE-6b · /app — the invitation section', () => {
     C.flags = { storefront_install_prompt: false };
     h = await tenant();
     expect(h).toContain('data-kv-invite="off"'); expect(text(h)).toContain(en['store6b.app.off'].replace('{name}', ORG));
-    const p = renderToStaticMarkup(PlatformApp({ searchParams: Promise.resolve({ install: 'error' }) }));
+    const p = renderToStaticMarkup(await PlatformApp({ searchParams: Promise.resolve({ install: 'error' }) }));
     expect(p).toContain('data-kv-invite="off"'); expect(text(p)).toContain(en['store6b.app.off'].replace('{name}', PLATFORM_BRAND.platformStoreName));
     expect(p).toContain('data-kv-install-state="error"');
   });
   it('still no install button or form on this page; no size figure; the drafts line is TRUE and links On this phone', async () => {
-    for (const h of [await tenant({ install: 'success' }), renderToStaticMarkup(PlatformApp({}))]) {
+    for (const h of [await tenant({ install: 'success' }), renderToStaticMarkup(await PlatformApp({ searchParams: Promise.resolve({}) }))]) {
       expect(h).not.toMatch(/<button|<form/);
       expect(text(h)).not.toMatch(/\d+(\.\d+)?\s?MB|under \d|6,?000/i);
       expect(h).toContain('data-kv-drafts="kept"'); expect(h).not.toContain('data-kv-coming');

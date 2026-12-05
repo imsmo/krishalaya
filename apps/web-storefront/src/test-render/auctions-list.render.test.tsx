@@ -46,7 +46,11 @@ import { store3cRefusalKeys, STORE3C_REFUSALS } from '../features/store3c/refusa
 
 const page = async (sp: Record<string, string> = {}) => renderToStaticMarkup(await TenantAuctionsPage({ params: Promise.resolve({ tenantSlug: SLUG }), searchParams: Promise.resolve(sp) }));
 const CATS: Record<string, Record<string, string>> = { en, hi, gu };
-beforeEach(() => { reset(); });
+// PC-56 FOLLOW-1e (F-15): the wall clock is PINNED — the cards' countdown is `Date.now()`-relative, so an unpinned clock made the markup differ
+// run to run. One fixed instant, after every fixture start and before every fixture end (endsAt 2099).
+const PINNED_NOW = Date.parse('2026-12-05T06:00:00.000Z');
+beforeEach(() => { reset(); jest.spyOn(Date, 'now').mockReturnValue(PINNED_NOW); });
+afterEach(() => { jest.restoreAllMocks(); });
 
 describe('STORE-3c · W295 the tabs', () => {
   it('Live (default) · Upcoming · With my bids (a session of THIS store) · Ended — no numbers invented; Live reads the API group `live`', async () => {

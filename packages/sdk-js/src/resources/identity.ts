@@ -3,7 +3,7 @@
 // Bank accounts store a SERVER-derived vault ref + last-4/IFSC only — never a raw account number, never a client ref. Both POSTs
 // require an Idempotency-Key (Law 3). KYC is gated server-side by the `kyc` flag.
 import { HttpClient } from '../http';
-import { KycClaim, KycClaimResult, KycSkipReason, KycDeskOverview, KycDeskRow, KycDeskQueueQuery, KycDeskRecord, KycDeskCatalogue, KycSubmitInput, KycSubmitReview, KycSubmitResult, KycActPreview, KycActResult, KycDeskAct, KycDocument, KycReviewItem, KycDocType, BankAccount, Address, AddressCreateInput, AddressUpdateInput, AddressWriteResult, AddressRemoveResult, EkycStartResult, EkycVerifyResult, EkycSessionSummary, BankCheckView, BusinessKycStatus, BusinessType } from '../types';
+import { KycClaim, KycClaimResult, KycSkipReason, KycDeskOverview, KycDeskRow, KycDeskQueueQuery, KycDeskRecord, KycDeskCatalogue, KycSubmitInput, KycSubmitReview, KycSubmitResult, KycActPreview, KycActResult, KycDeskAct, KycDocument, KycReviewItem, KycDocType, BankAccount, Address, AddressCreateInput, AddressUpdateInput, AddressWriteResult, AddressRemoveResult, EkycStartResult, EkycVerifyResult, EkycSessionSummary, BankCheckView, BankCheckDeskRow, BankCheckReveal, BusinessKycStatus, BusinessType } from '../types';
 
 export class KycResource {
   constructor(private readonly http: HttpClient) {}
@@ -184,4 +184,34 @@ export class AddressesResource {
   async remove(id: string): Promise<AddressRemoveResult> {
     return (await this.http.request<AddressRemoveResult>('DELETE', `addresses/${encodeURIComponent(id)}`)).data;
   }
+}
+
+// --- PC-56 FOLLOW-1e (F-13) · THE BANK-CHECK DESK (`client.kycDesk.bankChecks`) — the API's `kyc/desk/bank-checks` (KYC-1b E-3).
+// Behind the `kyc` flag and `kyc.review`. A SECOND person decides: never the account's owner, never whoever asked for the check (the
+// service refuses OWN_ACCOUNT / MAKER_IS_CHECKER by name, and 0255's trigger again underneath). The reveal's reason and a decision's note
+// are at least 20 characters (the API's DTO; refused at the door otherwise). Approve and reject need an Idempotency-Key (Law 3).
+export class BankChecksDeskResource {
+  constructor(private readonly http: HttpClient) {}
+  /** The queue: name mismatches waiting for a second person. No registered name and no account number in it. */
+  async list(signal?: AbortSignal): Promise<BankCheckDeskRow[]> {
+    return (await this.http.request<BankCheckDeskRow[]>('GET', 'kyc/desk/bank-checks', { signal })).data;
+  }
+  /** Look at the bank's registered name once — fetched live, audited with `reason` (≥ 20 characters), returned once, stored nowhere. */
+  async reveal(validationId: string, input: { reason: string }): Promise<BankCheckReveal> {
+    return (await this.http.request<BankCheckReveal>('POST', `kyc/desk/bank-checks/${encodeURIComponent(validationId)}/reveal`, { body: { reason: input.reason } })).data;
+  }
+  /** Accept the account despite the name mismatch (a note ≥ 20 characters). Keyed. Answers the account's gate as it now stands. */
+  async approve(validationId: string, input: { note: string }, idempotencyKey: string): Promise<BankCheckView> {
+    return (await this.http.request<BankCheckView>('POST', `kyc/desk/bank-checks/${encodeURIComponent(validationId)}/approve`, { idempotencyKey, body: { note: input.note } })).data;
+  }
+  /** Refuse the account (a note ≥ 20 characters). Keyed. */
+  async reject(validationId: string, input: { note: string }, idempotencyKey: string): Promise<BankCheckView> {
+    return (await this.http.request<BankCheckView>('POST', `kyc/desk/bank-checks/${encodeURIComponent(validationId)}/reject`, { idempotencyKey, body: { note: input.note } })).data;
+  }
+}
+
+/** PC-56 FOLLOW-1e · the KYC desks a reviewer works (today: the bank-check desk). */
+export class KycDeskResource {
+  readonly bankChecks: BankChecksDeskResource;
+  constructor(http: HttpClient) { this.bankChecks = new BankChecksDeskResource(http); }
 }

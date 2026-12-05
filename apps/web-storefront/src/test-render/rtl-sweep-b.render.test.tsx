@@ -30,7 +30,7 @@ const JOURNEY = { ok: true as const, data: {
 const STORE = { slug: SLUG, name: 'Anand FPO Mandi' };
 const err = Object.assign(new Error('x'), { digest: '42' });
 const rtl = (node: React.ReactNode) => renderToStaticMarkup(<div dir="rtl">{node}</div>);
-const STATES: Array<[string, () => React.ReactNode]> = [
+const STATES: Array<[string, () => React.ReactNode | Promise<React.ReactNode>]> = [
   ['W292 the journey', () => <TrackingSection state="journey" load={JOURNEY} reloadHref="/x#tracking" />],
   ['W292 pending', () => <TrackingSection state="pending" load={{ ok: true, data: { shipment: null, shipmentEvents: [] } }} reloadHref="/x#tracking" />],
   ['W292 off', () => <TrackingSection state="off" load={null} reloadHref="/x#tracking" />],
@@ -48,15 +48,15 @@ const STATES: Array<[string, () => React.ReactNode]> = [
 beforeEach(() => reset());
 
 describe('STORE-SWEEP-b · rtl', () => {
-  it.each(STATES)('%s: no physical-direction class or style, no bare arrow', (_n, make) => {
-    const html = rtl(make());
+  it.each(STATES)('%s: no physical-direction class or style, no bare arrow', async (_n, make) => {
+    const html = rtl(await make());
     expect(physical(html)).toEqual([]);
     expect(bareArrows(html)).toBe(0);
   });
-  it.each(['hi', 'gu'])('%s: the same pages, no physical class or bare arrow', (lang) => {
+  it.each(['hi', 'gu'])('%s: the same pages, no physical class or bare arrow', async (lang) => {
     for (const [, make] of STATES) {
       reset(); S.lang = lang;
-      const html = rtl(make());
+      const html = rtl(await make());
       expect(physical(html)).toEqual([]);
       expect(bareArrows(html)).toBe(0);
     }

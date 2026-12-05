@@ -10,7 +10,7 @@ import { CertificatesResource } from './resources/certificates';
 import { AuthResource } from './resources/auth';
 import { MediaResource } from './resources/media';
 import { PaymentsResource, PayoutsResource, WalletResource, OrgWalletResource, PayoutConsoleResource, SettlementsResource, AutopayResource } from './resources/payments';
-import { KycResource, BankAccountsResource, AddressesResource } from './resources/identity';
+import { KycResource, KycDeskResource, BankAccountsResource, AddressesResource } from './resources/identity';
 import { TenancyResource, ConsoleHomeResource } from './resources/tenancy';
 import { DairyResource } from './resources/dairy';
 import { GroupLotsResource } from './resources/group-lots';
@@ -91,6 +91,8 @@ export class KrishalayaClient {
   readonly settlements: SettlementsResource;
   readonly autopay: AutopayResource;
   readonly kyc: KycResource;
+  /** PC-56 FOLLOW-1e (F-13): the KYC desks — `kycDesk.bankChecks` (list · reveal · approve · reject). */
+  readonly kycDesk: KycDeskResource;
   readonly bankAccounts: BankAccountsResource;
   readonly notifications: NotificationsResource;
   readonly orders: OrdersResource;
@@ -232,6 +234,7 @@ export class KrishalayaClient {
     this.settlements = new SettlementsResource(this.http);
     this.autopay = new AutopayResource(this.http);
     this.kyc = new KycResource(this.http);
+    this.kycDesk = new KycDeskResource(this.http);
     this.bankAccounts = new BankAccountsResource(this.http);
     this.notifications = new NotificationsResource(this.http);
     this.cms = new CmsResource(this.http);
