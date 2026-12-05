@@ -66,9 +66,20 @@ run('PC-56 PARTNER-0 · a partner is an organisation (integration, real AppModul
     `INSERT INTO loan_applications (tenant_id, applicant_user_id, product_id, amount_requested_minor, purpose_text, status, created_by)
      VALUES ($1, $2, $3, 5000000, 'seed and fertiliser for the season', $4::loan_app_status, $2) RETURNING id`,
     [tenantId, people[applicantKey].id, productId, status]).then((r) => r.rows[0].id as string);
-  const consent = async (applicantKey: string, partnerId: string, appId: string, expires: 'live' | 'expired' | 'open') => admin.query(
-    `INSERT INTO credit_score_consents (user_id, partner_id, purpose_ref, expires_at) VALUES ($1, $2, $3, CASE $4 WHEN 'live' THEN now() + interval '30 days' WHEN 'expired' THEN now() - interval '1 day' ELSE NULL END)`,
-    [people[applicantKey].id, partnerId, appId, expires]);
+  // PC-56 HARDEN-1b (0261): a NEW consent must carry expires_at (trg_csc_expiry_required). An 'open' (NULL) consent is a PRE-0261 row, so
+  // the owner plants it as such — with triggers off for that one statement (session_replication_role = replica); the oracle's reading of
+  // such a row is what this spec pins, unchanged.
+  const consent = async (applicantKey: string, partnerId: string, appId: string, expires: 'live' | 'expired' | 'open') => {
+    const c = await admin.connect();
+    try {
+      await c.query('BEGIN');
+      if (expires === 'open') await c.query(`SET LOCAL session_replication_role = replica`);
+      await c.query(
+        `INSERT INTO credit_score_consents (user_id, partner_id, purpose_ref, expires_at) VALUES ($1, $2, $3, CASE $4 WHEN 'live' THEN now() + interval '30 days' WHEN 'expired' THEN now() - interval '1 day' ELSE NULL END)`,
+        [people[applicantKey].id, partnerId, appId, expires]);
+      await c.query('COMMIT');
+    } catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; } finally { c.release(); }
+  };
   /** The per-IP limits of the public partner routes (5–20 a minute) would trip on a spec's own sign-ins: their buckets are emptied between
    *  acts, the store1c precedent (`rl:<Controller.handler>:ip:<subject>:<window>`). The limit itself is not this spec's subject. */
   const resetRates = async () => {

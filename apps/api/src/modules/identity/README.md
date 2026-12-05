@@ -68,7 +68,7 @@ statutory right (DPDP s.12) has none — safety is the blockers, the cooling win
 
 **Blockers** (a non-zero count holds the erasure; money is never zeroed): `open_orders` (buyer or seller, not completed/cancelled/
 refunded) · `wallet_balance` (any own wallet account ≠ 0 — withdrawable or held) · `open_disputes` · `active_loans` · `pending_payouts`
-· `listings_under_auction` · `sole_partner_admin` · `authority_membership`. A blocked request is re-driven every hour by the same
+· `listings_under_auction` · `sole_partner_admin` · `authority_membership` · `pending_earnings` (HARDEN-1b, 0261: wage, ambassador or dividend money owed and not yet credited — the executor refuses it by name, PENDING_EARNINGS). A blocked request is re-driven every hour by the same
 worker job (also any `in_progress` request with no event in flight) and completes by itself when clear. An unknown figure blocks
 (`unknown:<key>`). Customers' views keep `status: in_progress` for a blocked request and add `blockedReasons`.
 

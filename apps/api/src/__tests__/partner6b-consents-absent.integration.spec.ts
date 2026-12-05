@@ -58,9 +58,20 @@ run('PC-56 PARTNER-6b · consent is checked at every read and ends on expiry; no
      VALUES ($1, $2, $3, 5000000, 'seed and fertiliser for the season', 'submitted', $2) RETURNING id`,
     [T, people[applicantKey].id, productId]).then((r) => r.rows[0].id as string);
   /** FIXTURE SQL — no writer of this table exists on the platform (P4-B6); only this spec's own test database is written. */
-  const consent = (applicantKey: string, partnerId: string, appId: string, expires: 'live' | 'open') => admin.query(
-    `INSERT INTO credit_score_consents (user_id, partner_id, purpose_ref, expires_at) VALUES ($1, $2, $3, CASE $4 WHEN 'live' THEN now() + interval '30 days' ELSE NULL END)`,
-    [people[applicantKey].id, partnerId, appId, expires]);
+  // PC-56 HARDEN-1b (0261): a NEW consent must carry expires_at (trg_csc_expiry_required). The 'open' (NULL) consent is a PRE-0261 row, so
+  // the owner plants it as such — with triggers off for that one statement (session_replication_role = replica). C-10 below pins how the
+  // oracle reads such a row, unchanged.
+  const consent = async (applicantKey: string, partnerId: string, appId: string, expires: 'live' | 'open') => {
+    const c = await admin.connect();
+    try {
+      await c.query('BEGIN');
+      if (expires === 'open') await c.query(`SET LOCAL session_replication_role = replica`);
+      await c.query(
+        `INSERT INTO credit_score_consents (user_id, partner_id, purpose_ref, expires_at) VALUES ($1, $2, $3, CASE $4 WHEN 'live' THEN now() + interval '30 days' ELSE NULL END)`,
+        [people[applicantKey].id, partnerId, appId, expires]);
+      await c.query('COMMIT');
+    } catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; } finally { c.release(); }
+  };
   const listIds = async (who: string) => {
     const r = await request(http).get('/v1/partner/applications').set(bearer(tok[who]));
     expect([who, r.status]).toEqual([who, 200]);

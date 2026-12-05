@@ -15,10 +15,14 @@ export const ERASED_TOMBSTONE = '[erased]';
 /** The phone an erased person's tombstone row carries: deterministic, unique, not reversible, not a number anyone can sign in with. */
 export const erasedPhoneOf = (userId: string): string => `erased:${userId}`;
 
-/** The blocker figures `kv_dsr_erasure_figures` returns (counts). The order here is the order the reasons are listed in. */
+/** The blocker figures `kv_dsr_erasure_figures` returns (counts). The order here is the order the reasons are listed in.
+ *  PC-56 HARDEN-1b (0261, G3-F-09): `pending_earnings` — money owed to the person and not yet in their wallet (a wage line on the retry
+ *  ladder, a wage payout awaiting the employer's top-up, a confirmed day not yet paid; an unpaid ambassador earning or a line of an open
+ *  ambassador run; a member a live co-op dividend run skipped for want of a bank account). The executor also refuses it BY NAME
+ *  (PENDING_EARNINGS). Refusing only: nothing is paid out on the person's behalf. */
 export const ERASURE_BLOCKERS = [
   'open_orders', 'wallet_balance', 'open_disputes', 'active_loans', 'pending_payouts',
-  'listings_under_auction', 'sole_partner_admin', 'authority_membership',
+  'listings_under_auction', 'sole_partner_admin', 'authority_membership', 'pending_earnings',
 ] as const;
 export type ErasureBlocker = (typeof ERASURE_BLOCKERS)[number];
 export type ErasureReason = ErasureBlocker | `unknown:${string}`;
