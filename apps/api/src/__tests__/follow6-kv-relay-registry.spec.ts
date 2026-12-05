@@ -4,6 +4,10 @@
 // is only worth something if the registry cannot fall behind the code. This spec runs the tenant-guard rule — the same detection that
 // counts these files on the allow-list — over every file whose allow-list entry says kv_relay, and requires the registry to list
 // EXACTLY the statements found, in source order. A job that gains a statement, loses one or changes one fails here, before review.
+//
+// PC-56 FOLLOW-7 H-1: the 24 TxContext hand-offs are followed INTO their callees (test/kv-relay/follow.js) and the callees' statements
+// registered (test/kv-relay/callees.js). The last block below requires that registry to be exactly the graph the source gives, and
+// every hand-off to reach callee statements, or to name — with a reason — why it cannot be followed.
 import { createRequire } from 'node:module';
 
 const load = createRequire(__filename);
@@ -11,6 +15,15 @@ type Found = { src: string; line: number; sqls: string[] | null; adapter: boolea
 type Entry = string | { src: string; sql?: string[]; types?: string[][]; handoff?: string; notExplainable?: string; executes?: string; stopped?: string; note?: string; refused?: Array<{ sql: string; why: string }> };
 const { extractAll, kvRelayFiles } = load('../../test/kv-relay/extract.js') as { extractAll: () => Record<string, Found[]>; kvRelayFiles: () => string[] };
 const REGISTRY = load('../../test/kv-relay/statements.js') as Record<string, Entry[]>;
+type Call = string | { call: string; line?: number; why: string };
+type GraphNode = { file: string; statements: Found[]; calls: unknown[] };
+type CalleeNode = { statements: Entry[]; calls: Call[] };
+const { followHandoffs, reachable, edgesOf } = load('../../test/kv-relay/follow.js') as {
+  followHandoffs: (f: Record<string, Found[]>) => { roots: Record<string, string | { why: string }>; graph: Record<string, GraphNode> };
+  reachable: (g: Record<string, GraphNode>, root: string) => string[];
+  edgesOf: (n: GraphNode) => Call[];
+};
+const CALLEES = load('../../test/kv-relay/callees.js') as Record<string, CalleeNode>;
 const srcOf = (e: Entry) => (typeof e === 'string' ? e : e.src);
 
 describe('PC-56 FOLLOW-6 N-5 · the kv_relay statement registry matches the job files', () => {
@@ -63,5 +76,111 @@ describe('PC-56 FOLLOW-6 N-5 · the kv_relay statement registry matches the job 
     }
     expect(stopped).toEqual(['apps/worker/src/jobs/pending-plan-change.job.ts STOPPED for the founder (FOLLOW-6 M-1)']);
     expect(refused).toEqual(['apps/worker/src/jobs/retention-enforcer.job.ts N-3 (FOLLOW-6)']);
+  });
+});
+
+describe('PC-56 FOLLOW-7 H-1 · every hand-off is followed into its callees, and their statements are registered', () => {
+  const found = extractAll();
+  const { roots, graph } = followHandoffs(found);
+  const handoffs: Array<{ at: string; entry: Exclude<Entry, string> & { follows?: string } }> = [];
+  for (const [file, stmts] of Object.entries(found)) {
+    stmts.forEach((s, i) => { if (s.adapter) handoffs.push({ at: `${file}:${s.line}`, entry: REGISTRY[file]?.[i] as Exclude<Entry, string> & { follows?: string } }); });
+  }
+
+  it('there are 24 hand-offs, and each names in `follows` the function where its executor starts — as the source walk finds it', () => {
+    expect(handoffs.length).toBe(24);
+    const problems: string[] = [];
+    for (const h of handoffs) {
+      const root = roots[h.at];
+      if (typeof root !== 'string') problems.push(`${h.at}: the walk could not start (${root?.why})`);
+      else if (h.entry?.follows !== root) problems.push(`${h.at}: follows ${JSON.stringify(h.entry?.follows)} but the executor starts in ${root}`);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('callees.js is exactly the graph: the same functions, each with the same statements in source order and the same calls', () => {
+    const want = new Set<string>();
+    for (const r of Object.values(roots)) if (typeof r === 'string') reachable(graph, r).forEach((k) => want.add(k));
+    expect(Object.keys(CALLEES).sort()).toEqual([...want].sort());
+    const problems: string[] = [];
+    for (const k of want) {
+      const node = graph[k]; const reg = CALLEES[k];
+      if (!reg) continue;
+      const a = node.statements.map((s) => s.src); const b = reg.statements.map(srcOf);
+      if (JSON.stringify(a) !== JSON.stringify(b)) {
+        a.forEach((s, i) => { if (b[i] !== s) problems.push(`${node.file}:${node.statements[i].line} (${k}) missing or moved: ${s.slice(0, 100)}`); });
+        b.filter((s) => !a.includes(s)).forEach((s) => problems.push(`${k}: registry has a statement the callee no longer runs: ${s.slice(0, 100)}`));
+        if (a.length === b.length && a.every((s, i) => s === b[i])) problems.push(`${k}: order differs`);
+      }
+      const ca = edgesOf(node).map((c) => (typeof c === 'string' ? c : `?${c.call}`));
+      const cb = reg.calls.map((c) => (typeof c === 'string' ? c : `?${c.call}`));
+      if (JSON.stringify(ca) !== JSON.stringify(cb)) problems.push(`${k}: calls ${JSON.stringify(cb)} but the source calls ${JSON.stringify(ca)}`);
+    }
+    expect(problems).toEqual([]);
+    expect(Object.keys(CALLEES).length).toBeGreaterThanOrEqual(100);   // 103 at FOLLOW-7
+  });
+
+  it('every callee statement the source cannot spell out carries its SQL; every call the walk cannot name carries its reason', () => {
+    const problems: string[] = [];
+    for (const [k, node] of Object.entries(graph)) {
+      const reg = CALLEES[k];
+      if (!reg) continue;
+      node.statements.forEach((s, i) => {
+        const e = reg.statements[i];
+        const obj = typeof e === 'string' ? null : e;
+        if (!s.sqls && !(obj?.sql?.length && obj.sql.every((q) => q.length > 0 && q !== 'TODO') && obj.note)) problems.push(`${node.file}:${s.line} (${k}) builds its SQL at run time: write its shape in \`sql\` and how in \`note\``);
+        if (obj?.handoff || obj?.notExplainable) problems.push(`${k}: a callee statement is a statement — EXPLAIN it`);
+      });
+      for (const c of reg.calls) if (typeof c !== 'string' && !(c.why && c.why.length >= 80 && c.why !== 'TODO')) problems.push(`${k}: ${c.call} is not followed and says too little why`);
+    }
+    expect(problems).toEqual([]);
+  });
+
+  it('every hand-off maps to callee statements, or is listed with the reason it cannot be followed', () => {
+    const counts: Record<string, number> = {};
+    const unfollowed: string[] = [];
+    for (const h of handoffs) {
+      const root = roots[h.at] as string;
+      const nodes = reachable(graph, root);
+      counts[h.at] = nodes.reduce((a, k) => a + (CALLEES[k]?.statements.length ?? 0), 0);
+      for (const k of nodes) for (const c of CALLEES[k]?.calls ?? []) if (typeof c !== 'string') unfollowed.push(`${h.at} ${c.call}`);
+      if (counts[h.at] === 0 && !unfollowed.some((u) => u.startsWith(`${h.at} `))) unfollowed.push(`${h.at} REACHES NOTHING AND SAYS NOT WHY`);
+    }
+    // the one hand-off the walk cannot follow: the outbox dispatcher hands the executor to whichever handlers are registered for the
+    // event (dynamic) — the HOTFIX-2 gate proves each of them as kv_relay instead (relay-handlers-as-kv-relay.integration.spec.ts)
+    expect(unfollowed).toEqual(['apps/api/src/core/outbox/outbox.dispatcher.ts:87 h.handle']);
+    expect(Object.entries(counts).filter(([at, n]) => n === 0 && !at.startsWith('apps/api/src/core/outbox/')).map(([at]) => at)).toEqual([]);
+  });
+
+  it('the callee refusals are named: FOLLOW-7 S-1..S-4, STOPPED for the founder — and nothing else is excused', () => {
+    const stopped: string[] = [];
+    for (const [k, node] of Object.entries(CALLEES)) {
+      for (const e of node.statements) {
+        if (typeof e === 'string') continue;
+        if (e.stopped) stopped.push(`${k} ${e.stopped.split(':')[0]}`);
+        if (e.refused) stopped.push(`${k} REFUSED (unexpected)`);
+      }
+    }
+    expect(stopped.sort()).toEqual([
+      'apps/api/src/modules/catalogue/repositories/product-batch.repository.ts#ProductBatchRepository.findExpiringSoon(tx) STOPPED for the founder (FOLLOW-7 S-2)',
+      'apps/api/src/modules/communication/repositories/broadcast.repository.ts#BroadcastRepository.updateState(tx) STOPPED for the founder (FOLLOW-7 S-1)',
+      'apps/api/src/modules/equipment/repositories/equipment-booking.repository.ts#EquipmentBookingRepository.findDueToTimeout(tx) STOPPED for the founder (FOLLOW-7 S-3)',
+      'apps/api/src/modules/memberships/repositories/user-membership.repository.ts#UserMembershipRepository.findDueToExpire(tx) STOPPED for the founder (FOLLOW-7 S-4)',
+    ]);
+  });
+
+  it('the money hand-offs are followed into their callees (read and EXPLAINed only, never edited)', () => {
+    const MONEY = [
+      'apps/api/src/modules/payments/repositories/payout.repository.ts#PayoutRepository.claimQueued(systemTx)',
+      'apps/api/src/modules/payments/repositories/settlement-line.repository.ts#SettlementLineRepository.findSellersWithOpenLines(tx)',
+      'apps/api/src/modules/payments/repositories/payout-batch.repository.ts#PayoutBatchRepository.closeCandidates(tx)',
+      'apps/api/src/modules/payments/repositories/payout-batch.repository.ts#PayoutBatchRepository.lockForClose(tx)',
+      'apps/api/src/modules/payments/repositories/payout-batch.repository.ts#PayoutBatchRepository.itemsForClose(tx)',
+      'apps/api/src/modules/payments/repositories/payout-batch.repository.ts#PayoutBatchRepository.update(tx)',
+      'apps/api/src/modules/tenancy/repositories/subscription.repository.ts#SubscriptionRepository.findDueToRenew(tx)',
+      'apps/api/src/modules/tenancy/repositories/subscription.repository.ts#SubscriptionRepository.findPeriodEndedWithDebt(tx)',
+      'apps/api/src/modules/tenancy/repositories/saas-invoice.repository.ts#SaasInvoiceRepository.findOwingPastDue(tx)',
+    ];
+    for (const k of MONEY) expect([k, CALLEES[k]?.statements.length ?? 0]).toEqual([k, 1]);
   });
 });

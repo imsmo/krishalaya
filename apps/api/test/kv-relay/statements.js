@@ -13,8 +13,9 @@
 //   '<src>'                         the statement as written (whitespace collapsed); its SQL is the literal itself, or the variants
 //                                   extract.js resolves from same-file constants and `a ? b : c` branches.
 //   { src, sql: [...] }             the SQL cannot be read from the source alone (built at run time); these are its real shapes.
-//   { src, handoff: '…' }           not a statement: the kv_relay client handed on as a `{ query }` executor (TxContext adapter). Its
-//                                   statements are the callee's, named in the note — NOT EXPLAINed here (FOLLOW-6 build notes, Found).
+//   { src, handoff: '…', follows }  not a statement: the kv_relay client handed on as a `{ query }` executor (TxContext adapter). Its
+//                                   statements are the callee's, named in the note. FOLLOW-7 H-1: `follows` is the key, in ./callees.js,
+//                                   of the function where that executor starts; the gate EXPLAINs every callee statement reachable from it.
 //   { src, notExplainable: '…' }    a real statement EXPLAIN cannot express (a session setting, a CALL); listed with the reason. With
 //     executes: '<routine>'         the gate checks kv_relay's EXECUTE on that routine instead (every overload of the name).
 //   { src, ..., refused: [{ sql, why }] }   a KNOWN refusal: the gate asserts it IS refused (42501), so granting it changes this file.
@@ -37,7 +38,7 @@ module.exports = {
   ],
   "apps/api/src/core/media/image-processing.job.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to MediaRepository.claimUnstrippedImages: those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to MediaRepository.claimUnstrippedImages: those statements are the callee's, not this file's", follows: "apps/api/src/core/media/image-processing.job.ts#ImageProcessingJob.run(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
   ],
@@ -46,7 +47,7 @@ module.exports = {
     { src: "claimSql", sql: ["SELECT id, tenant_id, aggregate_type, aggregate_id, event_type, payload FROM outbox_events WHERE status='pending' ORDER BY id FOR UPDATE SKIP LOCKED LIMIT 1","SELECT id, tenant_id, aggregate_type, aggregate_id, event_type, payload FROM outbox_events WHERE id=$1 AND status='pending' FOR UPDATE SKIP LOCKED"], note: "claimAndProcess(claimSql) — its two callers in this file, relayOne and relayById" },
     "'ROLLBACK'",
     "`SELECT set_config('app.tenant_id', $1, true)`",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to every registered outbox handler (the HOTFIX-2 relay-handlers-as-kv-relay gate dispatches each one as kv_relay): those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to every registered outbox handler (the HOTFIX-2 relay-handlers-as-kv-relay gate dispatches each one as kv_relay): those statements are the callee's, not this file's", follows: "apps/api/src/core/outbox/outbox.dispatcher.ts#OutboxDispatcher.claimAndProcess(tx)" },
     "`UPDATE outbox_events SET status='published', published_at=now() WHERE id=$1`",
     "'COMMIT'",
     "'ROLLBACK'",
@@ -69,7 +70,7 @@ module.exports = {
     "`UPDATE moderation_action_notices SET attempts = attempts + 1, updated_at = now() WHERE id = $1`",
     "'COMMIT'",
     "`SELECT set_config('app.tenant_id', $1, true)`",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to NotificationService.fanout (the notification spine; exercised as kv_relay by follow6-moderation-notice-relay.integration.spec.ts): those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to NotificationService.fanout (the notification spine; exercised as kv_relay by follow6-moderation-notice-relay.integration.spec.ts): those statements are the callee's, not this file's", follows: "apps/api/src/modules/ai-governance/jobs/moderation-notice-delivery.cadence-job.ts#ModerationNoticeDeliveryCadenceJob.run(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
     "`UPDATE moderation_action_notices SET attempts = attempts + 1, status = CASE WHEN attempts + 1 >= $2 THEN 'failed' ELSE status END, settled_at = CASE WHEN attempts + 1 >= $2 THEN now() ELSE settled_at END, detail = $3, updated_at = now() WHERE id = $1`",
@@ -83,20 +84,20 @@ module.exports = {
   ],
   "apps/api/src/modules/catalogue/jobs/batch-expiry-alerts.job.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to ProductBatchRepository.findExpiringSoon: those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to ProductBatchRepository.findExpiringSoon: those statements are the callee's, not this file's", follows: "apps/api/src/modules/catalogue/jobs/batch-expiry-alerts.job.ts#BatchExpiryAlertsJob.run(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
   ],
   "apps/api/src/modules/catalogue/jobs/certificate-expiry-alerts.job.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to the certificate repository's findDueToExpire: those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to the certificate repository's findDueToExpire: those statements are the callee's, not this file's", follows: "apps/api/src/modules/catalogue/jobs/certificate-expiry-alerts.job.ts#CertificateExpiryAlertsJob.run(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
   ],
   "apps/api/src/modules/communication/jobs/broadcast-schedule.cadence-job.ts": [
     "'BEGIN'",
     "`SELECT set_config('app.tenant_id', $1, true)`",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to BroadcastRepository.claimDue and the broadcast send path: those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to BroadcastRepository.claimDue and the broadcast send path: those statements are the callee's, not this file's", follows: "apps/api/src/modules/communication/jobs/broadcast-schedule.cadence-job.ts#BroadcastScheduleCadenceJob.tick(tx)" },
     "'ROLLBACK'",
     "'COMMIT'",
     "'COMMIT'",
@@ -105,7 +106,7 @@ module.exports = {
   "apps/api/src/modules/communication/jobs/held-release.cadence-job.ts": [
     "'BEGIN'",
     "`SELECT set_config('app.tenant_id', $1, true)`",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to NotificationRepository.claimHeld and NotificationService.releaseHeld (tenant8b drives this job as kv_relay): those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to NotificationRepository.claimHeld and NotificationService.releaseHeld (tenant8b drives this job as kv_relay): those statements are the callee's, not this file's", follows: "apps/api/src/modules/communication/jobs/held-release.cadence-job.ts#HeldReleaseCadenceJob.tick(tx)" },
     "'ROLLBACK'",
     "'COMMIT'",
     "'ROLLBACK'",
@@ -113,7 +114,7 @@ module.exports = {
   "apps/api/src/modules/communication/jobs/notification-dispatch.cadence-job.ts": [
     "'BEGIN'",
     "`SELECT set_config('app.tenant_id', $1, true)`",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to the dispatch claim and send path (notify1b / notify1c drive this job as kv_relay): those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to the dispatch claim and send path (notify1b / notify1c drive this job as kv_relay): those statements are the callee's, not this file's", follows: "apps/api/src/modules/communication/jobs/notification-dispatch.cadence-job.ts#NotificationDispatchCadenceJob.inTx(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
   ],
@@ -159,7 +160,7 @@ module.exports = {
   ],
   "apps/api/src/modules/equipment/jobs/booking-confirm-timeout.job.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to EquipmentBookingRepository.findDueToTimeout: those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to EquipmentBookingRepository.findDueToTimeout: those statements are the callee's, not this file's", follows: "apps/api/src/modules/equipment/jobs/booking-confirm-timeout.job.ts#BookingConfirmTimeoutJob.run(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
   ],
@@ -207,7 +208,7 @@ module.exports = {
     "`SELECT id FROM tenants WHERE status IN ${LIVE_TENANT_STATUSES_SQL} AND deleted_at IS NULL`",
   ],
   "apps/api/src/modules/logistics/jobs/rc-expiry-parking.job.ts": [
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to VehicleRepository.rcInvalidActive: those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to VehicleRepository.rcInvalidActive: those statements are the callee's, not this file's", follows: "apps/api/src/modules/logistics/jobs/rc-expiry-parking.job.ts#RcExpiryParkingJob.run(exec)" },
     "'BEGIN'",
     "'ROLLBACK'",
     "`INSERT INTO outbox_events (tenant_id, aggregate_type, aggregate_id, event_type, payload) VALUES ($1,'vehicle',$2,$3,$4::jsonb)`",
@@ -219,7 +220,7 @@ module.exports = {
     "'BEGIN'",
     "`SELECT 1 FROM ops_job_runs WHERE job_code=$1 AND status='completed' AND detail->>'runDate'=$2 LIMIT 1`",
     "'ROLLBACK'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to the village-run repository's findActiveByWeekday: those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to the village-run repository's findActiveByWeekday: those statements are the callee's, not this file's", follows: "apps/api/src/modules/logistics/jobs/village-run-consolidation.job.ts#VillageRunConsolidationJob.run(exec)" },
     "`INSERT INTO outbox_events (tenant_id, aggregate_type, aggregate_id, event_type, payload) VALUES ($1,'delivery_route',$2,$3,$4::jsonb)`",
     "`INSERT INTO ops_job_runs (job_code, status, detail, finished_at) VALUES ($1,'completed',$2::jsonb, now())`",
     "'COMMIT'",
@@ -233,7 +234,7 @@ module.exports = {
   ],
   "apps/api/src/modules/memberships/jobs/membership-renewals.job.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to MembershipRepository.findDueToExpire: those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to MembershipRepository.findDueToExpire: those statements are the callee's, not this file's", follows: "apps/api/src/modules/memberships/jobs/membership-renewals.job.ts#MembershipRenewalsJob.run(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
   ],
@@ -248,31 +249,31 @@ module.exports = {
   ],
   "apps/api/src/modules/payments/jobs/payout-execution.job.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to PayoutRepository.claimQueued (MONEY): those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to PayoutRepository.claimQueued (MONEY): those statements are the callee's, not this file's", follows: "apps/api/src/modules/payments/jobs/payout-execution.job.ts#PayoutExecutionJob.run(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
   ],
   "apps/api/src/modules/payments/jobs/settlement-statements.job.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to SettlementLineRepository.findSellersWithOpenLines (MONEY): those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to SettlementLineRepository.findSellersWithOpenLines (MONEY): those statements are the callee's, not this file's", follows: "apps/api/src/modules/payments/jobs/settlement-statements.job.ts#SettlementStatementsJob.run(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
   ],
   "apps/api/src/modules/payments/services/payout-batch.service.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to the batch claim / execute callbacks of runDue (MONEY): those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to the batch claim / execute callbacks of runDue (MONEY): those statements are the callee's, not this file's", follows: "apps/api/src/modules/payments/services/payout-batch.service.ts#PayoutBatchService.withTx(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
   ],
   "apps/api/src/modules/promotions/jobs/festival-campaign-scheduler.job.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to the promotions repository's findFestivalToggles: those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to the promotions repository's findFestivalToggles: those statements are the callee's, not this file's", follows: "apps/api/src/modules/promotions/jobs/festival-campaign-scheduler.job.ts#FestivalCampaignSchedulerJob.run(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
   ],
   "apps/api/src/modules/promotions/jobs/promo-budget-watch.job.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to the promotions repository's findBudgetExhausted: those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to the promotions repository's findBudgetExhausted: those statements are the callee's, not this file's", follows: "apps/api/src/modules/promotions/jobs/promo-budget-watch.job.ts#PromoBudgetWatchJob.run(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
   ],
@@ -281,7 +282,7 @@ module.exports = {
   ],
   "apps/api/src/modules/reviews/jobs/review-prompts.job.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to ReviewRepository.dueTenants and findDueForPrompt: those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to ReviewRepository.dueTenants and findDueForPrompt: those statements are the callee's, not this file's", follows: "apps/api/src/modules/reviews/jobs/review-prompts.job.ts#ReviewPromptsJob.run(tx)" },
     "`INSERT INTO outbox_events (tenant_id, aggregate_type, aggregate_id, event_type, payload) VALUES ($1,'order',$2,$3,$4::jsonb)`",
     "`INSERT INTO outbox_events (tenant_id, aggregate_type, aggregate_id, event_type, payload) VALUES ($1,'order',$2,$3,$4::jsonb)`",
     "'COMMIT'",
@@ -298,7 +299,7 @@ module.exports = {
     "`UPDATE support_platform_replies SET attempts = attempts + 1, updated_at = now() WHERE id = $1`",
     "'COMMIT'",
     "`SELECT set_config('app.tenant_id', $1, true)`",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to NotificationService.fanout (the same spine the N-1 spec drives as kv_relay): those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to NotificationService.fanout (the same spine the N-1 spec drives as kv_relay): those statements are the callee's, not this file's", follows: "apps/api/src/modules/support/jobs/platform-reply-delivery.cadence-job.ts#PlatformReplyDeliveryCadenceJob.run(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
     "`UPDATE support_platform_replies SET attempts = attempts + 1, status = CASE WHEN attempts + 1 >= $3 THEN 'failed'::support_platform_reply_status ELSE status END, settled_at = CASE WHEN attempts + 1 >= $3 THEN now() ELSE settled_at END, detail = $2, updated_at = now() WHERE id = $1 AND status = 'queued' AND deleted_at IS NULL`",
@@ -309,24 +310,24 @@ module.exports = {
   ],
   "apps/api/src/modules/tenancy/jobs/renewal-invoices.job.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to SubscriptionRepository.findDueToRenew (MONEY): those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to SubscriptionRepository.findDueToRenew (MONEY): those statements are the callee's, not this file's", follows: "apps/api/src/modules/tenancy/jobs/renewal-invoices.job.ts#RenewalInvoicesJob.run(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
   ],
   "apps/api/src/modules/tenancy/jobs/saas-billing-cycle.job.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to SubscriptionRepository.findPeriodEndedWithDebt and SaasInvoiceRepository.findOwingPastDue (MONEY): those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to SubscriptionRepository.findPeriodEndedWithDebt and SaasInvoiceRepository.findOwingPastDue (MONEY): those statements are the callee's, not this file's", follows: "apps/api/src/modules/tenancy/jobs/saas-billing-cycle.job.ts#SaasBillingCycleJob.run(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to SubscriptionRepository.findPeriodEndedWithDebt and SaasInvoiceRepository.findOwingPastDue (MONEY): those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to SubscriptionRepository.findPeriodEndedWithDebt and SaasInvoiceRepository.findOwingPastDue (MONEY): those statements are the callee's, not this file's", follows: "apps/api/src/modules/tenancy/jobs/saas-billing-cycle.job.ts#SaasBillingCycleJob.overdueFor(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
     "`SELECT COALESCE(SUM(total_minor - paid_minor), 0)::text AS owing FROM saas_invoices WHERE subscription_id = $1 AND deleted_at IS NULL AND status IN ('issued','partially_paid','overdue') AND total_minor > paid_minor`",
   ],
   "apps/api/src/modules/tenancy/jobs/trial-expiry.job.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to SubscriptionRepository.findTrialsEnding: those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to SubscriptionRepository.findTrialsEnding: those statements are the callee's, not this file's", follows: "apps/api/src/modules/tenancy/jobs/trial-expiry.job.ts#TrialExpiryJob.run(tx)" },
     "`INSERT INTO outbox_events (tenant_id, aggregate_type, aggregate_id, event_type, payload) VALUES ($1,'subscription',$2,$3,$4::jsonb)`",
     "'COMMIT'",
     "'ROLLBACK'",
@@ -336,7 +337,7 @@ module.exports = {
     "`SELECT 1 FROM ops_job_runs WHERE job_code=$1 AND status='completed' AND detail->>'runDate'=$2 LIMIT 1`",
     "'ROLLBACK'",
     "`SELECT s.tenant_id, pl.limit_code, pl.limit_value, uc.used_value FROM subscriptions s JOIN plan_limits pl ON pl.plan_id = s.plan_id JOIN usage_counters uc ON uc.tenant_id = s.tenant_id AND uc.metric_code = pl.limit_code AND uc.period = date_trunc('month', $1::timestamptz)::date WHERE s.status = 'active' AND pl.limit_value > 0 AND uc.used_value::numeric >= ($2::numeric * pl.limit_value) ORDER BY s.tenant_id LIMIT $3`",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to the tenant-notice enrichment (TenantNoticeService.enrich): those statements are the callee's, not this file's" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to the tenant-notice enrichment (TenantNoticeService.enrich): those statements are the callee's, not this file's", follows: "apps/api/src/modules/tenancy/jobs/usage-limit-alerts.job.ts#UsageLimitAlertsJob.run(tx)" },
     "`INSERT INTO outbox_events (tenant_id, aggregate_type, aggregate_id, event_type, payload) VALUES ($1,'tenant',$1,$2,$3::jsonb)`",
     "`INSERT INTO ops_job_runs (job_code, status, detail, finished_at) VALUES ($1,'completed',$2::jsonb, now())`",
     "'COMMIT'",

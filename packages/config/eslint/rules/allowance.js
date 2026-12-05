@@ -13,6 +13,9 @@
 //   `counts` has one key per named file in `files`, each a positive integer measured by a real run of the rule with allowances off.
 //   A GLOB in `files` (one with `*` or `?`) cannot carry a count: the entry must instead say, in `uncounted`, why a count cannot be
 //   exact there. Such a glob exempts its files whole, as before. Prefer named files.
+//   PC-56 FOLLOW-7 H-2: an uncounted entry MAY carry a ceiling, `max` (the total across the whole glob when it was recorded) with
+//   `maxReason`. The rule itself ignores it — a total across files cannot be computed soundly per file — and
+//   tools/scripts/check-tenant-guard-ceiling.js (CI) fails when the glob's total is above it. Raising it is a reviewed edit.
 'use strict';
 
 /** A minimal glob → RegExp: `**` any depth, `*` within one segment, `?` one char. Matched as a path SUFFIX at a `/` boundary,
@@ -44,6 +47,8 @@ const ALLOW_SCHEMA = {
       files: { type: 'array', items: { type: 'string' }, minItems: 1 },
       counts: { type: 'object' },
       uncounted: { type: 'string' },
+      max: { type: 'integer' },
+      maxReason: { type: 'string' },
       reason: { type: 'string' },
       follow: { type: 'string' },
     },

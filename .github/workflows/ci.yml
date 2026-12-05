@@ -47,6 +47,10 @@ jobs:
       # PC-56 FOLLOW-3 G-1: the RuleTester specs of the two law lint rules (tenant-guard, no-float-money) and their allow-lists.
       - name: Lint-rule tests — @krishalaya/config (tenant-guard, no-float-money)
         run: pnpm --filter @krishalaya/config test
+      # PC-56 FOLLOW-7 H-2: the tests glob of the tenant-guard allow-list is uncounted per file, but carries a CEILING (`max`): the total
+      # across the glob, with allowances off, may not rise above it without a reviewed edit. A script, not the rule: ESLint runs per file.
+      - name: Guard — tenant-guard ceiling on the uncounted tests glob
+        run: node tools/scripts/check-tenant-guard-ceiling.js && node --test tools/scripts/__tests__/check-tenant-guard-ceiling.test.js
   security:
     runs-on: ubuntu-latest
     steps:

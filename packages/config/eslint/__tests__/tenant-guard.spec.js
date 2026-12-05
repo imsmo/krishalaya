@@ -65,6 +65,9 @@ tester.run('tenant-guard', rule, {
     { filename: '/repo/apps/api/src/x/b.ts', options: [{ allow: [{ files: ['apps/api/src/x/a.ts', 'apps/api/src/x/b.ts'], counts: { 'apps/api/src/x/a.ts': 5, 'apps/api/src/x/b.ts': 2 }, reason: R }] }], code: Q(2) },
     // an uncounted glob with a reason and an `uncounted` why exempts its files whole, as before
     { filename: X, options: [{ allow: [{ files: ['apps/api/src/x/**'], reason: R, uncounted: 'why a count cannot be exact here' }] }], code: Q(4) },
+    // FOLLOW-7 H-2: a `max` on an uncounted glob is accepted by the schema and is NOT checked per file (a total across files cannot be
+    // computed soundly inside ESLint): tools/scripts/check-tenant-guard-ceiling.js checks it over the whole glob, in CI
+    { filename: X, options: [{ allow: [{ files: ['apps/api/src/x/**'], reason: R, uncounted: 'why a count cannot be exact here', max: 1, maxReason: R }] }], code: Q(4) },
     // ---- FOLLOW-6 R-1: one VALID case per new pattern (the near-miss each must not flag) -------------------------------------------
     // G1: the helper declared in this file hands its callback a TxContext, not a pg client; and a helper declared ELSEWHERE is not read
     { filename: F, options: opts, code: `import type { TxContext } from 'x';
@@ -203,6 +206,18 @@ describe('tenant-guard allow-list', () => {
     // files (G1 46, G2 51, G3 6, G4 1, G5 1, G6 1 — survey_follow6.md §2)
     assert.equal(named.length, 115);
     assert.equal(ALLOW.reduce((a, e) => a + Object.values(e.counts ?? {}).reduce((x, y) => x + y, 0), 0), 480);
+  });
+  it('FOLLOW-7 H-2: a ceiling (`max`) sits only on an uncounted glob, is a positive integer and says why; the tests glob carries one', () => {
+    for (const e of ALLOW) {
+      if (e.max === undefined) { assert.equal(e.maxReason, undefined, `${e.files[0]}: maxReason without max`); continue; }
+      assert.ok(typeof e.uncounted === 'string', `${e.files[0]}: a ceiling belongs on an uncounted glob (named files carry exact counts)`);
+      assert.ok(Number.isInteger(e.max) && e.max >= 1, `${e.files[0]}: max ${e.max}`);
+      assert.ok(typeof e.maxReason === 'string' && e.maxReason.trim().length >= 40, `${e.files[0]}: maxReason too thin`);
+    }
+    const tests = ALLOW.find((e) => e.files.includes('**/__tests__/**'));
+    // the total across the linted specs at HEAD aa2a395a (check-tenant-guard-ceiling.js): raising it is a reviewed edit
+    assert.equal(tests.max, 5117);
+    assert.deepEqual(ALLOW.filter((e) => e.max !== undefined).map((e) => e.files[0]), ['**/__tests__/**']);
   });
   it('FOLLOW-6: no entry claims kv_relay holds "its own grants" — its privileges are per table, checked by the N-5 gate', () => {
     for (const e of ALLOW) assert.doesNotMatch(e.reason, /its own grants/, e.files[0]);

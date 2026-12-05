@@ -11,8 +11,16 @@
 // does without running anything — so no data is needed and nothing is written. A missing grant is a red test naming the file and the
 // statement. It went red on HEAD f7221985 (before 0265) for N-1's and N-2's statements (FOLLOW-6 build notes, logs/n5-head.log).
 //
-// What it does NOT run, each listed rather than hidden: transaction control (no table), a session SET, the TxContext hand-offs (their
-// statements are the callee's — see the registry header), and M-1's statement, pinned `it.skip` below: STOPPED for the founder.
+// What it does NOT run, each listed rather than hidden: transaction control (no table), a session SET, and M-1's statement, pinned
+// `it.skip` below: STOPPED for the founder.
+//
+// PC-56 FOLLOW-7 H-1 · THE GATE SEES THROUGH THE HAND-OFFS. The 24 TxContext hand-offs were skipped at FOLLOW-6: their statements are
+// written in the callee (a repository, a service, a callback), but they run on the job's kv_relay client all the same. Each hand-off
+// now names, in `follows`, where its executor starts (test/kv-relay/callees.js, kept exact by the registry spec through
+// test/kv-relay/follow.js), and the gate EXPLAINs, as kv_relay, every statement of every callee reachable from it — the money callees
+// (payout claim, payout batches, settlement lines, subscriptions, saas invoices) included, read-only like everything here. A refused
+// callee statement fails naming the callee's file:line AND the hand-off that reaches it. The one hand-off the walk cannot follow (the
+// outbox dispatcher's registered handlers, chosen at run time) is proven by the HOTFIX-2 relay-handlers-as-kv-relay gate instead.
 import { createRequire } from 'node:module';
 import { Pool, PoolClient } from 'pg';
 
@@ -21,6 +29,12 @@ type Found = { src: string; line: number; sqls: string[] | null; adapter: boolea
 type Entry = string | { src: string; sql?: string[]; types?: string[][]; handoff?: string; notExplainable?: string; executes?: string; stopped?: string; note?: string; refused?: Array<{ sql: string; why: string }> };
 const REGISTRY = load('../../test/kv-relay/statements.js') as Record<string, Entry[]>;
 const { extractAll } = load('../../test/kv-relay/extract.js') as { extractAll: () => Record<string, Found[]> };
+type Callee = { statements: Entry[]; calls: Array<string | { call: string; why: string }> };
+const CALLEES = load('../../test/kv-relay/callees.js') as Record<string, Callee>;
+const { followHandoffs, reachable } = load('../../test/kv-relay/follow.js') as {
+  followHandoffs: (f: Record<string, Found[]>) => { graph: Record<string, { file: string; statements: Found[] }> };
+  reachable: (g: Record<string, unknown>, root: string) => string[];
+};
 
 const APP_URL = process.env.DATABASE_URL;
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL;
@@ -34,7 +48,13 @@ type Outcome = { ok: true } | { ok: false; code: string; message: string };
 run('PC-56 FOLLOW-6 N-5 · every kv_relay job statement is EXPLAINable as kv_relay (integration, kv_relay login)', () => {
   let admin: Pool; let relay: Pool;
   const found = extractAll();
-  const tally = { explained: 0, txControl: 0, handoff: 0, notExplainable: 0, executes: 0, refused: 0, stopped: 0 };
+  const tally = { explained: 0, txControl: 0, handoff: 0, notExplainable: 0, executes: 0, refused: 0, stopped: 0,
+    // FOLLOW-7 H-1: the callees of the hand-offs (each callee statement counted once, however many hand-offs reach it)
+    calleeNodes: 0, calleeExplained: 0, calleeTxControl: 0, calleeRefused: 0, calleeStopped: 0, unfollowed: 0 };
+  const { graph } = followHandoffs(found);
+  /** Callee statements already EXPLAINed (several hand-offs reach the notification spine): '<node>#<i>' → failure lines. */
+  const calleeDone = new Map<string, string[]>();
+  const nodesSeen = new Set<string>(); const unfollowedSeen = new Set<string>();
 
   /** PREPARE + EXPLAIN EXECUTE with NULLs, as kv_relay, in a READ ONLY transaction that is always rolled back. */
   async function explain(c: PoolClient, sql: string, types?: string[]): Promise<Outcome> {
@@ -91,7 +111,22 @@ run('PC-56 FOLLOW-6 N-5 · every kv_relay job statement is EXPLAINable as kv_rel
           const src = typeof e === 'string' ? e : e.src;
           const at = `${file}:${found[file]?.[i]?.line ?? '?'}`;
           if (typeof e !== 'string' && e.stopped) { tally.stopped += 1; continue; }
-          if (typeof e !== 'string' && e.handoff) { tally.handoff += 1; continue; }
+          if (typeof e !== 'string' && e.handoff) {
+            tally.handoff += 1;
+            const root = (e as { follows?: string }).follows;
+            if (!root || !CALLEES[root]) { failures.push(`${at}: hand-off with no \`follows\` into callees.js`); continue; }
+            for (const k of reachable(CALLEES, root)) {
+              if (!nodesSeen.has(k)) { nodesSeen.add(k); tally.calleeNodes += 1; }
+              for (const call of CALLEES[k].calls) if (typeof call !== 'string' && !unfollowedSeen.has(`${k}|${call.call}`)) { unfollowedSeen.add(`${k}|${call.call}`); tally.unfollowed += 1; }
+              const stmts = CALLEES[k].statements;
+              for (let j = 0; j < stmts.length; j++) {
+                const id = `${k}#${j}`;
+                if (!calleeDone.has(id)) calleeDone.set(id, await explainCallee(c, k, j, stmts[j]));
+                for (const f of calleeDone.get(id) as string[]) failures.push(`${f} (via the hand-off at ${at})`);
+              }
+            }
+            continue;
+          }
           if (typeof e !== 'string' && e.notExplainable) {
             tally.notExplainable += 1;
             if (e.executes) {
@@ -121,6 +156,49 @@ run('PC-56 FOLLOW-6 N-5 · every kv_relay job statement is EXPLAINable as kv_rel
     });
   }
 
+  // FOLLOW-7 STOP items: callee statements REFUSED as kv_relay, STOPPED for the founder (nothing granted). Each is pinned here with its
+  // reason, expecting the state a grant (or a code change) would bring; the per-file case above asserts each is STILL refused today.
+  for (const [key, node] of Object.entries(CALLEES)) {
+    node.statements.forEach((e, j) => {
+      if (typeof e === 'string' || !e.stopped) return;
+      it.skip(`${key} · ${e.stopped.slice(0, 160)}`, async () => {
+        const c = await relay.connect();
+        try { for (const q of graph[key].statements[j].sqls ?? []) expect(await explain(c, q)).toEqual({ ok: true }); } finally { c.release(); }
+      });
+    });
+  }
+
+  /** One callee statement, as kv_relay: [] when it is EXPLAINable (or is a KNOWN refusal still refused), else the failure lines. */
+  async function explainCallee(c: PoolClient, key: string, j: number, e: Entry): Promise<string[]> {
+    const at = `${graph[key]?.file ?? key.split('#')[0]}:${graph[key]?.statements[j]?.line ?? '?'}`;
+    const obj = typeof e === 'string' ? null : e;
+    const sqls = obj?.sql ?? graph[key]?.statements[j]?.sqls ?? [];
+    if (sqls.length === 0) return [`${at}: no SQL to EXPLAIN for ${(obj?.src ?? String(e)).slice(0, 80)}`];
+    if (obj?.stopped) {
+      // a STOP item (pinned it.skip below): asserted STILL refused, so a grant — or the statement changing — must revisit the entry
+      const out: string[] = [];
+      for (const q of sqls) {
+        const r = await explain(c, q, undefined);
+        if (r.ok || r.code !== '42501') out.push(`${at}: STOPPED as refused (${obj.stopped.split(':')[0]}) but ${r.ok ? 'it is no longer refused' : `it fails otherwise [${r.code}] ${r.message}`}`);
+      }
+      if (out.length === 0) tally.calleeStopped += 1;
+      return out;
+    }
+    if (sqls.every((q) => TX_CONTROL.test(q))) { tally.calleeTxControl += 1; return []; }
+    const out: string[] = [];
+    for (let v = 0; v < sqls.length; v++) {
+      const r = await explain(c, sqls[v], obj?.types?.[v]);
+      if (r.ok) tally.calleeExplained += 1;
+      else out.push(`${at} [${r.code}] ${r.message} — ${sqls[v].replace(/\s+/g, ' ').slice(0, 100)}`);
+    }
+    for (const rf of obj?.refused ?? []) {
+      const r = await explain(c, rf.sql);
+      if (!r.ok && r.code === '42501') tally.calleeRefused += 1;
+      else out.push(`${at}: listed as a known refusal (${rf.why.split(':')[0]}) but ${r.ok ? 'it is no longer refused' : `it fails otherwise [${r.code}] ${r.message}`}`);
+    }
+    return out;
+  }
+
   it('the tally: the gate EXPLAINed what the registry holds, and every exclusion is one of the named kinds', () => {
     // runs after the per-file cases (jest runs a describe's tests in order)
     // eslint-disable-next-line no-console
@@ -130,6 +208,12 @@ run('PC-56 FOLLOW-6 N-5 · every kv_relay job statement is EXPLAINable as kv_rel
     expect(tally.stopped).toBe(1);                   // M-1, pending-plan-change.job.ts — pinned it.skip above
     expect(tally.notExplainable).toBe(2);            // the worker's SET statement_timeout, and CALL ensure_partitions()
     expect(tally.executes).toBe(1);                  // … whose EXECUTE privilege is checked instead
-    expect(tally.handoff).toBeGreaterThanOrEqual(20);
+    expect(tally.handoff).toBe(24);
+    // FOLLOW-7 H-1: every callee function reachable from a hand-off was visited, and its statements EXPLAINed as kv_relay
+    expect(tally.calleeNodes).toBe(Object.keys(CALLEES).length);
+    expect(tally.calleeExplained).toBeGreaterThanOrEqual(52);   // 54 of the 58 callee statements at FOLLOW-7; the other 4 are STOPPED
+    expect(tally.unfollowed).toBe(1);                           // the outbox dispatcher's registered handlers (HOTFIX-2's gate)
+    expect(tally.calleeRefused).toBe(0);
+    expect(tally.calleeStopped).toBe(4);                        // FOLLOW-7 S-1..S-4, STOPPED for the founder (callees.js)
   });
 });
