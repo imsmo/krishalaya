@@ -25,6 +25,8 @@ import { BrandService } from './services/brand.service';
 import { CertificateService } from './services/certificate.service';
 import { PublicCertificateService } from './services/public-certificate.service';
 import { CertificateExpiryClock } from './jobs/certificate-expiry-alerts.job';
+import { BatchExpiryAlertsClock } from './jobs/batch-expiry-alerts.job';
+import { FlagsService } from '../../core/feature-flags/flags.service';
 import { RegulatedRuleService } from './services/regulated-rule.service';
 import { ProductService } from './services/product.service';
 import { ProductBatchService } from './services/product-batch.service';
@@ -52,6 +54,12 @@ import { ProductBatchRepository } from './repositories/product-batch.repository'
     // PC-56 STORE-5b · D1 (survey C-5): the expiry clock, registered at the table's cadence (`certificate-expiry`, daily; flag-independent)
     { provide: CertificateExpiryClock, useFactory: (repo: CertificateRepository, certs: CertificateService) => new CertificateExpiryClock(cadenceOf('certificate-expiry'), repo, certs),
       inject: [CertificateRepository, CertificateService] },
+    // PC-56 FOLLOW-10b P-2: the batch-expiry reminders, registered at the table's cadence (`batch-expiry-alerts`, daily) and DARK behind
+    // `batch_expiry_alerts` (0267, OFF) — the clock reads the flag before anything else and runs no query while it is OFF
+    { provide: BatchExpiryAlertsClock,
+      useFactory: (repo: ProductBatchRepository, batches: ProductBatchService, flags: FlagsService) =>
+        new BatchExpiryAlertsClock(cadenceOf('batch-expiry-alerts'), repo, batches, flags),
+      inject: [ProductBatchRepository, ProductBatchService, FlagsService] },
   ],
   // public surface for other modules (Law 11): services only, never repositories
   exports: [CategoryService, AttributeDefinitionService, AttributeOptionService, AttributeTemplateService, CategoryAttributeService, BrandService, CertificateService, RegulatedRuleService, ProductService, ProductSearchReadModel],
@@ -62,10 +70,12 @@ export class CatalogueModule implements OnModuleInit {
     private readonly productApplier: ProductBulkApplier,
     @Inject(SCHEDULED_JOB_REGISTRY) private readonly jobs: ScheduledJobRegistry,
     private readonly expiryClock: CertificateExpiryClock,
+    private readonly batchExpiryClock: BatchExpiryAlertsClock,
   ) {}
   // Plug the product CSV applier into the core bulk-import platform (import_type='products').
   onModuleInit(): void {
     this.bulkRegistry.register(this.productApplier);
     this.jobs.register(this.expiryClock);   // STORE-5b · D1: a lapsed verified certificate flips to expired — daily
+    this.jobs.register(this.batchExpiryClock);   // FOLLOW-10b P-2: batch-expiry reminders — daily, OFF until `batch_expiry_alerts` is ON
   }
 }

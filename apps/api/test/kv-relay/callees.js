@@ -14,6 +14,8 @@
 //   statements: [ entries shaped as in ./statements.js: '<src>' or { src, sql: [...], note } when the SQL is built at run time ],
 //   calls: [ '<node key>' (the executor passed on), or { call, why } (passed somewhere the source cannot name: the reason why) ],
 // }
+// PC-56 FOLLOW-10b: S-2 (findExpiringSoon) and S-3 (findDueToTimeout) are no longer STOPPED — 0267 grants kv_relay SELECT on exactly the
+// columns each reads, and each claim dropped its FOR UPDATE (released at the claim's own COMMIT, it guarded nothing). S-4 stays STOPPED.
 // MONEY CALLEES (payouts, payout batches, settlement lines, subscriptions, saas invoices) are only READ here, never edited: their
 // statements are EXPLAINed (no row is touched: PREPARE/EXPLAIN inside a READ ONLY transaction that is rolled back).
 'use strict';
@@ -204,7 +206,7 @@ module.exports = {
   },
   "apps/api/src/modules/catalogue/repositories/product-batch.repository.ts#ProductBatchRepository.findExpiringSoon(tx)": {
     statements: [
-      { src: "`SELECT id, tenant_id, product_id, expiry_date FROM product_batches WHERE deleted_at IS NULL AND is_recalled = false AND qty_remaining > 0 AND expiry_date IS NOT NULL AND expiry_date <= ($1::date + ($2 || ' days')::interval) ORDER BY expiry_date ASC LIMIT $3 FOR UPDATE SKIP LOCKED`", stopped: "STOPPED for the founder (FOLLOW-7 S-2): SELECT on product_batches, where kv_relay holds no privilege (0079 REVOKE ALL). BatchExpiryAlertsJob is not instantiated by any process today, so batch-expiry reminders are never sent; scheduling it as kv_relay would fail here. Not money." },
+      "`SELECT id, tenant_id, product_id, expiry_date FROM product_batches WHERE deleted_at IS NULL AND is_recalled = false AND qty_remaining > 0 AND expiry_date IS NOT NULL AND expiry_date <= ($1::date + ($2 || ' days')::interval) ORDER BY expiry_date ASC LIMIT $3`",
     ],
     calls: [],
   },
@@ -447,7 +449,7 @@ module.exports = {
   },
   "apps/api/src/modules/equipment/repositories/equipment-booking.repository.ts#EquipmentBookingRepository.findDueToTimeout(tx)": {
     statements: [
-      { src: "`SELECT b.id, b.tenant_id FROM equipment_bookings b WHERE b.status IN ('requested','quoted') AND b.scheduled_at < $1 AND b.deleted_at IS NULL ORDER BY b.scheduled_at LIMIT $2 FOR UPDATE OF b SKIP LOCKED`", stopped: "STOPPED for the founder (FOLLOW-7 S-3): SELECT on equipment_bookings, where kv_relay holds no privilege (0079 REVOKE ALL). BookingConfirmTimeoutJob is not instantiated by any process (already recorded as OPS4-B15 in equipment.module.ts), so un-confirmed hires never time out. Not money (no escrow is held before confirmation)." },
+      "`SELECT b.id, b.tenant_id FROM equipment_bookings b WHERE b.status IN ('requested','quoted') AND b.scheduled_at < $1 AND b.deleted_at IS NULL ORDER BY b.scheduled_at LIMIT $2`",
     ],
     calls: [],
   },

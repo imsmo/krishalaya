@@ -65,7 +65,10 @@ describe('PC-56 FOLLOW-6 N-5 · the kv_relay statement registry matches the job 
     expect(problems).toEqual([]);
   });
 
-  it('the known refusals are named: M-1 STOPPED for the founder, N-3 a founder question — and nothing else is excused', () => {
+  // PC-56 FOLLOW-10b P-1: M-1 is no longer STOPPED. 0267 grants kv_relay exactly what the plan-change UPDATE needs (SELECT on its four WHERE
+  // columns, UPDATE (applied_at)), and the job reads `plan_downgrade_apply` (seeded OFF) before anything else — so the statement left the
+  // STOP list and the gate EXPLAINs it as kv_relay like any other. N-3 stays a founder question (deletion is not in this wave).
+  it('the known refusals are named: N-3 a founder question — nothing is STOPPED any more (M-1 resolved by 0267, dark) — and nothing else is excused', () => {
     const stopped: string[] = []; const refused: string[] = [];
     for (const [file, entries] of Object.entries(REGISTRY)) {
       for (const e of entries) {
@@ -74,7 +77,7 @@ describe('PC-56 FOLLOW-6 N-5 · the kv_relay statement registry matches the job 
         for (const r of e.refused ?? []) refused.push(`${file} ${r.why.split(':')[0]}`);
       }
     }
-    expect(stopped).toEqual(['apps/worker/src/jobs/pending-plan-change.job.ts STOPPED for the founder (FOLLOW-6 M-1)']);
+    expect(stopped).toEqual([]);
     expect(refused).toEqual(['apps/worker/src/jobs/retention-enforcer.job.ts N-3 (FOLLOW-6)']);
   });
 });
@@ -152,7 +155,11 @@ describe('PC-56 FOLLOW-7 H-1 · every hand-off is followed into its callees, and
     expect(Object.entries(counts).filter(([at, n]) => n === 0 && !at.startsWith('apps/api/src/core/outbox/')).map(([at]) => at)).toEqual([]);
   });
 
-  it('the callee refusals are named: FOLLOW-7 S-2..S-4, STOPPED for the founder — and nothing else is excused', () => {
+  it('the callee refusals are named: FOLLOW-7 S-4, STOPPED for the founder — and nothing else is excused', () => {
+    // PC-56 FOLLOW-10b P-2 / P-3: S-2 (findExpiringSoon) and S-3 (findDueToTimeout) left this list BY A GRANT (0267: SELECT on exactly the
+    // columns each claim reads) and by dropping each claim's FOR UPDATE (released at the claim's own COMMIT, it guarded nothing). Both jobs
+    // are registered clocks now, dark behind `batch_expiry_alerts` / `equipment_booking_timeout` (seeded OFF). S-4 — the membership lapse and
+    // grace rule for a paid product — is the founder's, and stays STOPPED.
     // FOLLOW-8 B-1 resolved S-1 by CHANGING THE STATEMENT, not by a grant: the schedule job now writes through
     // BroadcastRepository.updateScheduleState (0179's kv_relay columns only), so updateState is no longer reachable from a hand-off and
     // its STOP entry left callees.js with it. The gate EXPLAINs the new statement as kv_relay, and pins that kv_relay's UPDATE columns
@@ -166,8 +173,6 @@ describe('PC-56 FOLLOW-7 H-1 · every hand-off is followed into its callees, and
       }
     }
     expect(stopped.sort()).toEqual([
-      'apps/api/src/modules/catalogue/repositories/product-batch.repository.ts#ProductBatchRepository.findExpiringSoon(tx) STOPPED for the founder (FOLLOW-7 S-2)',
-      'apps/api/src/modules/equipment/repositories/equipment-booking.repository.ts#EquipmentBookingRepository.findDueToTimeout(tx) STOPPED for the founder (FOLLOW-7 S-3)',
       'apps/api/src/modules/memberships/repositories/user-membership.repository.ts#UserMembershipRepository.findDueToExpire(tx) STOPPED for the founder (FOLLOW-7 S-4)',
     ]);
   });

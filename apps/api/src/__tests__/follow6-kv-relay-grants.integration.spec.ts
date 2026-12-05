@@ -11,8 +11,8 @@
 // does without running anything — so no data is needed and nothing is written. A missing grant is a red test naming the file and the
 // statement. It went red on HEAD f7221985 (before 0265) for N-1's and N-2's statements (FOLLOW-6 build notes, logs/n5-head.log).
 //
-// What it does NOT run, each listed rather than hidden: transaction control (no table), a session SET, and M-1's statement, pinned
-// `it.skip` below: STOPPED for the founder.
+// What it does NOT run, each listed rather than hidden: transaction control (no table) and a session SET. (M-1's statement, pinned
+// `it.skip` here from FOLLOW-6 to FOLLOW-10a as STOPPED for the founder, is EXPLAINed now: see the FOLLOW-10b note below.)
 //
 // PC-56 FOLLOW-7 H-1 · THE GATE SEES THROUGH THE HAND-OFFS. The 24 TxContext hand-offs were skipped at FOLLOW-6: their statements are
 // written in the callee (a repository, a service, a callback), but they run on the job's kv_relay client all the same. Each hand-off
@@ -92,9 +92,14 @@ run('PC-56 FOLLOW-6 N-5 · every kv_relay job statement is EXPLAINable as kv_rel
 
   for (const [file, entries] of Object.entries(REGISTRY)) {
     const stopped = entries.filter((e): e is Exclude<Entry, string> => typeof e !== 'string' && !!e.stopped);
-    // M-1 — STOPPED for the founder (FOLLOW-6 M-1). The statement is refused today (kv_relay holds nothing on subscription_plan_changes,
-    // 0126:137). Unskipping this is the founder's decision, together with a grant: see apps/worker/src/__tests__/follow6-pending-plan-change
-    // .kv-relay.spec.ts for his two questions (the backlog, and past over-charges).
+    // PC-56 FOLLOW-10b P-1 · M-1 IS UN-SKIPPED. Until FOLLOW-10b the plan-change UPDATE was a `stopped` entry, pinned here `it.skip` and
+    // asserted still 42501 (kv_relay held nothing on subscription_plan_changes, 0126:137). The founder's instruction (2026-12-06) is to
+    // build it DARK: 0267 grants exactly SELECT (tenant_id, subscription_id, applied_at, direction) and UPDATE (applied_at), and the job
+    // reads `plan_downgrade_apply` (seeded OFF) before any other statement. So the stop marker was replaced by the plain statement in
+    // statements.js, and the per-file case below EXPLAINs it as kv_relay like any other; what the pin guarded (nothing granted beyond
+    // need) is now the FOLLOW-10b privilege case further down. HOW a backlog applies, and credits for past over-charges, stay the
+    // founder's (db/scripts/report-pending-plan-changes.js is the read-only pre-check). This loop now generates nothing; kept, so a
+    // future STOP entry is pinned the same way.
     for (const e of stopped) {
       it.skip(`${file} · ${e.stopped} · ${e.src.slice(0, 60)}`, async () => {
         const c = await relay.connect();
@@ -171,8 +176,34 @@ run('PC-56 FOLLOW-6 N-5 · every kv_relay job statement is EXPLAINable as kv_rel
     expect(r).toEqual({ whole: false, cols: ['failed_at', 'failure_reason', 'fanned_out_at', 'queued_at', 'status', 'updated_at', 'updated_by'] });
   });
 
+  // PC-56 FOLLOW-10b P-1..P-3 · WHAT 0267 GRANTED, EXACTLY — the guard the M-1, S-2 and S-3 "still refused" pins used to be. kv_relay's
+  // privileges on the three tables are the columns the three jobs' statements read and the one column the plan-change UPDATE sets; no
+  // table-wide grant; kv_app's privileges on subscription_plan_changes are 0126's, unchanged; and the three flags are seeded OFF.
+  it('FOLLOW-10b · kv_relay holds exactly 0267\'s columns on subscription_plan_changes, product_batches and equipment_bookings; the three flags are OFF', async () => {
+    const cols = async (table: string, priv: string) => (await relay.query(
+      `SELECT has_table_privilege($1::text, $2::text) AS whole,
+              (SELECT array_agg(a.attname::text ORDER BY a.attname) FROM pg_attribute a
+                WHERE a.attrelid = $1::text::regclass AND a.attnum > 0 AND NOT a.attisdropped AND has_column_privilege($1::text, a.attnum, $2::text)) AS cols`,
+      [table, priv])).rows[0];
+    expect(await cols('subscription_plan_changes', 'SELECT')).toEqual({ whole: false, cols: ['applied_at', 'direction', 'subscription_id', 'tenant_id'] });
+    expect(await cols('subscription_plan_changes', 'UPDATE')).toEqual({ whole: false, cols: ['applied_at'] });
+    expect(await cols('subscription_plan_changes', 'INSERT')).toEqual({ whole: false, cols: null });
+    expect(await cols('product_batches', 'SELECT')).toEqual({ whole: false, cols: ['deleted_at', 'expiry_date', 'id', 'is_recalled', 'product_id', 'qty_remaining', 'tenant_id'] });
+    expect(await cols('equipment_bookings', 'SELECT')).toEqual({ whole: false, cols: ['deleted_at', 'id', 'scheduled_at', 'status', 'tenant_id'] });
+    for (const t of ['product_batches', 'equipment_bookings']) for (const p of ['UPDATE', 'INSERT']) expect([t, p, await cols(t, p)]).toEqual([t, p, { whole: false, cols: null }]);
+    const del = (await relay.query(`SELECT bool_or(has_table_privilege(t, 'DELETE')) AS d FROM unnest($1::text[]) t`, [['subscription_plan_changes', 'product_batches', 'equipment_bookings']])).rows[0].d;
+    expect(del).toBe(false);
+    const app = (await admin.query(`SELECT array_agg(p ORDER BY p) AS p FROM unnest(ARRAY['SELECT','INSERT','UPDATE','DELETE']) p WHERE has_table_privilege('kv_app', 'subscription_plan_changes', p)`)).rows[0].p;
+    expect(app).toEqual(['INSERT', 'SELECT', 'UPDATE']);
+    const flags = (await admin.query(`SELECT key, is_enabled FROM feature_flags WHERE key = ANY($1::text[]) AND deleted_at IS NULL ORDER BY key`,
+      [['plan_downgrade_apply', 'batch_expiry_alerts', 'equipment_booking_timeout']])).rows;
+    expect(flags).toEqual([{ key: 'batch_expiry_alerts', is_enabled: false }, { key: 'equipment_booking_timeout', is_enabled: false }, { key: 'plan_downgrade_apply', is_enabled: false }]);
+  });
+
   // FOLLOW-7 STOP items: callee statements REFUSED as kv_relay, STOPPED for the founder (nothing granted). Each is pinned here with its
   // reason, expecting the state a grant (or a code change) would bring; the per-file case above asserts each is STILL refused today.
+  // PC-56 FOLLOW-10b: S-2 and S-3 are UN-SKIPPED (0267's grants; each claim's FOR UPDATE dropped) — their statements are EXPLAINed as
+  // kv_relay by the per-file case. Only S-4 (memberships, the founder's lapse and grace rule) is still pinned here.
   for (const [key, node] of Object.entries(CALLEES)) {
     node.statements.forEach((e, j) => {
       if (typeof e === 'string' || !e.stopped) return;
@@ -220,15 +251,15 @@ run('PC-56 FOLLOW-6 N-5 · every kv_relay job statement is EXPLAINable as kv_rel
     console.log(`[N-5] kv_relay gate: ${JSON.stringify(tally)}`);
     expect(tally.explained).toBeGreaterThanOrEqual(150);   // 153 SQL shapes at FOLLOW-6 (the rest of the 268 are BEGIN/COMMIT/ROLLBACK)
     expect(tally.refused).toBe(1);                   // N-3, the notifications retention DELETE
-    expect(tally.stopped).toBe(1);                   // M-1, pending-plan-change.job.ts — pinned it.skip above
+    expect(tally.stopped).toBe(0);                   // FOLLOW-10b: M-1 is EXPLAINed now (0267, dark behind plan_downgrade_apply) — was 1
     expect(tally.notExplainable).toBe(2);            // the worker's SET statement_timeout, and CALL ensure_partitions()
     expect(tally.executes).toBe(1);                  // … whose EXECUTE privilege is checked instead
     expect(tally.handoff).toBe(24);
     // FOLLOW-7 H-1: every callee function reachable from a hand-off was visited, and its statements EXPLAINed as kv_relay
     expect(tally.calleeNodes).toBe(Object.keys(CALLEES).length);
-    expect(tally.calleeExplained).toBeGreaterThanOrEqual(55);   // 55 of the 58 callee statements at FOLLOW-8 (54 at FOLLOW-7 + S-1's replacement); the other 3 are STOPPED
+    expect(tally.calleeExplained).toBeGreaterThanOrEqual(57);   // 57 of the 58 at FOLLOW-10b (55 at FOLLOW-8 + S-2 and S-3); the other 1 is STOPPED (S-4)
     expect(tally.unfollowed).toBe(1);                           // the outbox dispatcher's registered handlers (HOTFIX-2's gate)
     expect(tally.calleeRefused).toBe(0);
-    expect(tally.calleeStopped).toBe(3);                        // FOLLOW-7 S-2..S-4, STOPPED for the founder (callees.js); S-1 resolved in code by FOLLOW-8
+    expect(tally.calleeStopped).toBe(1);                        // FOLLOW-7 S-4 only (callees.js); S-1 resolved in code by FOLLOW-8, S-2 and S-3 by FOLLOW-10b (0267)
   });
 });

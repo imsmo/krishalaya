@@ -63,10 +63,16 @@ describe('equipment_bookings isolation', () => {
     await new EquipmentBookingRepository(provider).listFor('tA', { limit: 50 });
     expect(exec.query.mock.calls[0][0]).not.toMatch(/OFFSET/i);
   });
-  it('findDueToTimeout is bounded + SKIP LOCKED over un-confirmed bookings', async () => {
+  // FOLLOW-10b: the claim runs as kv_relay, which holds SELECT only on equipment_bookings (0267), so it takes NO row lock
+  // (a lock needs UPDATE, and it was released at the claim's own COMMIT anyway). One tick at a time is the runner's advisory
+  // lock; the real lock is getForUpdate inside EquipmentBookingService.timeout(), on kv_app.
+  it('findDueToTimeout is bounded, un-confirmed bookings only, and takes no row lock (kv_relay reads only)', async () => {
     const tx = { query: jest.fn().mockResolvedValue({ rows: [], rowCount: 0 }) };
-    await new EquipmentBookingRepository(fakeReplica().provider).findDueToTimeout(tx as any, new Date(), 100);
-    const [sql] = tx.query.mock.calls[0];
-    expect(sql).toMatch(/status IN \('requested','quoted'\)/); expect(sql).toMatch(/FOR UPDATE OF b SKIP LOCKED/);
+    const before = new Date();
+    await new EquipmentBookingRepository(fakeReplica().provider).findDueToTimeout(tx as any, before, 100);
+    const [sql, params] = tx.query.mock.calls[0];
+    expect(sql).toMatch(/status IN \('requested','quoted'\)/); expect(sql).toMatch(/deleted_at IS NULL/);
+    expect(sql).toMatch(/LIMIT \$2/); expect(params).toEqual([before, 100]);
+    expect(sql).not.toMatch(/FOR\s+(UPDATE|SHARE|NO KEY UPDATE|KEY SHARE)/i);
   });
 });

@@ -136,7 +136,7 @@ run('PC-56 FOLLOW-6 N-1 · moderation decision notices are delivered by kv_relay
     for (const k of Object.keys(ids)) expect((await state(ids[k])).attempts).toBe(1);
   });
 
-  it('kv_relay holds exactly 0265\'s columns on the four tables — and nothing on subscription_plan_changes (M-1 STOPPED)', async () => {
+  it('kv_relay holds exactly 0265\'s columns on the four tables — and exactly 0267\'s on subscription_plan_changes (M-1 resolved, dark)', async () => {
     const privs = (await admin.query(
       `SELECT c.relname || '.' || a.privilege_type || '(' || col.attname || ')' AS x
          FROM pg_class c JOIN pg_attribute col ON col.attrelid = c.oid AND col.attnum > 0 AND NOT col.attisdropped
@@ -156,8 +156,21 @@ run('PC-56 FOLLOW-6 N-1 · moderation decision notices are delivered by kv_relay
     // the body, the recipient and the origin stay unwritable by the executor; it can never insert or delete a notice
     await expect(relay.query(`UPDATE moderation_action_notices SET body = body WHERE id = $1`, [ids.inForce])).rejects.toMatchObject({ code: '42501' });
     await expect(relay.query(`DELETE FROM moderation_action_notices WHERE id = $1`, [ids.inForce])).rejects.toMatchObject({ code: '42501' });
+    // FOLLOW-10b P-1 resolved M-1 with migration 0267 (the job stays dark behind plan_downgrade_apply, OFF): kv_relay now holds
+    // exactly 0267's columns on subscription_plan_changes — four readable, only applied_at writable — and no table-level grant.
     const spc = (await admin.query(
-      `SELECT has_any_column_privilege('kv_relay', 'subscription_plan_changes', 'SELECT') AS s, has_any_column_privilege('kv_relay', 'subscription_plan_changes', 'UPDATE') AS u`)).rows[0];
-    expect(spc).toEqual({ s: false, u: false });
+      `SELECT c.relname || '.' || a.privilege_type || '(' || col.attname || ')' AS x
+         FROM pg_class c JOIN pg_attribute col ON col.attrelid = c.oid AND col.attnum > 0 AND NOT col.attisdropped
+         CROSS JOIN LATERAL aclexplode(col.attacl) a
+        WHERE c.relname = 'subscription_plan_changes' AND a.grantee = 'kv_relay'::regrole
+       UNION ALL
+       SELECT c.relname || '.' || a.privilege_type || '(*)' FROM pg_class c CROSS JOIN LATERAL aclexplode(c.relacl) a
+        WHERE c.relname = 'subscription_plan_changes' AND a.grantee = 'kv_relay'::regrole
+       ORDER BY 1`)).rows.map((r) => r.x);
+    expect(spc).toEqual([
+      'subscription_plan_changes.SELECT(applied_at)', 'subscription_plan_changes.SELECT(direction)',
+      'subscription_plan_changes.SELECT(subscription_id)', 'subscription_plan_changes.SELECT(tenant_id)',
+      'subscription_plan_changes.UPDATE(applied_at)',
+    ]);
   });
 });

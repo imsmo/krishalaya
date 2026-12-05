@@ -77,12 +77,14 @@ export class EquipmentBookingRepository {
     const r = await this.replica.forTenant(tenantId).query(`SELECT ${SEL} WHERE ${where} ORDER BY b.created_at DESC, b.id DESC LIMIT ${lp}`, params);
     return r.rows.map(toDomain);
   }
-  /** Worker job (cross-tenant; kv_relay): un-confirmed bookings past their scheduled time. Bounded + SKIP LOCKED. */
+  /** Worker job (cross-tenant; kv_relay): un-confirmed bookings past their scheduled time. Bounded.
+   *  PC-56 FOLLOW-10b P-3: no `FOR UPDATE OF b SKIP LOCKED` — the job's claim transaction committed before any booking was touched (the
+   *  real lock is `getForUpdate` inside `EquipmentBookingService.timeout`); 0267 grants kv_relay SELECT on exactly these five columns. */
   async findDueToTimeout(tx: TxContext, now: Date, limit: number): Promise<Array<{ id: string; tenantId: string }>> {
     const r = await tx.query(
       `SELECT b.id, b.tenant_id FROM equipment_bookings b
         WHERE b.status IN ('requested','quoted') AND b.scheduled_at < $1 AND b.deleted_at IS NULL
-        ORDER BY b.scheduled_at LIMIT $2 FOR UPDATE OF b SKIP LOCKED`, [now, limit]);
+        ORDER BY b.scheduled_at LIMIT $2`, [now, limit]);
     return r.rows.map((row: any) => ({ id: row.id, tenantId: row.tenant_id }));
   }
 }

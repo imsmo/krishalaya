@@ -29,8 +29,10 @@ The dynamic catalogue: the category taxonomy, typed attributes, and the product 
   — the listing-time compliance hook. `GET /v1/certificates/regulated-rules?productId=…&categoryId=…`. Rules are
   GLOBAL master (written in apps/admin-api, Law 11) — read-only here.
 - **Worker jobs** — `certificate-expiry-alerts` (verified→expired past validity) and `batch-expiry-alerts`
-  (`catalogue.batch_expiring` reminders for in-stock batches expiring within 30 days); both claim across tenants
-  with `FOR UPDATE SKIP LOCKED`, bounded per tick, idempotent.
+  (`catalogue.batch_expiring` reminders for in-stock batches expiring within 30 days); both claim across tenants,
+  bounded per tick, idempotent. PC-56 FOLLOW-10b: `batch-expiry-alerts` is a registered clock (daily, `BatchExpiryAlertsClock`)
+  behind the flag `batch_expiry_alerts` (0267, OFF — while OFF it runs no query); 0267 grants kv_relay SELECT on the seven
+  columns its claim reads, and the claim no longer takes a row lock (it was released before any reminder was written).
 
 ## Security properties (threats considered)
 - **Tenant isolation**: products are hybrid — `tenant_id NULL` = platform master (read-only here),

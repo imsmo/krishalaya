@@ -15,7 +15,11 @@
 // [PC-56 OPS-4a — CORRECTED, survey C-8] maintenance logs are wired (PC-54 W54-12: MaintenanceService below).
 import { MaintenanceService } from './services/maintenance.service';
 import { MaintenanceRepository } from './repositories/maintenance.repository';
-import { Module } from '@nestjs/common';
+import { Inject, Module, OnModuleInit } from '@nestjs/common';
+import { SCHEDULED_JOB_REGISTRY, ScheduledJobRegistry } from '../../core/jobs/scheduled-job.registry';
+import { cadenceOf } from '../../core/jobs/clock-cadence';
+import { FlagsService } from '../../core/feature-flags/flags.service';
+import { BookingConfirmTimeoutClock } from './jobs/booking-confirm-timeout.job';
 import { EquipmentController } from './controllers/v1/equipment.controller';
 import { RentalsController } from './controllers/v1/rentals.controller';
 import { EquipmentAssetService } from './services/equipment-asset.service';
@@ -28,9 +32,23 @@ import { EquipmentBookingRepository } from './repositories/equipment-booking.rep
 // [PC-56 OPS-4a — CORRECTED, survey C-7] The confirm-timeout job (jobs/booking-confirm-timeout.job.ts) takes a Pool and is NOT
 // instantiated anywhere (apps/worker does not construct it), and 0079 revokes every privilege on equipment_bookings from kv_relay —
 // so un-confirmed hires never expire today. It stays out of DI until a process that holds the grant runs it (OPS4-B15).
+// [PC-56 FOLLOW-10b P-3 — OPS4-B15 closed, DARK] 0267 grants kv_relay SELECT on the five columns the claim reads, and the job is now a
+// registered `ScheduledJob` (`BookingConfirmTimeoutClock`, the cadence table's `equipment-booking-confirm-timeout`, every 15 min) on the
+// runner's kv_relay pool — behind `equipment_booking_timeout` (0267, OFF): while OFF it reads the flag and nothing else.
 @Module({
   controllers: [EquipmentController, RentalsController],
-  providers: [EquipmentAssetService, EquipmentRateService, EquipmentBookingService, EquipmentAssetRepository, EquipmentRateRepository, EquipmentBookingRepository, MaintenanceService, MaintenanceRepository],
+  providers: [EquipmentAssetService, EquipmentRateService, EquipmentBookingService, EquipmentAssetRepository, EquipmentRateRepository, EquipmentBookingRepository, MaintenanceService, MaintenanceRepository,
+    { provide: BookingConfirmTimeoutClock,
+      useFactory: (repo: EquipmentBookingRepository, svc: EquipmentBookingService, flags: FlagsService) =>
+        new BookingConfirmTimeoutClock(cadenceOf('equipment-booking-confirm-timeout'), repo, svc, flags),
+      inject: [EquipmentBookingRepository, EquipmentBookingService, FlagsService] },
+  ],
   exports: [EquipmentAssetService, EquipmentRateService, EquipmentBookingService],
 })
-export class EquipmentModule {}
+export class EquipmentModule implements OnModuleInit {
+  constructor(
+    @Inject(SCHEDULED_JOB_REGISTRY) private readonly jobs: ScheduledJobRegistry,
+    private readonly confirmTimeout: BookingConfirmTimeoutClock,
+  ) {}
+  onModuleInit(): void { this.jobs.register(this.confirmTimeout); }
+}

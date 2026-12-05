@@ -30,6 +30,12 @@
 //                                           (`catalogue.certificate_expired` — no consumer needed: the badge rule reads the certificate at read
 //                                           time); flag-independent (expiry is a fact) — no money moves; the public read already says "expired"
 //                                           the day validity passes, before this clock runs
+//   batch-expiry-alerts       every 24 h    PC-56 FOLLOW-10b P-2 (FOLLOW-7 S-2): one `catalogue.batch_expiring` reminder per in-stock store
+//                                           batch expiring within 30 days (or expired), to the outbox — behind `batch_expiry_alerts` (0267,
+//                                           OFF: no query at all while OFF) — no money moves; a reminder is late by at most a day
+//   equipment-booking-confirm-timeout  every 15 min  PC-56 FOLLOW-10b P-3 (FOLLOW-7 S-3, OPS4-B15): a hire still `requested` | `quoted`
+//                                           past its `scheduled_at` is cancelled (`confirm_timeout`, through equipment-booking.state.ts) —
+//                                           behind `equipment_booking_timeout` (0267, OFF) — no money moves (no escrow before `confirmed`)
 export const CLOCK_CADENCE_MS = Object.freeze({
   'seller-confirm-timeout': 5 * 60_000,
   'quality-window-complete': 15 * 60_000,
@@ -40,6 +46,8 @@ export const CLOCK_CADENCE_MS = Object.freeze({
   'review-prompts': 60 * 60_000,
   'trace-anchor': 24 * 60 * 60_000,
   'certificate-expiry': 24 * 60 * 60_000,
+  'batch-expiry-alerts': 24 * 60 * 60_000,
+  'equipment-booking-confirm-timeout': 15 * 60_000,
 } as const);
 
 export type ClockName = keyof typeof CLOCK_CADENCE_MS;

@@ -33,13 +33,15 @@ export class ProductBatchRepository {
     const r = await tx.query(`SELECT ${COLS} FROM product_batches WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL FOR UPDATE`, [id, tenantId]);
     return r.rows[0] ? toDomain(r.rows[0]) : null;
   }
-  /** Worker job: in-stock batches expiring within `withinDays` (or already expired), claimed across tenants. */
+  /** Worker job: in-stock batches expiring within `withinDays` (or already expired), read across tenants on the kv_relay executor.
+   *  PC-56 FOLLOW-10b P-2: no `FOR UPDATE SKIP LOCKED` — the job's claim transaction committed before any alert was written, so the
+   *  lock guarded nothing; 0267 grants kv_relay SELECT on exactly these seven columns and no UPDATE. */
   async findExpiringSoon(tx: TxContext, asOf: Date, withinDays: number, limit: number): Promise<Array<{ id: string; tenantId: string; productId: string; expiryDate: string }>> {
     const r = await tx.query(
       `SELECT id, tenant_id, product_id, expiry_date FROM product_batches
         WHERE deleted_at IS NULL AND is_recalled = false AND qty_remaining > 0
           AND expiry_date IS NOT NULL AND expiry_date <= ($1::date + ($2 || ' days')::interval)
-        ORDER BY expiry_date ASC LIMIT $3 FOR UPDATE SKIP LOCKED`,
+        ORDER BY expiry_date ASC LIMIT $3`,
       [asOf.toISOString().slice(0, 10), withinDays, limit]);
     return r.rows.map((x: any) => ({ id: x.id, tenantId: x.tenant_id, productId: x.product_id, expiryDate: pgDate(x.expiry_date) }));
   }

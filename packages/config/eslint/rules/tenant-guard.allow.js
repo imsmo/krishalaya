@@ -244,14 +244,14 @@ module.exports = [
       'apps/worker/src/jobs/outbox-gauge.job.ts': 1,
       'apps/worker/src/jobs/payout-gateway-recon.job.ts': 5,
       'apps/worker/src/jobs/payout-queue-monitor.job.ts': 1,
-      'apps/worker/src/jobs/pending-plan-change.job.ts': 9,
+      'apps/worker/src/jobs/pending-plan-change.job.ts': 10,   // PC-56 FOLLOW-10b P-1: +1, the `plan_downgrade_apply` flag read it runs first
       'apps/worker/src/jobs/recon-internal-balance.job.ts': 4,
       'apps/worker/src/jobs/recon-zero-sum.job.ts': 4,
       'apps/worker/src/jobs/retention-enforcer.job.ts': 3,
       'apps/worker/src/jobs/scheduled-reports.job.ts': 5,
       'apps/worker/src/jobs/support-escalations.job.ts': 4,
     },
-    reason: 'apps/worker connects only as kv_relay (WorkerConfig refuses any other role in production): every job there is a kv_relay job, platform-wide by design (recon, gauges, partitions, retention, purges) or carrying its row\'s tenant_id. kv_relay\'s grants are per table and per column, so each statement is EXPLAINed as kv_relay by the FOLLOW-6 N-5 gate; two are KNOWN REFUSALS there, named and not hidden: pending-plan-change\'s subscription_plan_changes update (M-1, STOPPED for the founder) and retention-enforcer\'s notifications delete (N-3, a founder question).',
+    reason: 'apps/worker connects only as kv_relay (WorkerConfig refuses any other role in production): every job there is a kv_relay job, platform-wide by design (recon, gauges, partitions, retention, purges) or carrying its row\'s tenant_id. kv_relay\'s grants are per table and per column, so each statement is EXPLAINed as kv_relay by the FOLLOW-6 N-5 gate; one is a KNOWN REFUSAL there, named and not hidden: retention-enforcer\'s notifications delete (N-3, a founder question). (PC-56 FOLLOW-10b: pending-plan-change\'s subscription_plan_changes update, M-1, is no longer refused — 0267 grants exactly its columns — and the job reads the flag `plan_downgrade_apply`, seeded OFF, before anything else.)',
   },
 
   // ---- the realms that are not tenants ---------------------------------------------------------------------------------------
@@ -347,8 +347,8 @@ module.exports = [
     reason: 'Tests arrange and inspect state as the database owner / a named role on purpose (that is how RLS itself is proven); they are not request paths.',
     uncounted: 'Tests are not request paths and query raw on nearly every line of setup (4,815 hits in 215 spec files of api and worker at FOLLOW-5); new specs and fixture edits land every wave, so an exact count would only track churn, never a tenant bypass.',
     // PC-56 FOLLOW-7 H-2: a CEILING on the whole glob, checked by tools/scripts/check-tenant-guard-ceiling.js (CI), not by the rule.
-    max: 5121,
-    maxReason: 'The total with allowances off across every linted spec of apps/api and apps/worker src (217 files) at HEAD aa2a395a, measured by FOLLOW-7 (the FOLLOW-6 build notes record 5,082 in 215 files, from an earlier tree), was 5117. FOLLOW-8 raised it by 4, all kv_relay proof: tenant8e now ticks the broadcast schedule job on a kv_relay login (ALTER ROLE kv_relay LOGIN + the current_user check, as tenant8b does) and reads each backlog-rule row back (one SELECT helper); the N-5 gate pins kv_relay\'s UPDATE columns on tenant_broadcasts (one SELECT). A wave that adds raw test queries raises this number in review, and says why.',
+    max: 5147,
+    maxReason: 'The total with allowances off across every linted spec of apps/api and apps/worker src (217 files) at HEAD aa2a395a, measured by FOLLOW-7 (the FOLLOW-6 build notes record 5,082 in 215 files, from an earlier tree), was 5117. FOLLOW-8 raised it by 4, all kv_relay proof: tenant8e now ticks the broadcast schedule job on a kv_relay login (ALTER ROLE kv_relay LOGIN + the current_user check, as tenant8b does) and reads each backlog-rule row back (one SELECT helper); the N-5 gate pins kv_relay\'s UPDATE columns on tenant_broadcasts (one SELECT). FOLLOW-10b raised it by 26, all proof that the three dark jobs do nothing while OFF and exactly their act when ON, as kv_relay: the new follow10b-dark-jobs integration spec (22: the kv_relay login + current_user check, the fixture rows for six batches, five hires, two plans and a subscription, the flag switches for its own test database, and the read-backs of outbox events, statuses, ledger and the report row) and the N-5 gate (+4: kv_relay\'s exact 0267 columns on three tables, kv_relay\'s DELETE, kv_app\'s unchanged privileges, the three flags OFF). A wave that adds raw test queries raises this number in review, and says why.',
   },
   {
     files: ['db/**', 'scripts/**', 'tools/**'],

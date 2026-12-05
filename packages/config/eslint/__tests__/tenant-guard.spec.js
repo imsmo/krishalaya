@@ -205,7 +205,8 @@ describe('tenant-guard allow-list', () => {
     // the measured totals (a real run with allowances off): FOLLOW-5 97 named files, 374 raw queries; FOLLOW-6 R-1 +106 in 18 more
     // files (G1 46, G2 51, G3 6, G4 1, G5 1, G6 1 — survey_follow6.md §2)
     assert.equal(named.length, 115);
-    assert.equal(ALLOW.reduce((a, e) => a + Object.values(e.counts ?? {}).reduce((x, y) => x + y, 0), 0), 480);
+    // FOLLOW-10b P-1: +1 — pending-plan-change.job.ts reads its flag (`plan_downgrade_apply`) before anything else (480 → 481)
+    assert.equal(ALLOW.reduce((a, e) => a + Object.values(e.counts ?? {}).reduce((x, y) => x + y, 0), 0), 481);
   });
   it('FOLLOW-7 H-2: a ceiling (`max`) sits only on an uncounted glob, is a positive integer and says why; the tests glob carries one', () => {
     for (const e of ALLOW) {
@@ -216,7 +217,7 @@ describe('tenant-guard allow-list', () => {
     }
     const tests = ALLOW.find((e) => e.files.includes('**/__tests__/**'));
     // the total across the linted specs at HEAD aa2a395a (check-tenant-guard-ceiling.js): raising it is a reviewed edit
-    assert.equal(tests.max, 5121);   // 5117 at FOLLOW-7; +4 kv_relay proofs at FOLLOW-8 (maxReason)
+    assert.equal(tests.max, 5147);   // 5117 at FOLLOW-7; +4 kv_relay proofs at FOLLOW-8; +26 at FOLLOW-10b, the dark jobs' kv_relay proofs (maxReason)
     assert.deepEqual(ALLOW.filter((e) => e.max !== undefined).map((e) => e.files[0]), ['**/__tests__/**']);
   });
   it('FOLLOW-6: no entry claims kv_relay holds "its own grants" — its privileges are per table, checked by the N-5 gate', () => {
