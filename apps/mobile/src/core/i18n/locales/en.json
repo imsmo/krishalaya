@@ -3506,6 +3506,8 @@
   "repost.boost": "Boost this time",
   "repost.boostWithPrice": "Boost this time (+{price})",
   "repost.conflict": "This listing changed. Please reopen and try again.",
+  "listing.error.heldByPlatform": "This listing is on hold by the platform’s review team. Only they can release it — you will be told when they decide. Nothing was changed.",
+  "listing.error.inAuction": "This listing is in an auction. Only the auction can put it back on sale — when it ends, is cancelled or does not sell. Nothing was changed.",
   "repost.cta": "Repost · Live in 5 min",
   "repost.discard": "Discard",
   "repost.done": "Reposted — your listing is live again.",

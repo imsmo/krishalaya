@@ -28,6 +28,9 @@ const hi: Record<string, string> = {
   'error.EKYC_CONSENT_REQUIRED': 'पहले पहचान-जाँच सूचना पर सहमति दें। कुछ भी नहीं भेजा गया।',
   'error.EKYC_DAILY_LIMIT': 'आप दिन में 3 बार पहचान सत्यापन शुरू कर सकते हैं। कृपया कल फिर प्रयास करें।',
   'error.KYC_PRICE_UNSET': 'यह जाँच अभी नहीं चल सकती: इसकी कीमत तय नहीं हुई है। कुछ भी नहीं भेजा गया।',
+  // PC-56 FOLLOW-1b · a seller verb never lifts a platform hold or takes a lot out of a live auction (refused by name)
+  'error.LISTING_HELD_BY_PLATFORM': 'यह लिस्टिंग प्लेटफ़ॉर्म की समीक्षा टीम ने रोकी है। इसे केवल वही फिर से चालू कर सकते हैं। कुछ भी नहीं बदला गया।',
+  'error.LISTING_IN_AUCTION': 'यह लिस्टिंग नीलामी में है। इसे केवल नीलामी ही फिर से बिक्री पर ला सकती है। कुछ भी नहीं बदला गया।',
   // PC-56 FOLLOW-1a · a withdrawal to a bank account that has not passed its ₹1 check is refused by name
   'error.BANK_ACCOUNT_NOT_VERIFIED': 'इस बैंक खाते की ₹1 जाँच अभी पूरी नहीं हुई है। आपके वॉलेट से कोई पैसा नहीं लिया गया।',
   'error.KYC_CAP_UNSET': 'यह जाँच अभी नहीं चल सकती: दैनिक सीमा तय नहीं हुई है। कुछ भी नहीं भेजा गया।',

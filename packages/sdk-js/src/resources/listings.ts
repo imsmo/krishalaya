@@ -89,7 +89,8 @@ export class ListingsResource {
     return (await this.http.request<{ id: string }>('POST', 'listings', { idempotencyKey, body: dto })).data;
   }
 
-  /** Publish a draft listing (owner-only, server-enforced). */
+  /** Publish a draft listing (owner-only, server-enforced). PC-56 FOLLOW-1b: refused 409 `LISTING_HELD_BY_PLATFORM` for a listing the
+   *  platform's moderation desk holds and `LISTING_IN_AUCTION` for a lot under auction — a seller never lifts either. */
   async publish(id: string): Promise<{ ok: boolean }> {
     return (await this.http.request<{ ok: boolean }>('POST', `listings/${encodeURIComponent(id)}/publish`)).data;
   }
@@ -99,10 +100,14 @@ export class ListingsResource {
     return (await this.http.request<{ ok: boolean }>('PATCH', `listings/${encodeURIComponent(id)}/price`, { body: { priceMinor, expectedVersion } })).data;
   }
 
-  /** Repost an expired/sold-out listing back to 'published' for a fresh window (keeps photos/details). Optional
-   *  new price (bigint minor string — Law 2) + durationDays (server defaults to 7). Owner-only (server-enforced). */
-  async repost(id: string, opts: { newPriceMinor?: string; durationDays?: number } = {}): Promise<{ ok: boolean }> {
-    return (await this.http.request<{ ok: boolean }>('POST', `listings/${encodeURIComponent(id)}/repost`, { body: opts })).data;
+  /** Repost an expired / sold-out / hidden / paused listing back to 'published' for a fresh window (keeps photos/details).
+   *  Optional new price (bigint minor string — Law 2) + durationDays (server defaults to 7). Owner-only (server-enforced).
+   *  PC-56 FOLLOW-1b: Idempotency-keyed (Law 3) like `extend` / `archive` — the key is REQUIRED (400 without it) and a retry with
+   *  the SAME key returns the first call's body. Mint one key per user action and reuse it for that action's retries.
+   *  Refusals by name (409): `LISTING_HELD_BY_PLATFORM` (the platform's moderation desk holds it — only the desk releases it),
+   *  `LISTING_IN_AUCTION` (only the auction moves it on), `LISTING_ILLEGAL_TRANSITION` (any other source status). */
+  async repost(id: string, opts: { newPriceMinor?: string; durationDays?: number }, idempotencyKey: string): Promise<{ id: string; status: string; expiresAt: string | null; priceMinor: string }> {
+    return (await this.http.request<{ id: string; status: string; expiresAt: string | null; priceMinor: string }>('POST', `listings/${encodeURIComponent(id)}/repost`, { idempotencyKey, body: opts })).data;
   }
 
   /** AUTHED gallery read — same route as media(), but with the bearer token so an owner or moderator sees

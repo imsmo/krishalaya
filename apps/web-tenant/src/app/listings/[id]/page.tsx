@@ -28,7 +28,7 @@ export function generateMetadata(): Metadata {
   return { title: getTranslator().t('listingManage.title'), robots: { index: false, follow: false } };
 }
 
-const ERROR_KEYS = new Set(['publish', 'price', 'conflict', 'failed', 'boost', 'boostfunds', 'boostfrozen', 'boosttier', 'inqc', 'archivereason', 'raced']);
+const ERROR_KEYS = new Set(['publish', 'price', 'conflict', 'failed', 'boost', 'boostfunds', 'boostfrozen', 'boosttier', 'inqc', 'archivereason', 'raced', 'held', 'inauction']);
 const OK_KEYS = new Set(['published', 'price', 'boosted', 'created', 'submitted', 'paused', 'redrafted', 'archived']);
 
 export default async function ListingDetailPage(

@@ -104,9 +104,14 @@ export class ModerationQueueRepository {
   /** Release. The hold columns are CLEARED, so `held_at IS NOT NULL` (the queue's predicate) stops matching and the
    *  listing leaves the queue — rather than lingering with a satisfied flag somebody has to filter out. */
   async applyRelease(c: PoolClient, listingId: string, actor: string): Promise<void> {
+    // PC-56 FOLLOW-1b (0258): `held → published` is refused by the database unless THIS path names itself in its own transaction.
+    // The desk is the only legitimate release of a platform hold (founder D-1), so it is the only writer of 'moderation'. The
+    // setting is transaction-local and cleared again straight after the one statement it is for.
+    await c.query(`SELECT set_config('krishalaya.listing_release', 'moderation', true)`);
     await c.query(
       `UPDATE listings SET status = 'published', held_at = NULL, hold_sla_due_at = NULL, hold_order_id = NULL, updated_by = $2, updated_at = now()
          WHERE id = $1 AND deleted_at IS NULL`, [listingId, actor]);
+    await c.query(`SELECT set_config('krishalaya.listing_release', '', true)`);
   }
 
   /** Remove. `archived` is terminal in the listing state machine, which is what makes this irreversible — and is why

@@ -170,25 +170,41 @@ export class ListingService {
 
   /** REPOST — bring the seller's own expired/sold-out/hidden/paused listing back to 'published' for a FRESH window
    *  (durationDays), keeping its photos/description/attributes. Optionally updates the price in the same tx (writes
-   *  price history when it changes). Ownership-checked; the domain state machine validates the source status. */
-  async repost(tenantId: string, actor: ListingActor, id: string, opts: { newPriceMinor?: bigint; durationDays: number }): Promise<void> {
-    await timed(this.metrics, 'listing.repost', { tenant: tenantId }, async () => {
-      await this.uow.run(tenantId, async (tx) => {
-        const listing = await this.repo.getForUpdate(tx, tenantId, id);
-        this.assertCanMutate(listing, actor); // ownership (moderator bypass); status validated by domain
-        // A repost is a fresh publish of old produce; same rule, same reason.
-        await this.assertSellerNotSuspendedTx(tx, tenantId, listing.sellerUserId);
-        const old = listing.price.minor;
-        listing.repost(opts.durationDays, new Date(), opts.newPriceMinor);
-        await this.repo.update(tx, listing);
-        if (opts.newPriceMinor !== undefined && opts.newPriceMinor !== old) {
-          await this.priceHistory.append(tx, PriceHistory.record({ id: uuidv7(), tenantId, listingId: id, oldPriceMinor: old, newPriceMinor: opts.newPriceMinor, changedBy: actor.userId }));
-        }
-        await this.flushEvents(tx, tenantId, id, listing.pullEvents());
-        await this.auditOverride(tx, tenantId, actor, listing, 'listing.reposted');
-      }, { userId: actor.userId });
-      await this.cache.del(cacheKey(tenantId, id));
-    });
+   *  price history when it changes). Ownership-checked; the ENTITY refuses every source outside SELLER_RELAUNCHABLE
+   *  (a platform hold and a live auction by name — PC-56 FOLLOW-1b, D-1).
+   *  PC-56 FOLLOW-1b (D-2, Law 3): idempotency-keyed exactly like its siblings `extend` and `archive` — a retried tap after a lost
+   *  response returns the FIRST call's body instead of hitting published → published (illegal) and telling the farmer that a
+   *  repost which succeeded "changed". One transition, one `listing.reposted` audit row, whoever reposts. */
+  async repost(tenantId: string, actor: ListingActor, idemKey: string, id: string, opts: { newPriceMinor?: bigint; durationDays: number }): Promise<{ id: string; status: string; expiresAt: string | null; priceMinor: string }> {
+    return this.idem.remember(idemKey, actor.userId, 'listings.repost', () =>
+      timed(this.metrics, 'listing.repost', { tenant: tenantId }, async () => {
+        let out: { id: string; status: string; expiresAt: string | null; priceMinor: string } | null = null;
+        await this.uow.run(tenantId, async (tx) => {
+          const listing = await this.repo.getForUpdate(tx, tenantId, id);
+          this.assertCanMutate(listing, actor); // ownership (moderator bypass); source status validated by the entity
+          // A repost is a fresh publish of old produce; same rule, same reason.
+          await this.assertSellerNotSuspendedTx(tx, tenantId, listing.sellerUserId);
+          const old = listing.price.minor;
+          const from = listing.status;
+          listing.repost(opts.durationDays, new Date(), opts.newPriceMinor);
+          await this.repo.update(tx, listing);
+          if (opts.newPriceMinor !== undefined && opts.newPriceMinor !== old) {
+            await this.priceHistory.append(tx, PriceHistory.record({ id: uuidv7(), tenantId, listingId: id, oldPriceMinor: old, newPriceMinor: opts.newPriceMinor, changedBy: actor.userId }));
+          }
+          await this.flushEvents(tx, tenantId, id, listing.pullEvents());
+          const p = listing.toProps();
+          const byStaff = listing.sellerUserId !== actor.userId;
+          await this.audit.write(tx, {
+            tenantId, actorUserId: actor.userId, action: 'listing.reposted', entityType: 'listing', entityId: id,
+            oldValue: { status: from, priceMinor: old.toString() },
+            newValue: { status: p.status, priceMinor: p.priceMinor.toString(), expiresAt: p.expiresAt ? p.expiresAt.toISOString() : null, seller: listing.sellerUserId, byStaff },
+            reason: byStaff ? 'moderator override' : null,
+          });
+          out = { id, status: p.status, expiresAt: p.expiresAt ? p.expiresAt.toISOString() : null, priceMinor: p.priceMinor.toString() };
+        }, { userId: actor.userId });
+        await this.cache.del(cacheKey(tenantId, id));
+        return out!;
+      }));
   }
 
   /** EXTEND — push an active listing's expiry out by `days` WITHOUT resetting stats/views (screen 112's EXTEND
@@ -332,18 +348,20 @@ export class ListingService {
     await this.flushEvents(tx, tenantId, id, listing.pullEvents());
     return { quantity: String(p.quantityAvailable), unitCode: p.unitCode, title: p.title, productId: p.productId, currencyCode: p.currencyCode };
   }
-  /** reserved_auction → published (cancel / lapse / failed reserve). A no-op for a listing that is not reserved. */
+  /** reserved_auction → published (cancel / lapse / failed reserve). A no-op for a listing that is not reserved.
+   *  PC-56 FOLLOW-1b: one of the TWO auction release paths 0258's trigger lets through — the write names itself ('auction'). */
   async releaseFromAuctionInTx(tx: TxContext, tenantId: string, id: string): Promise<void> {
     const listing = await this.repo.getForUpdate(tx, tenantId, id);
     listing.releaseFromAuction();
-    await this.repo.update(tx, listing);
+    await this.repo.update(tx, listing, 'auction');
     await this.flushEvents(tx, tenantId, id, listing.pullEvents());
   }
-  /** Settlement consumes the lot (reserved_auction → sold_out, or published with what remains). */
+  /** Settlement consumes the lot (reserved_auction → sold_out, or published with what remains).
+   *  PC-56 FOLLOW-1b: the other auction release path (a settlement that leaves stock re-publishes it) — named 'auction' to 0258. */
   async consumeForAuctionInTx(tx: TxContext, tenantId: string, id: string, qty: number): Promise<void> {
     const listing = await this.repo.getForUpdate(tx, tenantId, id);
     listing.consumeForAuction(qty);
-    await this.repo.update(tx, listing);
+    await this.repo.update(tx, listing, 'auction');
     await this.flushEvents(tx, tenantId, id, listing.pullEvents());
   }
   // ---- PC-56 STORE-2c · B1 (founder D1): STOCK IS RESERVED AT PLACEMENT, RELEASED ON CANCEL — inside the CALLER's transaction ----------------

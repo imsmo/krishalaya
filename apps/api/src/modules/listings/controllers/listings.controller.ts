@@ -229,19 +229,24 @@ export class ListingsController {
   }
 
   /** REPOST — bring an expired/sold-out listing back live for a fresh window (screen 116). Owner-only (server
-   *  re-checks ownership + the domain state machine validates the source status). Optional new price applied
-   *  atomically. Default window 7 days when durationDays is omitted. */
+   *  re-checks ownership; the entity accepts only expired / sold_out / hidden / paused and refuses a platform hold
+   *  (LISTING_HELD_BY_PLATFORM) and a live auction (LISTING_IN_AUCTION) by name — PC-56 FOLLOW-1b). Optional new price
+   *  applied atomically. Default window 7 days when durationDays is omitted.
+   *  PC-56 FOLLOW-1b (Law 3): Idempotency-keyed like extend / archive — the header is REQUIRED (400 by name when absent) and a
+   *  retried tap with the same key returns the first call's body { id, status, expiresAt, priceMinor }. */
   @Post(':id/repost')
   @RequirePermissions(ListingPermissions.Update)
   async repost(
     @CurrentContext() ctx: RequestContext, @Param('id') id: string,
+    @Headers('idempotency-key') idemKey: string,
     @ZodBody(RepostListingSchema) dto: RepostListingDto,
   ) {
-    await this.service.repost(
-      ctx.tenantId, { userId: ctx.userId, canModerate: canModerate(ctx) },
+    if (!idemKey) throw new BadRequestError('Idempotency-Key header required');
+    const data = await this.service.repost(
+      ctx.tenantId, { userId: ctx.userId, canModerate: canModerate(ctx) }, idemKey,
       id, { newPriceMinor: dto.newPriceMinor ? BigInt(dto.newPriceMinor) : undefined, durationDays: dto.durationDays ?? 7 },
     );
-    return { data: { ok: true } };
+    return { data };
   }
 
   /** EXTEND — push an ACTIVE listing's expiry out by `days` WITHOUT resetting stats/views (screen 112's EXTEND

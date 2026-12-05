@@ -57,3 +57,14 @@ export function clampExtendDays(days: number): number {
   if (!Number.isFinite(n)) return EXTEND_DEFAULT_DAYS;
   return Math.min(EXTEND_MAX_DAYS, Math.max(EXTEND_MIN_DAYS, n));
 }
+
+// ---- PC-56 FOLLOW-1b · the seller verbs refused by name ----
+/** The i18n key a refused publish / repost shows. The server names the two platform states (409): a listing the platform's review
+ *  team holds (LISTING_HELD_BY_PLATFORM) and a lot under auction (LISTING_IN_AUCTION) — a seller lifts neither, and "this listing
+ *  changed, reopen and try again" would send them round in a loop. Read the CODE first; `fallbackKey` is the screen's own message
+ *  for everything else. Pure — the screen passes `e.code` from the SdkError. */
+export function listingVerbErrorKey(code: string | null | undefined, fallbackKey: string): string {
+  if (code === 'LISTING_HELD_BY_PLATFORM') return 'listing.error.heldByPlatform';
+  if (code === 'LISTING_IN_AUCTION') return 'listing.error.inAuction';
+  return fallbackKey;
+}

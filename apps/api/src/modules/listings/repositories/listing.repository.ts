@@ -46,8 +46,21 @@ export class ListingRepository {
     if (r.rowCount !== 1) throw new Error(`listings.group_lot_id write touched ${r.rowCount} rows for ${id}`);
   }
 
-  /** WRITE — optimistic-locked update. Throws on concurrent modification. */
-  async update(tx: TxContext, l: Listing): Promise<void> {
+  /** WRITE — optimistic-locked update. Throws on concurrent modification.
+   *  PC-56 FOLLOW-1b (0258): `release` names the PLATFORM path doing this write. 0258's trigger refuses `held → published` and
+   *  `reserved_auction → published` unless the transaction has set `krishalaya.listing_release` to 'moderation' / 'auction'
+   *  respectively. Only the auction's in-transaction paths (ListingService.releaseFromAuctionInTx / consumeForAuctionInTx) pass
+   *  'auction'; nothing in apps/api passes 'moderation' (the desk lives in admin-api — Law 11). The setting is transaction-local
+   *  and is CLEARED again right after this one statement (on success), so a later write in the same transaction never inherits it. */
+  async update(tx: TxContext, l: Listing, release?: 'auction' | 'moderation'): Promise<void> {
+    // No try/finally: a failed write aborts the transaction (and with it the transaction-local setting); a reset issued into an
+    // aborted transaction would only replace the real error with "current transaction is aborted".
+    if (release) await tx.query(`SELECT set_config('krishalaya.listing_release', $1, true)`, [release]);
+    await this.updateRow(tx, l);
+    if (release) await tx.query(`SELECT set_config('krishalaya.listing_release', '', true)`);
+  }
+
+  private async updateRow(tx: TxContext, l: Listing): Promise<void> {
     const p = l.toProps();
     const r = await tx.query(
       `UPDATE listings SET

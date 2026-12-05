@@ -113,9 +113,12 @@ export async function changeListingPrice(id: string, priceMinor: string, expecte
 
 /** Repost an expired/sold-out listing back live for a fresh window (screen 116). Optionally updates the price in
  * the same op (paise BigInt — Law 2). Errors are RETHROWN so the screen can surface a validation/conflict message
- * (e.g. an illegal source state). On success the owner list/detail caches are invalidated so the change shows. */
-export async function repostListing(id: string, opts: { newPriceMinor?: string; durationDays?: number } = {}): Promise<{ ok: boolean }> {
-  const res = await apiClient().listings.repost(id, opts);
+ * (e.g. an illegal source state). On success the owner list/detail caches are invalidated so the change shows.
+ * PC-56 FOLLOW-1b (Law 3): Idempotency-keyed per tap, exactly like extendListing — ONE key minted here for this tap and
+ * held by the SDK across that tap's retries, so a retry after a lost response returns the first answer instead of a
+ * false "this listing changed". */
+export async function repostListing(id: string, opts: { newPriceMinor?: string; durationDays?: number } = {}): Promise<{ id: string; status: string; expiresAt: string | null; priceMinor: string }> {
+  const res = await apiClient().listings.repost(id, opts, newId());
   await cache.invalidate(currentScope(), 'listings.mine');
   await cache.invalidate(currentScope(), 'listings.detail', [id]);
   return res;

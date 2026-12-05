@@ -37,6 +37,22 @@ const TRANSITIONS: Readonly<Record<ListingStatus, readonly ListingStatus[]>> = O
   archived:         [],
 });
 
+/**
+ * PC-56 FOLLOW-1b (founder D-1 / Q-T1) — WHO MAY MOVE A LISTING BACK TO `published`.
+ * The machine above says which EDGES exist; it cannot say whose hand moves them. Two of the edges into `published` belong to the
+ * platform, never to the seller:
+ *   • `held → published` is the moderation desk's RELEASE (admin-api, listing-moderation.service) — a seller lifting a platform hold
+ *     would make the hold meaningless;
+ *   • `reserved_auction → published` is the AUCTION's (cancel, no sale, failed reserve, or a settlement leaving stock) — a seller
+ *     taking a lot out from under the bidders leaves deposits held over a lot no longer on offer, and the settlement then fails.
+ * The seller's verbs (`publish`, `repost`) refuse both BY NAME (LISTING_HELD_BY_PLATFORM / LISTING_IN_AUCTION). The database is
+ * the guarantee: 0258's trigger refuses either edge unless the moderation or auction path set `krishalaya.listing_release` in
+ * its own transaction.
+ */
+export const PLATFORM_OWNED_STATUSES: ReadonlySet<ListingStatus> = new Set(['held', 'reserved_auction']);
+/** The statuses a SELLER may relaunch with `repost` (a fresh window). Anything else is refused. */
+export const SELLER_RELAUNCHABLE: ReadonlySet<ListingStatus> = new Set(['expired', 'sold_out', 'hidden', 'paused']);
+
 /** Terminal statuses cannot transition out (except as listed). */
 export const TERMINAL_STATUSES: ReadonlySet<ListingStatus> = new Set(['archived']);
 

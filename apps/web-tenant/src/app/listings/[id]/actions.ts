@@ -13,7 +13,7 @@ import { revalidatePath } from 'next/cache';
 import { tenantClient } from '../../../lib/api-client';
 import { requireSession } from '../../../lib/session';
 import { parseMajorToMinor } from '../../../features/listings/form';
-import { priceErrorKey } from '../../../features/listings/manage';
+import { priceErrorKey, publishErrorKey } from '../../../features/listings/manage';
 import { boostErrorKey } from '../../../features/listings/boost';
 import { SdkError } from '@krishalaya/sdk-js';
 
@@ -24,8 +24,8 @@ export async function publishListingAction(formData: FormData): Promise<void> {
   try {
     await tenantClient().listings.publish(id);
   } catch (e) {
-    const code = e instanceof SdkError ? e.code : 'PUBLISH_FAILED';
-    redirect(`/listings/${encodeURIComponent(id)}?error=${encodeURIComponent(code === 'PUBLISH_FAILED' ? 'publish' : code)}`);
+    // PC-56 FOLLOW-1b: a closed key the page renders — held by the platform / under auction / in QC by name, else the generic one.
+    redirect(`/listings/${encodeURIComponent(id)}?error=${publishErrorKey(e instanceof SdkError ? e.code : null)}`);
   }
   revalidatePath(`/listings/${id}`);
   revalidatePath('/listings');
@@ -78,6 +78,8 @@ function verbErrorKey(e: unknown): string {
     if (e.code === 'LISTING_IN_QC') return 'inqc';
     if (e.code === 'LISTING_ARCHIVE_REASON') return 'archivereason';
     if (e.code === 'LISTING_ILLEGAL_TRANSITION') return 'raced';
+    if (e.code === 'LISTING_HELD_BY_PLATFORM') return 'held';        // PC-56 FOLLOW-1b
+    if (e.code === 'LISTING_IN_AUCTION') return 'inauction';
   }
   return 'failed';
 }

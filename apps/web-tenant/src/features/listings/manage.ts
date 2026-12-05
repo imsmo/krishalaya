@@ -45,6 +45,16 @@ export function canArchive(status: string | undefined | null): boolean {
   return !!status && status !== 'archived';
 }
 
+/** PC-56 FOLLOW-1b · the error key a refused PUBLISH shows. The API refuses the two platform states by name (409): a listing the
+ *  platform's moderation desk holds and a lot under auction — a seller lifts neither. Before, the action forwarded the raw code,
+ *  which the page's closed ERROR_KEYS set dropped, so the refusal rendered as nothing at all. */
+export function publishErrorKey(code: string | undefined | null): 'held' | 'inauction' | 'inqc' | 'publish' {
+  if (code === 'LISTING_HELD_BY_PLATFORM') return 'held';
+  if (code === 'LISTING_IN_AUCTION') return 'inauction';
+  if (code === 'LISTING_IN_QC') return 'inqc';
+  return 'publish';
+}
+
 /** Map an SDK error code from changePrice to a UI reason key (optimistic-concurrency conflict vs generic). */
 export function priceErrorKey(code: string | undefined): 'conflict' | 'failed' {
   const c = (code ?? '').toUpperCase();

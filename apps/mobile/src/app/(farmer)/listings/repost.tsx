@@ -27,6 +27,7 @@ import { getListing, listingAnalytics, listingMedia, loadBoostTiers, repostListi
 import { getPulse } from '../../../features/market/market.api';
 import { pickRecommendedTier } from '../../../features/listings/boost';
 import { cropEmoji } from '../../../features/listings/my-listings';
+import { listingVerbErrorKey } from '../../../features/listings/listing-detail';
 import { rupeesToPaiseMinor } from '../../../core/payments/money';
 import { moneyText } from '../../../core/i18n/money';
 
@@ -78,7 +79,9 @@ export default function RepostListing() {
       if (boost && boostOn) { router.replace({ pathname: '/(farmer)/listings/boost', params: { id } }); return; }
       router.replace({ pathname: '/(farmer)/listings/[id]', params: { id, notice: t('repost.done') } });
     } catch (e) {
-      setError(e instanceof SdkError && e.isConflict ? t('repost.conflict') : e instanceof SdkError && e.isValidation ? t('addMoney.invalidAmount') : t('common.error.generic'));
+      // PC-56 FOLLOW-1b: the two platform states are named first — a held listing or a lot under auction is not "changed".
+      setError(t(listingVerbErrorKey(e instanceof SdkError ? e.code : undefined,
+        e instanceof SdkError && e.isConflict ? 'repost.conflict' : e instanceof SdkError && e.isValidation ? 'addMoney.invalidAmount' : 'common.error.generic')));
     } finally { setBusy(false); }
   };
 

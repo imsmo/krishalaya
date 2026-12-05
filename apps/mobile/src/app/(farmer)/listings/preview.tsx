@@ -13,12 +13,13 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import type { ListingCard, MandiPulse } from '@krishalaya/sdk-js';
+import { SdkError, type ListingCard, type MandiPulse } from '@krishalaya/sdk-js';
 import { Button, EmptyState, MoneyText, SkeletonCard, Icon, color, font, space, radius, shadow } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { getListing, publishListing } from '../../../features/listings/listings.api';
 import { getPulse } from '../../../features/market/market.api';
 import { fairBand, type FairBand } from '../../../features/listings/fair-price';
+import { listingVerbErrorKey } from '../../../features/listings/listing-detail';
 
 export default function ListingPreview() {
   const { id, productId } = useLocalSearchParams<{ id: string; productId?: string }>();
@@ -55,7 +56,7 @@ export default function ListingPreview() {
     try {
       await publishListing(id);
       router.replace({ pathname: '/(farmer)/listings', params: { notice: t('preview.published') } });
-    } catch { setError(t('preview.publishFailed')); }
+    } catch (e) { setError(t(listingVerbErrorKey(e instanceof SdkError ? e.code : undefined, 'preview.publishFailed'))); }   // PC-56 FOLLOW-1b: held / in auction by name
     finally { setPublishing(false); }
   };
 

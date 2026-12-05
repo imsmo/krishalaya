@@ -2,10 +2,10 @@
 // Pure domain aggregate root. No framework, no SQL, no I/O. All business
 // invariants live here; 95%+ unit coverage. Money is bigint minor units (Law 2).
 import { Money } from '../../../shared/utils/money';
-import { ListingStatus, assertTransition, isPurchasable } from './listing.state';
+import { ListingStatus, assertTransition, isPurchasable, SELLER_RELAUNCHABLE } from './listing.state';
 import {
   InsufficientStockError, InvalidPriceError, ListingNotEditableError, InvalidRepostDurationError, InvalidExtendDurationError,
-  ListingSelfReviewError, ListingRejectReasonError,
+  ListingSelfReviewError, ListingRejectReasonError, IllegalListingTransitionError, ListingHeldByPlatformError, ListingInAuctionError,
 } from './listing.errors';
 import { stockMilli, stockNumber } from './listing-stock';
 
@@ -171,7 +171,15 @@ export class Listing {
     this.events.push({ type: 'listing.qc_rejected', listingId: this.props.id, sellerUserId: this.props.sellerUserId, reviewedBy: reviewerId, reason: reasonCode.trim() });
   }
 
+  /** PC-56 FOLLOW-1b (D-1): the platform's two states are never left by a SELLER verb. A hold is released only by the moderation
+   *  desk; a lot under auction is moved only by the auction (releaseFromAuction / consumeForAuction below). Refused by name. */
+  private assertNotPlatformOwned(): void {
+    if (this.props.status === 'held') throw new ListingHeldByPlatformError(this.props.id);
+    if (this.props.status === 'reserved_auction') throw new ListingInAuctionError(this.props.id);
+  }
+
   publish(now: Date = new Date()): void {
+    this.assertNotPlatformOwned();
     this.transition('published');
     this.props.publishedAt = now;
     this.events.push({ type: 'listing.published', listingId: this.props.id, priceMinor: this.props.priceMinor.toString() });
@@ -203,6 +211,12 @@ export class Listing {
       throw new InvalidRepostDurationError(durationDays);
     if (newPriceMinor !== undefined) {
       if (newPriceMinor <= 0n) throw new InvalidPriceError('Price must be greater than zero');
+    }
+    // PC-56 FOLLOW-1b (D-1): only what the SELLER let lapse or set aside is relaunchable — expired, sold_out, hidden, paused. A
+    // platform hold and a live auction are refused by name; any other source (published, draft, archived…) is an illegal move.
+    this.assertNotPlatformOwned();
+    if (!SELLER_RELAUNCHABLE.has(this.props.status)) throw new IllegalListingTransitionError(this.props.status, 'published');
+    if (newPriceMinor !== undefined) {
       if (newPriceMinor !== this.props.priceMinor) {
         const old = this.props.priceMinor;
         this.props.priceMinor = newPriceMinor;

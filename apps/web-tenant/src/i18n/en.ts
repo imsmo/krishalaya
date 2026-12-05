@@ -2167,6 +2167,8 @@ export const en: Messages = {
   'listingManage.error.inqc': 'This listing is waiting for QC — a reviewer decides it. Withdraw it to draft first if you need to change course.',
   'listingManage.error.archivereason': 'Archiving someone else\'s listing needs a reason of at least 5 characters — the seller reads it.',
   'listingManage.error.raced': 'The listing changed underneath this action — reload to see its current state. Nothing was changed by your click.',
+  'listingManage.error.held': 'This listing is on hold by the platform’s review team. Only they can release it. Nothing was changed.',
+  'listingManage.error.inauction': 'This listing is in an auction. Only the auction can put it back on sale — when it ends, is cancelled or does not sell. Nothing was changed.',
   'listingManage.historyHeading': 'Price history',
   'listingManage.historyFailed': 'The price trail could not load right now — the listing itself is unaffected.',
   'listingManage.historyEmpty': 'No price change recorded yet — the trail starts with the first change.',

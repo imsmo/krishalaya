@@ -83,3 +83,18 @@ export class ListingInQcError extends DomainError {
       'this listing is waiting for QC — a reviewer decides it (approve publishes, reject teaches). To edit it instead, withdraw it back to draft first', 409, {});
   }
 }
+
+// ---- PC-56 FOLLOW-1b · THE SELLER VERBS (founder D-1 / Q-T1): a seller never releases a platform hold and never takes a lot out of a
+// live auction. Refused BY NAME so every client can say which of the two it is; 0258's trigger is the guarantee behind both.
+export class ListingHeldByPlatformError extends DomainError {
+  constructor(id: string) {
+    super('LISTING_HELD_BY_PLATFORM',
+      `Listing ${id} is held by the platform's moderation desk — only the desk releases it. Nothing was changed.`, 409, { status: 'held' });
+  }
+}
+export class ListingInAuctionError extends DomainError {
+  constructor(id: string) {
+    super('LISTING_IN_AUCTION',
+      `Listing ${id} is under auction — only the auction moves it on (settle, cancel or no sale). Nothing was changed.`, 409, { status: 'reserved_auction' });
+  }
+}

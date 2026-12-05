@@ -28,6 +28,9 @@ const en = {
   'error.EKYC_CONSENT_REQUIRED': 'Agree to the identity-check notice first. Nothing was sent.',
   'error.EKYC_DAILY_LIMIT': 'You can start identity verification 3 times a day. Please try again tomorrow.',
   'error.KYC_PRICE_UNSET': 'This check cannot run yet: its price has not been set. Nothing was sent.',
+  // PC-56 FOLLOW-1b · a seller verb never lifts a platform hold or takes a lot out of a live auction (refused by name)
+  'error.LISTING_HELD_BY_PLATFORM': 'This listing is on hold by the platform’s review team. Only they can release it. Nothing was changed.',
+  'error.LISTING_IN_AUCTION': 'This listing is in an auction. Only the auction can put it back on sale. Nothing was changed.',
   // PC-56 FOLLOW-1a · a withdrawal to a bank account that has not passed its ₹1 check is refused by name
   'error.BANK_ACCOUNT_NOT_VERIFIED': 'This bank account has not passed its ₹1 check yet. No money was taken from your wallet.',
   'error.KYC_CAP_UNSET': 'This check cannot run yet: the daily limit has not been set. Nothing was sent.',

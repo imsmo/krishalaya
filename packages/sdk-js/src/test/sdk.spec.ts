@@ -565,6 +565,25 @@ describe('HttpClient via resources', () => {
     expect(r.expiresAt).toBe('2026-08-09T00:00:00Z');
   });
 
+  it('listings.repost POSTs :id/repost with an idempotency key + the opts body, returns the server body (PC-56 FOLLOW-1b, Law 3)', async () => {
+    const { fn, calls } = fakeFetch(() => ({ body: { data: { id: 'l1', status: 'published', expiresAt: '2026-12-12T06:00:00.000Z', priceMinor: '650000' } } }));
+    const c = createClient({ ...base, fetchImpl: fn, getToken: () => 'tok' });
+    const r = await c.listings.repost('l1', { newPriceMinor: '650000' }, 'idem-rp-1');
+    expect(calls[0].url).toBe('https://api.test/v1/listings/l1/repost');
+    expect(calls[0].init.method).toBe('POST');
+    expect(JSON.parse(calls[0].init.body as string)).toEqual({ newPriceMinor: '650000' });
+    expect((calls[0].init.headers as Record<string, string>)['idempotency-key']).toBe('idem-rp-1');
+    expect(r).toEqual({ id: 'l1', status: 'published', expiresAt: '2026-12-12T06:00:00.000Z', priceMinor: '650000' });
+  });
+
+  it('listings.repost surfaces the platform refusals by code (409 LISTING_HELD_BY_PLATFORM / LISTING_IN_AUCTION)', async () => {
+    for (const code of ['LISTING_HELD_BY_PLATFORM', 'LISTING_IN_AUCTION']) {
+      const { fn } = fakeFetch(() => ({ status: 409, body: { error: { code, message: 'refused', details: {} }, meta: { request_id: 'req-1b', timestamp: '2026-12-05T00:00:00Z' } } }));
+      const c = createClient({ ...base, fetchImpl: fn, getToken: () => 'tok' });
+      await expect(c.listings.repost('l1', {}, 'idem-rp-2')).rejects.toMatchObject({ code, status: 409 });
+    }
+  });
+
   it('listings.inquiries GETs :id/inquiries (owner-only), keyset paginated', async () => {
     const { fn, calls } = fakeFetch(() => ({ body: { data: [{ conversationId: 'c1', buyerUserId: 'u2', lastMessagePreview: 'Moisture content?', unreadCount: 1 }], meta: { nextCursor: null } } }));
     const c = createClient({ ...base, fetchImpl: fn, getToken: () => 'tok' });
