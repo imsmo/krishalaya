@@ -17,6 +17,7 @@
 // manage.spec.ts` suite (unchanged, still green) covering the fetch/mutation logic itself.
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { formatMoneyMinor } from '@krishalaya/i18n';
 import {
   AppShell, Sidebar as UiSidebar, Topbar, PageHeader, DataTable,
 } from '@krishalaya/ui';
@@ -46,7 +47,7 @@ function renderListingsPageShell(state: DataTableState, items: FixtureListing[])
 
   const columns: DataTableColumn<FixtureListing>[] = [
     { key: 'title', header: 'Title', render: (l) => l.title },
-    { key: 'price', header: 'Price', isMoney: true, render: (l) => `₹${(Number(l.priceMinor) / 100).toFixed(2)} / ${l.unitCode}` },
+    { key: 'price', header: 'Price', isMoney: true, render: (l) => `${formatMoneyMinor(l.priceMinor, l.currencyCode)} / ${l.unitCode}` },   // LINT-2: the shared formatter (Law 2), as the real ListingsTable's <Money>
     { key: 'available', header: 'Available', render: (l) => `${l.quantityAvailable} ${l.unitCode}` },
   ];
 

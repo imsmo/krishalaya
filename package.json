@@ -30,7 +30,8 @@
     "ui:adoption-report": "node tools/scripts/ui-adoption-report.js",
     "ui:adoption-report:json": "node tools/scripts/ui-adoption-report.js --json",
     "guard:unsafe-unwrapped": "node tools/scripts/check-no-unsafe-unwrapped.js",
-    "guard:tenant-guard-ceiling": "node tools/scripts/check-tenant-guard-ceiling.js"
+    "guard:tenant-guard-ceiling": "node tools/scripts/check-tenant-guard-ceiling.js",
+    "guard:no-float-money-clients": "ESLINT_USE_FLAT_CONFIG=true eslint -c eslint.money.config.mjs --no-inline-config --max-warnings 0 apps/web-admin/src apps/web-gov/src apps/web-ops/src apps/web-partner/src apps/web-storefront/src apps/web-tenant/src apps/mobile/src packages/sdk-js/src"
   },
   "dependencies": {
     "pg": "^8.12.0"

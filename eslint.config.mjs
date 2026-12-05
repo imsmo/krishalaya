@@ -36,4 +36,14 @@ export default tseslint.config(
       'krishalaya/tenant-guard': ['error', { allow: krishalaya.allow['tenant-guard'], contextTypes: { JobCtx: ['client'] } }],
     },
   },
+  // PC-56 LINT-2: Law 2 on the clients — the six web apps, mobile and sdk-js (.ts AND .tsx). no-float-money only: tenant-guard has
+  // no meaning where there is no pg (survey_lint2.md: 0 hits, no pg dependency). The web apps have no working `next lint`, so CI
+  // gates them with eslint.money.config.mjs (this rule alone); mobile's own Lint step already runs this root config.
+  {
+    files: ['apps/web-*/src/**/*.{ts,tsx}', 'apps/mobile/src/**/*.{ts,tsx}', 'packages/sdk-js/src/**/*.ts'],
+    plugins: { krishalaya: { meta: krishalaya.meta, rules: krishalaya.rules } },
+    rules: {
+      'krishalaya/no-float-money': ['error', { allow: krishalaya.allow['no-float-money'] }],
+    },
+  },
 );

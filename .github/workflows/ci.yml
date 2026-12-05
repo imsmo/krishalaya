@@ -51,6 +51,10 @@ jobs:
       # across the glob, with allowances off, may not rise above it without a reviewed edit. A script, not the rule: ESLint runs per file.
       - name: Guard — tenant-guard ceiling on the uncounted tests glob
         run: node tools/scripts/check-tenant-guard-ceiling.js && node --test tools/scripts/__tests__/check-tenant-guard-ceiling.test.js
+      # PC-56 LINT-2: Law 2 (no-float-money) on the clients — six web apps, mobile, sdk-js — with the same exact allow-list. The web apps
+      # have no working `next lint`, so this money-only config gates them; --no-inline-config means no comment can switch it off.
+      - name: Guard — no float money in the clients (web, mobile, sdk-js)
+        run: pnpm guard:no-float-money-clients
   security:
     runs-on: ubuntu-latest
     steps:

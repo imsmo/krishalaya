@@ -94,7 +94,7 @@ describe('no-float-money allow-list', () => {
       for (const f of e.files) assert.doesNotMatch(f, /\*/, `allow-list entries are named files, not globs: ${f}`);
     }
   });
-  it('is exact (FOLLOW-5 L-1): one positive integer count per named file, measured with allowances off (6 files, 7 hits)', () => {
+  it('is exact (FOLLOW-5 L-1): one positive integer count per named file, measured with allowances off (8 files, 12 hits: LINT-2 added two client files)', () => {
     for (const e of ALLOW) {
       assert.deepEqual(Object.keys(e.counts ?? {}).sort(), [...e.files].sort(), e.files[0]);
       for (const f of e.files) assert.ok(Number.isInteger(e.counts[f]) && e.counts[f] >= 1, `${f}: ${e.counts[f]}`);
@@ -108,12 +108,15 @@ describe('no-float-money allow-list', () => {
       'apps/api/src/modules/payments/__tests__/order-reference-guard.spec.ts': 1,
       'apps/api/src/modules/payments/__tests__/store3c-capture-due.spec.ts': 1,
       'apps/api/src/modules/partner-api/__tests__/partner-webhook-projection.spec.ts': 1,
+      'apps/web-partner/src/test/lender-figures.spec.ts': 4,          // LINT-2: the 2^53 proof spec
+      'apps/mobile/src/core/payments/checkout.ts': 1,                // LINT-2: the Razorpay amount (open for the founder, M-1)
     });
   });
-  it('the source (non-spec) entries are exactly the refusal message (FOLLOW-4 M-1 removed the provider edges and the sort key)', () => {
-    const src = ALLOW.flatMap((e) => e.files).filter((f) => !/__tests__|\.spec\.ts$/.test(f)).sort();
+  it('the source (non-spec) entries are exactly the refusal message and the mobile Razorpay edge (FOLLOW-4 M-1 removed the server provider edges; LINT-2 names the one client edge)', () => {
+    const src = ALLOW.flatMap((e) => e.files).filter((f) => !/__tests__|\.spec\.ts$|\/test\//.test(f)).sort();
     assert.deepEqual(src, [
       'apps/api/src/modules/education/domain/royalty-split.ts',
+      'apps/mobile/src/core/payments/checkout.ts',
     ]);
     assert.ok(!ALLOW.some((e) => /M-1/.test(e.follow ?? '')), 'no entry still waits on FOLLOW-4 M-1');
   });

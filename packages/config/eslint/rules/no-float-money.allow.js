@@ -36,4 +36,15 @@ module.exports = [
     counts: { 'apps/api/src/modules/partner-api/__tests__/partner-webhook-projection.spec.ts': 1 },
     reason: 'Feeds a FLOAT money value (approvedMinor: 2850000.5) on purpose, to prove the partner projection drops it.',
   },
+  // ---- PC-56 LINT-2: the clients (web apps, mobile, sdk-js) -------------------------------------------------------------------
+  {
+    files: ['apps/web-partner/src/test/lender-figures.spec.ts'],
+    counts: { 'apps/web-partner/src/test/lender-figures.spec.ts': 4 },
+    reason: 'A spec that pushes a minor-unit string past 2^53 through Number() ON PURPOSE, to prove a float loses the last paisa and the page must not use one.',
+  },
+  {
+    files: ['apps/mobile/src/core/payments/checkout.ts'],
+    counts: { 'apps/mobile/src/core/payments/checkout.ts': 1 },
+    reason: 'Provider edge: react-native-razorpay requires `amount` as an integer paise number. The server mints the order (order_id) and refuses a bad amount through minorToProviderNumber(); the client sends no unchecked arithmetic. OPEN FOR THE FOUNDER (LINT-2 M-1): refuse a non-integer / > 2^53 value here too, or drop `amount` as the web storefront does — either changes what is sent to a payment provider.',
+  },
 ];
