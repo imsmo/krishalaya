@@ -6,6 +6,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { ResilienceService } from '../../../core/resilience/resilience.service';
 import { InfraError } from '../../../shared/errors/app-error';
+import { minorToProviderNumber } from '../../../shared/utils/money';
 import { PaymentGateway, CreateOrderInput, CreateOrderResult, GatewayEvent, RefundInput, RefundResult } from './payment-gateway.port';
 
 const DEP = 'razorpay';
@@ -17,6 +18,8 @@ export class RazorpayGateway implements PaymentGateway {
   constructor(private readonly cfg: RazorpayConfig, private readonly resilience: ResilienceService) {}
 
   async createOrder(input: CreateOrderInput): Promise<CreateOrderResult> {
+    // FOLLOW-4 M-1: checked BEFORE resilience.run — a refused amount is never sent and never counts against the circuit.
+    const amount = minorToProviderNumber(input.amountMinor, { nonNegative: true });
     return this.resilience.run(DEP, async () => {
       const res = await fetch(`${this.cfg.baseUrl ?? 'https://api.razorpay.com'}/v1/orders`, {
         method: 'POST',
@@ -25,7 +28,7 @@ export class RazorpayGateway implements PaymentGateway {
           authorization: 'Basic ' + Buffer.from(`${this.cfg.keyId}:${this.cfg.keySecret}`).toString('base64'),
         },
         // Razorpay amounts are in the smallest currency unit (paise) — our bigint minor units map 1:1.
-        body: JSON.stringify({ amount: Number(input.amountMinor), currency: input.currencyCode, receipt: input.receipt, notes: input.notes ?? {} }),
+        body: JSON.stringify({ amount, currency: input.currencyCode, receipt: input.receipt, notes: input.notes ?? {} }),
       });
       if (!res.ok) throw new InfraError('RAZORPAY_ORDER_FAILED', `Razorpay order create failed (${res.status})`, { status: res.status });
       const body = (await res.json()) as { id: string };
@@ -40,6 +43,7 @@ export class RazorpayGateway implements PaymentGateway {
    * UNPROVEN in Razorpay test mode on this Mac (no keys) — owed in the wave report §8, with the webhook payload's shape.
    */
   async refund(input: RefundInput): Promise<RefundResult> {
+    const amount = minorToProviderNumber(input.amountMinor, { nonNegative: true });   // FOLLOW-4 M-1, before the call
     return this.resilience.run(DEP, async () => {
       const res = await fetch(`${this.cfg.baseUrl ?? 'https://api.razorpay.com'}/v1/payments/${encodeURIComponent(input.gatewayPaymentId)}/refund`, {
         method: 'POST',
@@ -47,7 +51,7 @@ export class RazorpayGateway implements PaymentGateway {
           'content-type': 'application/json',
           authorization: 'Basic ' + Buffer.from(`${this.cfg.keyId}:${this.cfg.keySecret}`).toString('base64'),
         },
-        body: JSON.stringify({ amount: Number(input.amountMinor), receipt: input.receipt.slice(0, 40), notes: input.notes ?? {} }),
+        body: JSON.stringify({ amount, receipt: input.receipt.slice(0, 40), notes: input.notes ?? {} }),
       });
       if (!res.ok) throw new InfraError('RAZORPAY_REFUND_FAILED', `Razorpay refund failed (${res.status})`, { status: res.status });
       const body = (await res.json()) as { id: string; status?: string };

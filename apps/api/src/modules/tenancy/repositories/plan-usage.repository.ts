@@ -1,21 +1,30 @@
 // modules/tenancy/repositories/plan-usage.repository.ts · the readings behind W118's meters
 // (PC-56 TENANT-4d-1). Every query is tenant-scoped in its own predicate as well as by RLS.
 //
+// PC-56 FOLLOW-4 T-1: the reads used to run on `PgPoolProvider.replica(0)` with NO app.tenant_id. In production that pool is
+// kv_app, user_tenant_roles / subscriptions / usage_counters / tenant_settings are FORCE-RLS, and current_tenant_id() was NULL — so
+// every meter read 0 and no plan was ever found (W118 said "not measured" for everyone). They now run through
+// `replica.forTenant(tenantId)`: the tenant's shard replica, in a read-only tx with app.tenant_id set. Screens only — the seat GATE
+// was always correct (it reads inside the write's own TxContext) and still refuses only with plan_limit_enforcement ON.
+//
 // STOCKS ARE COUNTED LIVE, FLOWS COME FROM `usage_counters`. See domain/plan-usage.ts: a stock accumulated
 // into a monthly counter drifts the moment one is removed, and the drift is invisible on the screen.
-import { Injectable } from '@nestjs/common';
-import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
+import { Inject, Injectable } from '@nestjs/common';
+import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
 import { TxContext } from '../../../core/database/unit-of-work';
 import { STAFF_SEAT_ROLES } from '../domain/plan-usage';
 
 @Injectable()
 export class PlanUsageRepository {
-  constructor(private readonly pools: PgPoolProvider) {}
+  constructor(@Inject(READ_REPLICA) private readonly replica: ReadReplicaProvider) {}
+
+  /** The tenant's replica executor, app.tenant_id set (FOLLOW-4 T-1). */
+  private db(tenantId: string) { return this.replica.forTenant(tenantId); }
 
   /** The tenant's live member count: distinct PEOPLE with a live role in this tenant. Counted from the
    *  roster itself, so removing a member lowers the meter — which a monthly counter could never do. */
   async memberCount(tenantId: string): Promise<number> {
-    const r = await this.pools.replica(0).query<{ n: string }>(
+    const r = await this.db(tenantId).query<{ n: string }>(
       `SELECT count(DISTINCT utr.user_id)::text AS n
          FROM user_tenant_roles utr
         WHERE utr.tenant_id = $1 AND utr.deleted_at IS NULL AND utr.is_active = true`,
@@ -37,7 +46,7 @@ export class PlanUsageRepository {
   /** Staff seats: people holding a role the product sells as a SEAT (domain/plan-usage's registry, because
    *  `roles` has no column for it). A person holding two staff roles is ONE seat. */
   async staffSeatCount(tenantId: string): Promise<number> {
-    const r = await this.pools.replica(0).query<{ n: string }>(
+    const r = await this.db(tenantId).query<{ n: string }>(
       `SELECT count(DISTINCT utr.user_id)::text AS n
          FROM user_tenant_roles utr
          JOIN roles r ON r.id = utr.role_id
@@ -50,7 +59,7 @@ export class PlanUsageRepository {
   /** The limits the tenant's CURRENT plan defines, by limit code. A metric with no row here is unpriced —
    *  which the meter reports as `not_measured`, never as unlimited headroom. */
   async planLimits(tenantId: string): Promise<{ planId: string | null; planName: string | null; planVersion: number | null; status: string | null; limits: Record<string, number> }> {
-    const r = await this.pools.replica(0).query<{ plan_id: string; plan_name: string; version: number; status: string; limit_code: string | null; limit_value: string | null }>(
+    const r = await this.db(tenantId).query<{ plan_id: string; plan_name: string; version: number; status: string; limit_code: string | null; limit_value: string | null }>(
       `SELECT p.id::text AS plan_id, p.default_name AS plan_name, p.version, s.status::text AS status,
               pl.limit_code, pl.limit_value::text AS limit_value
          FROM subscriptions s
@@ -86,7 +95,7 @@ export class PlanUsageRepository {
 
   /** Monthly FLOW counters for this tenant (the only thing `usage_counters` models honestly). */
   async flowCounters(tenantId: string): Promise<Record<string, number>> {
-    const r = await this.pools.replica(0).query<{ metric_code: string; used_value: string }>(
+    const r = await this.db(tenantId).query<{ metric_code: string; used_value: string }>(
       `SELECT metric_code, used_value::text AS used_value FROM usage_counters
         WHERE tenant_id = $1 AND period = date_trunc('month', now())::date`, [tenantId]);
     const out: Record<string, number> = {};
@@ -98,7 +107,7 @@ export class PlanUsageRepository {
    *  is a real history rather than a stored series nobody maintains — and it can only ever be as good as the
    *  roster, which is the point: no separate copy to drift. */
   async memberHistory(tenantId: string, months = 6): Promise<Array<{ month: string; value: number }>> {
-    const r = await this.pools.replica(0).query<{ month: string; value: string }>(
+    const r = await this.db(tenantId).query<{ month: string; value: string }>(
       `WITH months AS (
          SELECT to_char(d, 'YYYY-MM') AS month, (date_trunc('month', d) + interval '1 month') AS upto
            FROM generate_series(date_trunc('month', now()) - ($2::int - 1) * interval '1 month',
@@ -113,15 +122,17 @@ export class PlanUsageRepository {
 
   /** The tenant's alert threshold (0145's setting), raw — the domain decides what a malformed value means. */
   async alertThresholdSetting(tenantId: string): Promise<unknown | null> {
-    const r = await this.pools.replica(0).query(
+    const r = await this.db(tenantId).query(
       `SELECT value FROM tenant_settings WHERE tenant_id=$1 AND key='plans.usage_alert_threshold_pct'`, [tenantId]);
     return r.rows[0] ? r.rows[0].value : null;
   }
 
   /** W115's cards: the plans a tenant may actually choose — public, active, and for their country (or
-   *  country-agnostic). Newest version of each code wins, because a price change is a new version row. */
-  async choosablePlans(countryCode: string): Promise<Array<{ code: string; version: number; name: string; monthlyPriceMinor: string; annualPriceMinor: string; currencyCode: string; isPublic: boolean; isActive: boolean; countryCode: string | null; limits: Record<string, number> }>> {
-    const r = await this.pools.replica(0).query<any>(
+   *  country-agnostic). Newest version of each code wins, because a price change is a new version row.
+   *  `plans` / `plan_limits` carry no RLS, so the rows are the same for every tenant; the caller's tenant only routes the read
+   *  to its shard's replica (FOLLOW-4 T-1 — no raw pool left in this file). */
+  async choosablePlans(tenantId: string, countryCode: string): Promise<Array<{ code: string; version: number; name: string; monthlyPriceMinor: string; annualPriceMinor: string; currencyCode: string; isPublic: boolean; isActive: boolean; countryCode: string | null; limits: Record<string, number> }>> {
+    const r = await this.db(tenantId).query<any>(
       `SELECT DISTINCT ON (p.code) p.code, p.version, p.default_name AS name,
               p.monthly_price_minor::text AS monthly_price_minor, p.annual_price_minor::text AS annual_price_minor,
               p.currency_code, p.is_public, p.is_active, p.country_code,

@@ -90,10 +90,11 @@ describe('tenant-guard allow-list', () => {
   });
   it('the true positives left in place are marked with a follow item', () => {
     const tp = ALLOW.filter((e) => /TRUE POSITIVE/.test(e.reason));
+    // FOLLOW-4 T-1: plan-usage was fixed and left the list; settlement-cycle stays, STOPPED by the money rule (survey_follow4.md §1)
     assert.deepEqual(tp.flatMap((e) => e.files).sort(), [
       'apps/api/src/modules/payments/repositories/settlement-cycle.repository.ts',
-      'apps/api/src/modules/tenancy/repositories/plan-usage.repository.ts',
     ]);
+    assert.ok(!ALLOW.flatMap((e) => e.files).includes('apps/api/src/modules/tenancy/repositories/plan-usage.repository.ts'));
     for (const e of tp) assert.match(e.follow, /^FOLLOW-4 /);
   });
   it('globs match as a path suffix at a / boundary', () => {

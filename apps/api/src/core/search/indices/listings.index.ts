@@ -3,6 +3,7 @@
 // created_at for keyset sort. Money stays as a STRING (bigint minor units never become JS floats — Law 2);
 // price_sort is a numeric copy used ONLY for ordering, derived safely from the same minor-unit integer.
 import { IndexDef, KV_ANALYSIS } from './index-def';
+import { minorToProviderNumber } from '../../../shared/utils/money';
 
 export const LISTINGS_INDEX: IndexDef = {
   logical: 'listings',
@@ -41,7 +42,9 @@ export const LISTINGS_INDEX: IndexDef = {
       tenant_id: String(row.tenant_id),
       title: row.title ?? '',
       price_minor: String(row.price_minor),
-      price_sort: Number.isFinite(Number(row.price_minor)) ? Number(row.price_minor) : 0,
+      // FOLLOW-4 M-1: checked. price_minor is `bigint NOT NULL CHECK (> 0)`, so every real row converts exactly; a value that
+      // could not (fractional, negative, > 2^53−1, non-numeric) is refused by name instead of becoming a wrong or 0 sort key.
+      price_sort: minorToProviderNumber(row.price_minor, { nonNegative: true }),
       currency_code: row.currency_code,
       unit_code: row.unit_code,
       quantity_available: row.quantity_available != null ? Number(row.quantity_available) : 0,

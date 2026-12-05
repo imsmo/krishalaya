@@ -25,8 +25,10 @@ tester.run('no-float-money', rule, {
     { filename: F, options: opts, code: `const r = ratio * 0.5; const minorUnits = 1.5;` },                            // 'minorUnits' does not END in Minor
     { filename: F, options: opts, code: `const o = { amountMinor: '1999' }; function f(totalMinor = 0n) { return totalMinor; }` },
     { filename: F, options: opts, code: `Number.isSafeInteger(n); Number.isFinite(x);` },
-    // ALLOW-LIST: the provider edge and the forged provider body
-    { filename: '/repo/apps/api/src/modules/payments/gateway/razorpay.gateway.ts', options: opts, code: `JSON.stringify({ amount: Number(input.amountMinor) });` },
+    // ALLOW-LIST: the refusal message and the forged provider body (FOLLOW-4 M-1 took the provider edges OFF the list)
+    { filename: '/repo/apps/api/src/modules/education/domain/royalty-split.ts', options: opts, code: `const m = \`bad gross \${Number(grossMinor)}\`;` },
+    // FOLLOW-4 M-1: the checked helper is how an edge converts now — not a money-name Number() call, so not flagged
+    { filename: '/repo/apps/api/src/modules/payments/gateway/razorpay.gateway.ts', options: opts, code: `JSON.stringify({ amount: minorToProviderNumber(input.amountMinor, { nonNegative: true }) });` },
     { filename: '/repo/apps/api/src/modules/payments/__tests__/store3c-capture-due.spec.ts', options: opts, code: `const b = { amount: Number(p.amountMinor) };` },
   ],
   invalid: [
@@ -48,6 +50,11 @@ tester.run('no-float-money', rule, {
     // a near-miss of an allow-listed file is not allowed
     { filename: '/repo/apps/api/src/modules/payments/gateway/razorpay.gateway2.ts', options: opts, code: `JSON.stringify({ amount: Number(input.amountMinor) });`, errors: [{ messageId: 'toFloat' }] },
     { filename: '/repo/apps/api/src/modules/payments/gateway/razorpay.gateway.ts', code: `Number(input.amountMinor);`, errors: [{ messageId: 'toFloat' }] },   // no options: nothing allowed
+    // FOLLOW-4 M-1: the four provider-edge files are covered again WITH the real allow-list — an unchecked Number() there is an error
+    { filename: '/repo/apps/api/src/modules/payments/gateway/razorpay.gateway.ts', options: opts, code: `JSON.stringify({ amount: Number(input.amountMinor) });`, errors: [{ messageId: 'toFloat' }] },
+    { filename: '/repo/apps/api/src/modules/payments/gateway/razorpayx.gateway.ts', options: opts, code: `({ amount: Number(input.amountMinor) });`, errors: [{ messageId: 'toFloat' }] },
+    { filename: '/repo/apps/api/src/modules/payments/services/payment.service.ts', options: opts, code: `({ amount: Number(p.amountMinor) });`, errors: [{ messageId: 'toFloat' }] },
+    { filename: '/repo/apps/api/src/core/search/indices/listings.index.ts', options: opts, code: `({ price_sort: Number(row.price_minor) });`, errors: [{ messageId: 'toFloat' }] },
     { filename: '/repo/x/y.ts', options: [{ allow: [{ files: ['x/**'] }] }], code: `const a = 1;`, errors: [{ messageId: 'noReason' }] },
   ],
 });
@@ -60,14 +67,11 @@ describe('no-float-money allow-list', () => {
       for (const f of e.files) assert.doesNotMatch(f, /\*/, `allow-list entries are named files, not globs: ${f}`);
     }
   });
-  it('the source (non-spec) entries are exactly the provider edge, the search sort key and the refusal message', () => {
+  it('the source (non-spec) entries are exactly the refusal message (FOLLOW-4 M-1 removed the provider edges and the sort key)', () => {
     const src = ALLOW.flatMap((e) => e.files).filter((f) => !/__tests__|\.spec\.ts$/.test(f)).sort();
     assert.deepEqual(src, [
-      'apps/api/src/core/search/indices/listings.index.ts',
       'apps/api/src/modules/education/domain/royalty-split.ts',
-      'apps/api/src/modules/payments/gateway/razorpay.gateway.ts',
-      'apps/api/src/modules/payments/gateway/razorpayx.gateway.ts',
-      'apps/api/src/modules/payments/services/payment.service.ts',
     ]);
+    assert.ok(!ALLOW.some((e) => /M-1/.test(e.follow ?? '')), 'no entry still waits on FOLLOW-4 M-1');
   });
 });

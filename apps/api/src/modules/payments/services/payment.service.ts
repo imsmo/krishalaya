@@ -34,6 +34,7 @@ import { OrderRepository } from '../../orders/repositories/order.repository';
 import { OrderNotFoundError, OrderNotAwaitingPaymentError } from '../../orders/domain/orders.errors';
 import { SaasInvoiceService } from '../../tenancy/services/saas-invoice.service';
 import { FlagsService } from '../../../core/feature-flags/flags.service';
+import { minorToProviderNumber } from '../../../shared/utils/money';
 
 export interface PaymentActor { userId: string; canModerate: boolean; }
 
@@ -326,7 +327,7 @@ export class PaymentService {
     const body = JSON.stringify({
       id: `evt_dev_${paymentId}`, event: 'payment.captured', tenant_id: tenantId,
       order_id: p.gatewayOrderId, payment_id: `dev_${paymentId}`,
-      amount: Number(p.amountMinor), currency: p.currencyCode, method: 'dev_sandbox',
+      amount: minorToProviderNumber(p.amountMinor, { nonNegative: true }), currency: p.currencyCode, method: 'dev_sandbox',   // FOLLOW-4 M-1
     });
     await this.handleWebhook('sandbox', body, gateway.sign(body));
     return this.getById(tenantId, actor, paymentId);

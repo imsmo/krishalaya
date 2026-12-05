@@ -28,5 +28,7 @@ export const ErrorCodes = {
   BANNED_IN_REGION: 'BANNED_IN_REGION',
   WRONG_STORE: 'WRONG_STORE',
   STOREFRONT_CART_OFF: 'STOREFRONT_CART_OFF',
+  // PC-56 FOLLOW-4 M-1 · a minor-unit amount that cannot be handed to a provider as an exact JSON integer (shared/utils/money.ts)
+  MINOR_UNITS_UNSAFE: 'MINOR_UNITS_UNSAFE',
 } as const;
 export type ErrorCode = typeof ErrorCodes[keyof typeof ErrorCodes];

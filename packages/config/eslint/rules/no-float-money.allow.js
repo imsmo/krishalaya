@@ -1,25 +1,14 @@
 // packages/config/eslint/rules/no-float-money.allow.js · PC-56 FOLLOW-3 G-1 — THE no-float-money ALLOW-LIST.
 //
-// Each entry is a file where a minor-unit amount becomes a JS number ON PURPOSE, and says why. Every value converted here is an
-// integer number of paise far below 2^53 (₹90 lakh crore), so the double is exact — but nothing CHECKS that today, which is what the
-// `follow` item owns (one checked `minorToJsonNumber()` that refuses a non-safe-integer instead of rounding it).
+// Each entry is a file where a minor-unit amount becomes a JS number ON PURPOSE, and says why.
+//
+// PC-56 FOLLOW-4 M-1: the provider edges (razorpay.gateway, razorpayx.gateway, payment.service's sandbox body, listings.index's
+// price_sort) are NO LONGER here. They convert through the one checked helper, `minorToProviderNumber()` in
+// apps/api/src/shared/utils/money.ts, which refuses (MINOR_UNITS_UNSAFE) a fractional, negative, non-numeric or > 2^53−1 amount
+// instead of rounding it — so the rule covers those files again, and any new unchecked Number(x_minor) in them is an error.
 'use strict';
 
 module.exports = [
-  {
-    files: [
-      'apps/api/src/modules/payments/gateway/razorpay.gateway.ts',
-      'apps/api/src/modules/payments/gateway/razorpayx.gateway.ts',
-      'apps/api/src/modules/payments/services/payment.service.ts',
-    ],
-    reason: 'Provider contract: Razorpay / RazorpayX take `amount` as a JSON INTEGER of paise, so the bigint is serialised as a number at the HTTP edge (payment.service: the dev-sandbox order mirrors that body). No arithmetic is done on the number.',
-    follow: 'FOLLOW-4 M-1 (a checked minorToJsonNumber at the edge)',
-  },
-  {
-    files: ['apps/api/src/core/search/indices/listings.index.ts'],
-    reason: 'OpenSearch `price_sort` is a numeric sort key (the display price stays the string price_minor in the same document). Exact for any real paise value.',
-    follow: 'FOLLOW-4 M-1',
-  },
   {
     files: ['apps/api/src/modules/education/domain/royalty-split.ts'],
     reason: 'Refusal path only: a gross that is not a positive bigint is REFUSED, and Number() only prints the bad value into the 422 message. No amount is computed from it.',

@@ -33,6 +33,6 @@ export class PlanUsageController {
    *  a new version and an old tenant keeps the row they signed. */
   @Get('plans') @RequirePermissions('tenant.settings')
   plans(@CurrentContext() ctx: RequestContext, @Query('country') country?: string) {
-    return this.usage.choosablePlans(country || 'IN').then((data) => ({ data }));
+    return this.usage.choosablePlans(ctx.tenantId, country || 'IN').then((data) => ({ data }));
   }
 }

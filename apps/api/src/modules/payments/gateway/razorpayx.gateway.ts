@@ -5,6 +5,7 @@
 // idempotency key). A definitive PSP rejection is returned as status:'failed' (safe to reverse).
 import { ResilienceService } from '../../../core/resilience/resilience.service';
 import { InfraError } from '../../../shared/errors/app-error';
+import { minorToProviderNumber } from '../../../shared/utils/money';
 import { PayoutGateway, CreatePayoutInput, CreatePayoutResult } from './payout-gateway.port';
 
 const DEP = 'razorpayx';
@@ -16,6 +17,9 @@ export class RazorpayXGateway implements PayoutGateway {
   constructor(private readonly cfg: RazorpayXConfig, private readonly resilience: ResilienceService) {}
 
   async createPayout(input: CreatePayoutInput): Promise<CreatePayoutResult> {
+    // FOLLOW-4 M-1: checked BEFORE resilience.run. A refusal throws inside the executor's tx, so the payout stays as it was
+    // (nothing sent, nothing reversed) — never a 400 'failed' from the PSP for an amount we should not have sent.
+    const amount = minorToProviderNumber(input.amountMinor, { nonNegative: true });
     return this.resilience.run(DEP, async () => {
       const res = await fetch(`${this.cfg.baseUrl ?? 'https://api.razorpay.com'}/v1/payouts`, {
         method: 'POST',
@@ -26,7 +30,7 @@ export class RazorpayXGateway implements PayoutGateway {
         },
         body: JSON.stringify({
           account_number: this.cfg.accountNumber, fund_account_id: input.fundAccountRef,
-          amount: Number(input.amountMinor), currency: input.currencyCode, mode: 'IMPS',
+          amount, currency: input.currencyCode, mode: 'IMPS',
           purpose: input.purpose ?? 'payout', queue_if_low_balance: true,
           reference_id: input.idempotencyKey,
         }),

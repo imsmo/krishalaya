@@ -114,11 +114,8 @@ module.exports = [
 
   // ---- TRUE POSITIVES recorded, not fixed (FOLLOW-3 notes §G-1) --------------------------------------------------------------
   {
-    files: [
-      'apps/api/src/modules/payments/repositories/settlement-cycle.repository.ts',
-      'apps/api/src/modules/tenancy/repositories/plan-usage.repository.ts',
-    ],
-    reason: 'TRUE POSITIVE, NOT FIXED: these read FORCE-RLS tenant tables (settlement_cycles, user_tenant_roles, usage_counters …) on this.pools.replica(0) with NO app.tenant_id, so current_tenant_id() is NULL and RLS returns no rows to kv_app — the reads are empty, not leaky. The fix (replica.forTenant(tenantId)) changes what the settlement-cycle and plan-meter paths see, which is a behaviour change on a money-adjacent path; recorded for the lead.',
+    files: ['apps/api/src/modules/payments/repositories/settlement-cycle.repository.ts'],
+    reason: 'TRUE POSITIVE, STOPPED BY RULE (FOLLOW-4 T-1, survey_follow4.md §1): getById and sellersInPeriod still read FORCE-RLS settlement_cycles / settlement_lines on this.pools.replica(0) with NO app.tenant_id, so kv_app sees 0 rows. Today that makes POST /settlements/:id/generate answer 404 and no cycle ever issues statements. Fixing them would START ISSUING SETTLEMENT STATEMENTS (settlement_lines linked, cycles closed) where none are issued today, so they wait for the founder (Law 9). The other six reads of this file moved to replica.forTenant in FOLLOW-4; plan-usage.repository left this list entirely.',
     follow: 'FOLLOW-4 T-1',
   },
 

@@ -128,8 +128,8 @@ export class PlanUsageService {
   }
 
   /** W115's three cards: the plans this country may actually choose, newest version of each. */
-  async choosablePlans(countryCode: string) {
-    return this.repo.choosablePlans((countryCode || 'IN').toUpperCase());
+  async choosablePlans(tenantId: string, countryCode: string) {
+    return this.repo.choosablePlans(tenantId, (countryCode || 'IN').toUpperCase());
   }
 
   /** Convenience for callers outside a transaction (the console's own pre-check, so the UI can withhold an
