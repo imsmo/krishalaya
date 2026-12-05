@@ -20,9 +20,9 @@ export function generateMetadata(): Metadata {
 
 export default async function LegalPagesPage(props: { searchParams: Promise<{ error?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
-  const viewer = adminUserId();
+  const viewer = await adminUserId();
 
   let rows: PageListRow[] = []; let notice: string | undefined;
   try {

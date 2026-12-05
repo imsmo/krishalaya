@@ -25,8 +25,8 @@ import {
 import { submitDisclosureAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('esg.form.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('esg.form.title'), robots: { index: false, follow: false } };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,8 +37,8 @@ export default async function EsgDisclosureFormPage(
   const searchParams = await props.searchParams;
   if (!env.featureEsg) notFound();
   await requireSession(NEW_DISCLOSURE_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const id = typeof searchParams.id === 'string' && UUID.test(searchParams.id) ? searchParams.id : null;
   const failed = typeof searchParams.error === 'string' ? searchParams.error.split(',').filter((x) => /^[A-Za-z_]{2,40}$/.test(x)) : [];

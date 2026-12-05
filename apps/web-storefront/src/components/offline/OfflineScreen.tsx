@@ -34,8 +34,8 @@ export interface OfflineScreenProps {
   searchParams?: SP;
 }
 
-export function OfflineScreen({ chrome, orgName, offlineReads, searchParams = {} }: OfflineScreenProps) {
-  const t = getTranslator();
+export async function OfflineScreen({ chrome, orgName, offlineReads, searchParams = {} }: OfflineScreenProps) {
+  const t = await getTranslator();
   const form = offlineFormState(searchParams.form);
   const org = orgName ?? '';
   const keep = chrome.kind === 'tenant'
@@ -119,8 +119,8 @@ export function OfflineScreen({ chrome, orgName, offlineReads, searchParams = {}
 }
 
 /** W3127–W3130 — the offline form chain is DECOR: there is no act to complete, so each state prints the refusal and the live act. */
-function OfflineFormChain({ chrome, state }: { chrome: AccountChrome; state: 'error' | 'review' | 'success' | 'failure' }) {
-  const t = getTranslator();
+async function OfflineFormChain({ chrome, state }: { chrome: AccountChrome; state: 'error' | 'review' | 'success' | 'failure' }) {
+  const t = await getTranslator();
   const live = chrome.kind === 'tenant' ? `/${chrome.slug}/search` : '/search';
   return (
     <section className="kv-state" data-kv-offline-form={state} aria-labelledby="kv-off-form">

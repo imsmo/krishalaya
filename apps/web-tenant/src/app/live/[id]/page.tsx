@@ -25,8 +25,8 @@ import { registerAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('live.host.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('live.host.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LiveHostPage(
@@ -35,8 +35,8 @@ export default async function LiveHostPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(`/live/${params.id}`);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const now = new Date();
   const registered = searchParams.registered === '1';
   const regError = typeof searchParams.error === 'string' ? searchParams.error : null;

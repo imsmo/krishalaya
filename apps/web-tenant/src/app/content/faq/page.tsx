@@ -28,8 +28,8 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('faq.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('faq.title'), robots: { index: false, follow: false } };
 }
 
 const str = (v: string | string[] | undefined) => (typeof v === 'string' && v.trim().length > 0 ? v.trim() : null);
@@ -39,8 +39,8 @@ export default async function FaqPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(FAQ_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const filters = { topic: str(searchParams.topic), state: str(searchParams.state) };
   let idx: CmsFaqIndex | null = null;
   let state: PagesPageState | null = null;

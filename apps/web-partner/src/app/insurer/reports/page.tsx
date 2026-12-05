@@ -14,8 +14,8 @@ import { chain2State } from '../../../features/partner2/refusals';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner2.reports.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner2.reports.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InsurerReportsPage(
@@ -23,7 +23,7 @@ export default async function InsurerReportsPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator();
+  const t = await getTranslator();
   await insurerGate();
   const form = chain2State('reports_form', searchParams);
   if (form) return <InsurerChain t={t} chain="reports_form" state={form} mailbox={await partnersMailbox()} />;

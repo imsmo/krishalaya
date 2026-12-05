@@ -7,8 +7,8 @@ import type { WhatsAppRefusal } from '@krishalaya/sdk-js';
 import { getTranslator } from '../lib/i18n';
 import { ownerKey, refusalsFor, refusedKey } from '../features/comms/broadcasts';
 
-export function WhatsAppRefusals({ all, codes, headingKey = 'wa.refused.heading' }: { all: readonly WhatsAppRefusal[]; codes: readonly string[]; headingKey?: string }) {
-  const t = getTranslator();
+export async function WhatsAppRefusals({ all, codes, headingKey = 'wa.refused.heading' }: { all: readonly WhatsAppRefusal[]; codes: readonly string[]; headingKey?: string }) {
+  const t = await getTranslator();
   const rows = refusalsFor(all, codes);
   if (rows.length === 0) return null;
   return (

@@ -18,14 +18,14 @@ import { ALERTS, asFired, asRules, parseDone, parseFailure, parseFormError, uuid
 import { confirmChangeAction, createRuleAction, proposeChangeAction, withdrawChangeAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('ops5.alerts.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('ops5.alerts.title'), robots: { index: false, follow: false } }; }
 type SP = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export default async function AlertRulesPage(props: { searchParams?: Promise<SP> }) {
   const searchParams = await props.searchParams;
   await requireSession(ALERTS.rules);
-  const t = getTranslator();
+  const t = await getTranslator();
   const act = chain5State('alert_act', searchParams);
   const ruleParam = uuidParam(one(searchParams?.rule));
   if (act === 'success') return <Ops5Chain t={t} chain="alert_act" state="success" page={ALERTS.rules}><ChangeDoneNote t={t} done={parseDone(searchParams?.done)} /></Ops5Chain>;

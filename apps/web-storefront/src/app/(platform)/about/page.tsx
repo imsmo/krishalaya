@@ -11,8 +11,8 @@ import { AboutScreen } from '../../../components/sweep/AboutScreen';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('about.title'), description: t.t('about.visionNote') };
 }
 

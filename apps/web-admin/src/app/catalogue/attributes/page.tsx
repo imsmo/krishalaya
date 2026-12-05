@@ -36,7 +36,7 @@ export default async function AttributesPage(
   props: { searchParams: Promise<{ q?: string; dataType?: string; withUnit?: string; ok?: string; error?: string; why?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   const dataType = (DATA_TYPES as readonly string[]).includes(searchParams.dataType ?? '') ? searchParams.dataType : undefined;

@@ -51,7 +51,7 @@ export default async function Farmer360Page(
   props: { searchParams: Promise<{ q?: string; u?: string; ok?: string; error?: string; receipt?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let results: Identity[] = []; let profile: Profile | undefined; let notice: string | undefined; let assemblyError: string | undefined;

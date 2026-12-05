@@ -44,9 +44,9 @@ const ERR = new Set(['weight', 'sameWeight', 'reason', 'dryRun', 'dryRunArithmet
 
 export default async function RiskRulesPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
-  const viewer = adminUserId();
+  const viewer = await adminUserId();
 
   let b: Board | undefined; let notice: string | undefined;
   try { b = (await adminGet<Board>('trust/risk/rules')).data; }

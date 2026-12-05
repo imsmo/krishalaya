@@ -21,7 +21,7 @@ import {
 import { recordBmcReadingAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('ops3.bmc.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('ops3.bmc.title'), robots: { index: false, follow: false } }; }
 
 type SP = Record<string, string | string[] | undefined>;
 const status = (e: unknown): number | 'failed' => (e instanceof SdkError ? e.status : 'failed');
@@ -29,7 +29,7 @@ const status = (e: unknown): number | 'failed' => (e instanceof SdkError ? e.sta
 export default async function BmcPage(props: { searchParams?: Promise<SP> }) {
   const searchParams = await props.searchParams;
   await requireSession(BMC);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const unit = parseUnit(searchParams?.unit);
   const back = unit ? `${BMC}?unit=${unit}` : BMC;
   const act = chain3State('bmc_act', searchParams);

@@ -20,14 +20,14 @@ import { AuditEntryCard } from '../../../people/ambassadors/AuditEntryCard';
 import { inviteAction } from '../team-actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swc.inviteChain.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swc.inviteChain.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InviteStaffPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(TEAM_INVITE_HREF);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const step = mutateStep(searchParams.step);
   let ov: TeamOverview | null = null; let board: DeskBoard | null = null; let state: string | null = null;
   if (step === 'confirm') {

@@ -19,13 +19,13 @@ import { AsOf } from '../../../../components/AsOf';
 import { asOfLabels } from '../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.slots.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.slots.title'), robots: { index: false, follow: false } }; }
 
 export default async function SlotsPage(props: { searchParams: Promise<{ cursor?: string; seller?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession(SLOTS_HREF);
-  const t = getTranslator(); const lang = getLang();
-  const canManage = tenantHasPerm('logistics.manage');
+  const t = await getTranslator(); const lang = await getLang();
+  const canManage = await tenantHasPerm('logistics.manage');
   let desk: SlotDesk | null = null; let state: string | null = null;
   try { desk = await tenantClient().pickupSlots.desk({ cursor: searchParams.cursor, limit: 50 }); }
   catch (e) { state = swePageState(e instanceof SdkError ? e.status : undefined, true); }

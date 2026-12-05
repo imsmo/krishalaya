@@ -20,8 +20,8 @@ import { ESG_HREF, REPORT_HREF, exportHref } from '../../../../../features/esg/e
 import { mintEsgDownloadLinkAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dairy.export.title.queued'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dairy.export.title.queued'), robots: { index: false, follow: false } };
 }
 
 export default async function EsgExportJobPage(
@@ -32,8 +32,8 @@ export default async function EsgExportJobPage(
   if (!env.featureEsg) notFound();
   const id = params.id;
   await requireSession(exportHref(id));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : null);
 
   let job: ExportJob | null = null;

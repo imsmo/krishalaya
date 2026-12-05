@@ -27,16 +27,16 @@ import type { PlanUsageView, ChoosablePlanRow } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('pu.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('pu.title'), robots: { index: false, follow: false } };
 }
 
 export default async function PlanPage(props: { searchParams: Promise<{ error?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/plan');
-  const t = getTranslator();
-  const lang = getLang();
-  const canView = tenantHasPerm('tenant.settings');
+  const t = await getTranslator();
+  const lang = await getLang();
+  const canView = await tenantHasPerm('tenant.settings');
   const now = new Date();
 
   if (!canView) {

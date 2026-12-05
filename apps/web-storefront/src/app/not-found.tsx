@@ -8,11 +8,11 @@ import { getLang } from '../lib/i18n';
 import { BoundaryProvider } from '../components/sweep/BoundaryContext';
 import { BoundaryView } from '../components/sweep/BoundaryView';
 
-export default function NotFound() {
+export default async function NotFound() {
   return (
     // PC-56 STORE-1b: the root layout no longer wraps pages in <main> (each route group does), so the 404 carries its own landmark
     <main className="kv-container" id="main">
-      <BoundaryProvider store={null} lang={getLang()}>
+      <BoundaryProvider store={null} lang={await getLang()}>
         <BoundaryView kind="not_found" />
       </BoundaryProvider>
     </main>

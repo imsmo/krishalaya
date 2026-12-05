@@ -53,7 +53,7 @@ const failHref = (c: Ctx, f: Failure, step: 'phone' | 'code' | '2fa'): string =>
 export async function requestCodeAction(formData: FormData): Promise<void> {
   const c = ctxOf(formData);
   const typed = String(formData.get('phone') ?? '').trim().slice(0, 32);
-  writePendingLogin({ typed });                                     // the field keeps what was typed — on every outcome below
+  await writePendingLogin({ typed });                                     // the field keeps what was typed — on every outcome below
   const tenant = await resolveStorefrontTenant(c.routeSlug);
   if (!tenant.ok) go(c, { step: 'phone', err: tenant.kind === 'unavailable' ? 'unavailable' : 'tenant' });
   if (!tenant.ok) return;
@@ -66,7 +66,7 @@ export async function requestCodeAction(formData: FormData): Promise<void> {
   try {
     const r = await publicClient(tenant.slug).auth.requestOtp(check.e164, c.idem);
     const at = nowSec();
-    writePendingLogin({ typed, phone: check.e164, sentAt: at, ttlSec: r.ttlSec, resendAt: at + Math.max(0, r.resendInSec) });
+    await writePendingLogin({ typed, phone: check.e164, sentAt: at, ttlSec: r.ttlSec, resendAt: at + Math.max(0, r.resendInSec) });
     href = loginHref(c.base, { step: 'code', next: c.next });
   } catch (e) {
     href = failHref(c, classifyRequestFailure(e), 'phone');
@@ -77,7 +77,7 @@ export async function requestCodeAction(formData: FormData): Promise<void> {
 /** W322 "Resend" — a fresh code (the API's cooldown is the gate; the old code dies the moment the new one is born). */
 export async function resendCodeAction(formData: FormData): Promise<void> {
   const c = ctxOf(formData);
-  const pending = readPendingLogin();
+  const pending = await readPendingLogin();
   if (!pending?.phone) go(c, { step: 'phone', err: 'start_again' });
   const tenant = await resolveStorefrontTenant(c.routeSlug);
   if (!tenant.ok) go(c, { step: 'code', err: tenant.kind === 'unavailable' ? 'unavailable' : 'tenant' });
@@ -86,7 +86,7 @@ export async function resendCodeAction(formData: FormData): Promise<void> {
   try {
     const r = await publicClient(tenant.slug).auth.requestOtp(pending.phone, c.idem);
     const at = nowSec();
-    writePendingLogin({ typed: pending.typed, phone: pending.phone, sentAt: at, ttlSec: r.ttlSec, resendAt: at + Math.max(0, r.resendInSec) });
+    await writePendingLogin({ typed: pending.typed, phone: pending.phone, sentAt: at, ttlSec: r.ttlSec, resendAt: at + Math.max(0, r.resendInSec) });
     href = loginHref(c.base, { step: 'code', next: c.next, sent: true });
   } catch (e) {
     href = failHref(c, classifyRequestFailure(e), 'code');
@@ -97,9 +97,9 @@ export async function resendCodeAction(formData: FormData): Promise<void> {
 /** "wrong number?" — back to the phone step, the typed number still in the field. */
 export async function resetLoginAction(formData: FormData): Promise<void> {
   const c = ctxOf(formData);
-  const pending = readPendingLogin();
-  clearLoginFlow();
-  if (pending) writePendingLogin({ typed: pending.typed });
+  const pending = await readPendingLogin();
+  await clearLoginFlow();
+  if (pending) await writePendingLogin({ typed: pending.typed });
   go(c, { step: 'phone' });
 }
 
@@ -109,21 +109,21 @@ async function finish(c: Ctx, tokens: AuthTokens, tenantId: string, slug: string
     grantCustomer: (accessToken) => tokenClient(accessToken, slug).onboarding.selectRole('customer', randomUUID()),
     refresh: (refreshToken, tid) => publicClient(slug).auth.refresh(refreshToken, tid),
   });
-  setSession(r.tokens, tenantId);
-  clearLoginFlow();
+  await setSession(r.tokens, tenantId);
+  await clearLoginFlow();
   const done = loginHref(c.base, { step: 'done', next: c.next, buy: r.buyer });
   // HOTFIX-8 · D1 (c): a different person on this device → the done page is reached through the clear route (the header on its 303)
-  return settleOwnerAtSignIn(r.tokens.accessToken) ? clearSiteHref(done) : done;
+  return await settleOwnerAtSignIn(r.tokens.accessToken) ? clearSiteHref(done) : done;
 }
 
 /** W322 "Verify". */
 export async function verifyCodeAction(formData: FormData): Promise<void> {
   const c = ctxOf(formData);
-  const pending = readPendingLogin();
+  const pending = await readPendingLogin();
   const code = String(formData.get('code') ?? '').replace(/\s/g, '').slice(0, 8);
   if (!pending?.phone) go(c, { step: 'phone', err: 'start_again' });
   if (!pending?.phone) return;
-  writePendingLogin({ ...pending, code: /^\d{1,8}$/.test(code) ? code : undefined });   // digits stay on any refusal
+  await writePendingLogin({ ...pending, code: /^\d{1,8}$/.test(code) ? code : undefined });   // digits stay on any refusal
   if (!/^\d{4,8}$/.test(code)) go(c, { step: 'code', err: 'code_format' });
   const tenant = await resolveStorefrontTenant(c.routeSlug);
   if (!tenant.ok) go(c, { step: 'code', err: tenant.kind === 'unavailable' ? 'unavailable' : 'tenant' });
@@ -135,7 +135,7 @@ export async function verifyCodeAction(formData: FormData): Promise<void> {
   } catch (e) {
     const f = classifyVerifyFailure(e);
     if (f.err === 'two_factor' && 'challengeToken' in f && f.challengeToken) {
-      writePendingTwoFactor(f.challengeToken, f.challengeSec ?? 300);
+      await writePendingTwoFactor(f.challengeToken, f.challengeSec ?? 300);
       href = loginHref(c.base, { step: '2fa', next: c.next });
     } else {
       href = failHref(c, f as Failure, 'code');
@@ -147,7 +147,7 @@ export async function verifyCodeAction(formData: FormData): Promise<void> {
 /** The second factor (D5): a 6-digit authenticator code or one recovery code. */
 export async function verifyTwoFactorAction(formData: FormData): Promise<void> {
   const c = ctxOf(formData);
-  const challenge = readPendingTwoFactor();
+  const challenge = await readPendingTwoFactor();
   if (!challenge || challenge.until <= nowSec()) go(c, { step: 'phone', err: 'challenge_expired' });
   const code = String(formData.get('totp') ?? '').replace(/\s/g, '');
   const recovery = String(formData.get('recovery') ?? '').trim();
@@ -170,12 +170,12 @@ export async function verifyTwoFactorAction(formData: FormData): Promise<void> {
 
 /** Sign out: revoke the session SERVER-SIDE (B6 — a copied refresh token dies with it), then drop every cookie. */
 export async function logoutAction(): Promise<void> {
-  if (getSessionToken()) {
+  if (await getSessionToken()) {
     try { await serverClient().auth.logout(); } catch { /* the API is unreachable: the cookies still go — never trap a person signed in */ }
   }
-  clearSession();
-  clearLoginFlow();
+  await clearSession();
+  await clearLoginFlow();
   // HOTFIX-8 · D1 (c): every sign-out clears this device's caches and storage — the redirect passes the armed clear route, then home
-  armClearSiteData();
+  await armClearSiteData();
   redirect(clearSiteHref('/'));
 }

@@ -43,7 +43,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ action: 
   if (spec.auth === 'ticket') {
     if (!isTicket(input.ticket)) return json(401, { code: 'AUTH_TICKET_INVALID' });
   } else {
-    bearer = getAdminToken();
+    bearer = await getAdminToken();
     if (!bearer) return json(401, { code: 'UNAUTHENTICATED' });
     if (action === 'step-up') body = { response: input.response };   // `next` stays here; admin-api never sees it
   }
@@ -54,7 +54,7 @@ export async function POST(req: NextRequest, props: { params: Promise<{ action: 
   if (spec.mints) {
     const session = sessionFrom(f);
     if (!session) return json(f.status >= 400 ? f.status : 502, browserBody(f.status >= 400 ? f : { status: 502, body: {} }));
-    setAdminSession(session.token, session.maxAgeSec);
+    await setAdminSession(session.token, session.maxAgeSec);
     return json(200, { data: { redirect: action === 'step-up' ? safeNext(input.next) : '/dashboard' } });
   }
   return json(f.status, browserBody(f));

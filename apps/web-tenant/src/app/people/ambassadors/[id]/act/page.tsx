@@ -30,8 +30,8 @@ import { StaleDiffChip } from '../../../../../components/StaleDiffChip';
 import { staleLabels } from '../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('amb.actTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('amb.actTitle'), robots: { index: false, follow: false } };
 }
 const AUDIT_ACTION = { suspend: 'ambassador.suspended', reinstate: 'ambassador.reinstated', payout: 'ambassador.payout_run.prepared', message: 'ambassador.messaged' } as const;
 const MIN_MESSAGE = 3; const MAX_MESSAGE = 500;
@@ -43,8 +43,8 @@ export default async function AmbassadorActPage(
   const params = await props.params;
   const base = `${detailHref(params.id)}/act`;
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const act = isAmbAct(searchParams.act) ? searchParams.act : 'suspend';
   const step = mutateStep(searchParams.step);
   const reason = (searchParams.reason ?? '').trim().slice(0, MAX_REASON + 50);

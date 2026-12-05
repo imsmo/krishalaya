@@ -7,7 +7,7 @@ import { env } from './env';
 import { getAccessToken } from './partner-auth';
 
 export function partnerClient(): KrishalayaClient {
-  return createClient({ baseUrl: env.serverApiUrl, getToken: () => getAccessToken(), userAgent: 'kv-web-partner', timeoutMs: 8000 });
+  return createClient({ baseUrl: env.serverApiUrl, getToken: async () => await getAccessToken(), userAgent: 'kv-web-partner', timeoutMs: 8000 });
 }
 export function anonClient(): KrishalayaClient {
   return createClient({ baseUrl: env.serverApiUrl, userAgent: 'kv-web-partner', timeoutMs: 8000 });

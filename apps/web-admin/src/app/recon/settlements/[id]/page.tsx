@@ -48,7 +48,7 @@ interface Detail {
 
 export default async function SettlementStatementPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let d: Detail | null = null; let notice: string | undefined;

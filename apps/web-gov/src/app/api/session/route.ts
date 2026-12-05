@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   const form = await req.formData();
   if (form.get('_action') === 'logout') {
     await govClient().gov.auth.logout().catch(() => undefined);
-    clearSession();
+    await clearSession();
   }
   return to(req, '/login');
 }
@@ -26,19 +26,19 @@ export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams;
   const clear = q.get('clear');
   if (clear) {
-    clearSession();
+    await clearSession();
     return to(req, (CLEAR_CODES as readonly string[]).includes(clear) ? `/login?act=failure&error=${clear}` : '/login');
   }
   if (q.get('refresh') === '1') {
-    const refreshToken = getRefreshToken();
+    const refreshToken = await getRefreshToken();
     if (refreshToken) {
       try {
         const tk = await anonClient().gov.auth.refresh(refreshToken);
-        setSession(tk.accessToken, tk.refreshToken, tk.expiresInSec);
+        await setSession(tk.accessToken, tk.refreshToken, tk.expiresInSec);
         return to(req, safeNext(q.get('next')));
       } catch { /* refused: ended, removed, expired — fall through */ }
     }
-    clearSession();
+    await clearSession();
     return to(req, '/login?act=failure&error=SESSION_ENDED');
   }
   return to(req, '/login');

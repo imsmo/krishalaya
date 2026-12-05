@@ -8,9 +8,9 @@ import { formatNumber } from '@krishalaya/i18n';
 import { getTranslator, getLang } from '../lib/i18n';
 import { REVIEW_BODY_MAX } from '../features/store5a/review';
 
-export function ReviewFields({ dims, values }: { dims: ReadonlyArray<Pick<LookupValue, 'code' | 'name'>> | null; values: { stars: number | null; subRatings: Record<string, number>; body: string } }) {
-  const t = getTranslator();
-  const lang = getLang();
+export async function ReviewFields({ dims, values }: { dims: ReadonlyArray<Pick<LookupValue, 'code' | 'name'>> | null; values: { stars: number | null; subRatings: Record<string, number>; body: string } }) {
+  const t = await getTranslator();
+  const lang = await getLang();
   const stars = (name: string, legend: string, current: number | null, required: boolean, withNone: boolean, id: string) => (
     <fieldset className="kv-stars" data-kv-stars={name}>
       <legend className="kv-field__label" id={id}>{legend}</legend>

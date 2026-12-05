@@ -29,8 +29,8 @@ import { saveInstructorFormAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('form.profile.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('form.profile.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InstructorFormPage(
@@ -39,7 +39,7 @@ export default async function InstructorFormPage(
   const searchParams = await props.searchParams;
   const PATH = PROFILE_FORM_PATH;
   await requireSession(PATH);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const form = instructorForm(typeof searchParams.form === 'string' ? searchParams.form : undefined);
   const FORM = form === 'profile' ? PROFILE_FORM : CREDENTIAL_FORM;

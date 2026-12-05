@@ -20,7 +20,7 @@ export function generateMetadata(): Metadata {
 }
 
 export default async function ReconOverviewPage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let data: ReconOverview | undefined;

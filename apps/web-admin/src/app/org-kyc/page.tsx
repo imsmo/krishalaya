@@ -18,7 +18,7 @@ const STATUSES = ['pending', 'verified', 'rejected', 'expired'] as const;
 
 export default async function OrgKycQueuePage(props: { searchParams: Promise<{ status?: string; awaiting?: string }> }) {
   const sp = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const status = (STATUSES as readonly string[]).includes(sp.status ?? '') ? sp.status! : 'pending';
   const awaiting = sp.awaiting === 'request' || sp.awaiting === 'approval' ? sp.awaiting : undefined;

@@ -9,7 +9,7 @@ import { NEW_PAGE_HREF } from '../../../../features/pages/pages';
 import { PageFormScreen } from '../../../../components/PageFormScreen';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('form.page.title.pages'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('form.page.title.pages'), robots: { index: false, follow: false } }; }
 
 export default async function NewPagePage(
   props: { searchParams: Promise<Record<string, string | string[] | undefined>> }

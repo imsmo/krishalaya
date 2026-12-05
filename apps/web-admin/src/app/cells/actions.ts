@@ -34,7 +34,7 @@ const opt = (fd: FormData, k: string) => (fd.has(k) ? String(fd.get(k) ?? '') : 
 
 /* ---- cells ---- */
 export async function createCellAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   let body;
   try {
     body = buildCreateCell({
@@ -51,7 +51,7 @@ export async function createCellAction(formData: FormData): Promise<void> {
 }
 
 export async function updateCellAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/cells');
   let body;
@@ -68,7 +68,7 @@ export async function updateCellAction(formData: FormData): Promise<void> {
 }
 
 export async function setCellStatusAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   const fromRaw = str(formData, 'from').trim();
   if (!id || !isNodeStatus(fromRaw)) redirect('/cells');
@@ -82,7 +82,7 @@ export async function setCellStatusAction(formData: FormData): Promise<void> {
 }
 
 export async function setCellDefaultAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/cells');
   const isDefault = str(formData, 'isDefault') === 'true';
@@ -96,7 +96,7 @@ export async function setCellDefaultAction(formData: FormData): Promise<void> {
 }
 
 export async function setResidencyLockAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/cells');
   const locked = str(formData, 'residencyLocked') === 'true';
@@ -111,7 +111,7 @@ export async function setResidencyLockAction(formData: FormData): Promise<void> 
 
 /* ---- shards ---- */
 export async function createShardAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   let body;
   try {
     body = buildCreateShard({
@@ -127,7 +127,7 @@ export async function createShardAction(formData: FormData): Promise<void> {
 }
 
 export async function updateShardAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/cells/shards');
   let body;
@@ -140,7 +140,7 @@ export async function updateShardAction(formData: FormData): Promise<void> {
 }
 
 export async function setShardStatusAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   const fromRaw = str(formData, 'from').trim();
   if (!id || !isNodeStatus(fromRaw)) redirect('/cells/shards');
@@ -155,7 +155,7 @@ export async function setShardStatusAction(formData: FormData): Promise<void> {
 
 /* ---- placements (tenant ↔ cell/shard) ---- */
 export async function placeTenantAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   let body;
   try {
     body = buildPlace({
@@ -170,7 +170,7 @@ export async function placeTenantAction(formData: FormData): Promise<void> {
 }
 
 export async function moveTenantAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const tenantId = str(formData, 'tenantId').trim();
   if (!tenantId) redirect('/cells/placements');
   let body;
@@ -183,7 +183,7 @@ export async function moveTenantAction(formData: FormData): Promise<void> {
 }
 
 export async function removePlacementAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const tenantId = str(formData, 'tenantId').trim();
   if (!tenantId) redirect('/cells/placements');
   let body;
@@ -209,7 +209,7 @@ export async function removePlacementAction(formData: FormData): Promise<void> {
 
 /** Propose a cell change (the maker half). */
 export async function proposeCellChangeAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const action = String(formData.get('action') ?? '').trim();
   const reason = String(formData.get('reason') ?? '');
@@ -253,7 +253,7 @@ export async function proposeCellChangeAction(formData: FormData): Promise<void>
 
 /** Propose a shard change. W031: "Weight/status changes need `cells.write` + checker; they shift the placement hash." */
 export async function proposeShardChangeAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const action = String(formData.get('action') ?? '').trim();
   const reason = String(formData.get('reason') ?? '');
@@ -290,7 +290,7 @@ export async function proposeShardChangeAction(formData: FormData): Promise<void
 
 /** Apply an approved change — the checker half, on `cells.approve`. NO BODY. */
 export async function applyProposalAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/cells/changes');
   try {
@@ -306,7 +306,7 @@ export async function applyProposalAction(formData: FormData): Promise<void> {
 }
 
 export async function rejectProposalAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const note = String(formData.get('note') ?? '');
   if (!id) redirect('/cells/changes');
@@ -323,7 +323,7 @@ export async function rejectProposalAction(formData: FormData): Promise<void> {
 /** Mark a proposal stale. The server refuses unless it genuinely IS stale, so this cannot be used to bury a colleague's
  *  change — that would be Reject, which demands a reason. */
 export async function staleProposalAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/cells/changes');
   try {
@@ -338,7 +338,7 @@ export async function staleProposalAction(formData: FormData): Promise<void> {
 /** Reconcile the denormalised placement counts against `tenant_placements`. The capacity guard reads the denormalised
  *  number and nothing has ever compared it with the truth — ADMIN-6's cached-balance finding, one table over. */
 export async function runCountCheckAction(): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   try {
     await adminPost('cells/capacity/count-check', { body: {} });
   } catch (e) {
@@ -359,7 +359,7 @@ export async function runCountCheckAction(): Promise<void> {
 // cloud credentials, which is the one thing that screen states it must not be.
 
 export async function addPlanStepAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const action = String(formData.get('action') ?? '').trim();
   const cellId = String(formData.get('cellId') ?? '').trim();
   const targetCode = String(formData.get('targetCode') ?? '').trim();
@@ -405,7 +405,7 @@ export async function addPlanStepAction(formData: FormData): Promise<void> {
  *  log — a country whose data-protection profile is drafted rather than ratified cannot receive a cell, because the
  *  residency lock would be enforcing a rule nobody has signed off. */
 export async function startProvisioningAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const targetCode = String(formData.get('targetCode') ?? '').trim();
   const countryCode = String(formData.get('countryCode') ?? '').trim();
   if (!/^[a-z][a-z0-9-]{1,39}$/.test(targetCode)) redirect('/cells/provisioning?error=code');
@@ -419,7 +419,7 @@ export async function startProvisioningAction(formData: FormData): Promise<void>
 /** Record the smoke result. **A FAILED SMOKE KEEPS THE CELL CLOSED** — W038's own failure state, and
  *  `ck_cpr_open_needs_smoke` makes it a database fact rather than a screen's promise. */
 export async function recordSmokeAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const outcome = String(formData.get('outcome') ?? '').trim();
   if (!id) redirect('/cells/provisioning');
@@ -440,7 +440,7 @@ export async function recordSmokeAction(formData: FormData): Promise<void> {
  *  and coercing an unread value to 0 would turn every outage into a clean preflight. The domain reports null as UNKNOWN
  *  and an unknown blocks. */
 export async function runPreflightAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/cells/migrations');
 
@@ -463,7 +463,7 @@ export async function runPreflightAction(formData: FormData): Promise<void> {
 /** The checker on a move. The server refuses a maker who approves their own job — this action does not re-check it,
  *  because a second copy of the rule in the console is a second place it can drift. */
 export async function approveMigrationAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/cells/migrations');
   try { await adminPost(`cells/migrations/${enc(id)}/approve`, { body: {} }); }
@@ -475,7 +475,7 @@ export async function approveMigrationAction(formData: FormData): Promise<void> 
 /** Advance one state. Money crosses as MINOR-UNIT STRINGS (Law 2) and is never parsed to a number here — a ledger sum
  *  read through `Number` is a verify that can pass on a one-paisa difference in a large figure. */
 export async function advanceMigrationAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   const to = str(formData, 'to').trim();
   if (!id) redirect('/cells/migrations');

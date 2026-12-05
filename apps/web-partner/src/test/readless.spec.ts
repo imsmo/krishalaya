@@ -52,10 +52,10 @@ describe('PC-56 PARTNER-5b · the readlessness ban set finds NOTHING on the thre
     expect(code).toMatch(/await requirePartner\(\);/);
     expect(code).toMatch(/await lenderGate\(\);/);
     expect(code).toMatch(/state=\{await lenderSwitches\(\)\}/);
-    expect(code).toMatch(/const t = getTranslator\(\);/);
+    expect(code).toMatch(/const t = await getTranslator\(\);/);
     expect(code).toMatch(/chain5State\('/);
     // every awaited call is one of the three named
-    expect([...new Set([...code.matchAll(/await\s+([A-Za-z_$][\w$.]*)\s*\(/g)].map((m) => m[1]))].sort()).toEqual(['lenderGate', 'lenderSwitches', 'requirePartner']);
+    expect([...new Set([...code.matchAll(/await\s+([A-Za-z_$][\w$.]*)\s*\(/g)].map((m) => m[1]))].sort()).toEqual(['getTranslator', 'lenderGate', 'lenderSwitches', 'requirePartner']);   // ASYNC-1: getTranslator is now awaited (it reads the language cookie)
     // the imports: session, i18n, the lender gate + switches, the partner5 views / chain / registry / figures — nothing else
     const from = [...code.matchAll(/from '([^']+)'/g)].map((m) => m[1].replace(/^(\.\.\/)+/, ''));
     for (const f of from) expect([rel, f, /^(next|lib\/session|lib\/i18n|lib\/lender|components\/partner5\/\w+|features\/partner5\/(refusals|figures))$/.test(f)]).toEqual([rel, f, true]);
@@ -100,9 +100,9 @@ describe('PC-56 PARTNER-6a · the ban set finds NOTHING on W261, and fires on bo
     expect(code).toMatch(/await requirePartner\(\);/);
     expect(code).toMatch(/await insurerGate\(\);/);
     expect(code).toMatch(/state=\{await insurerSwitches\(\)\}/);
-    expect(code).toMatch(/const t = getTranslator\(\);/);
+    expect(code).toMatch(/const t = await getTranslator\(\);/);
     expect(code).toMatch(/chain6State\('settlement_detail_act'/);
-    expect([...new Set([...code.matchAll(/await\s+([A-Za-z_$][\w$.]*)\s*\(/g)].map((m) => m[1]))].sort()).toEqual(['insurerGate', 'insurerSwitches', 'requirePartner']);
+    expect([...new Set([...code.matchAll(/await\s+([A-Za-z_$][\w$.]*)\s*\(/g)].map((m) => m[1]))].sort()).toEqual(['getTranslator', 'insurerGate', 'insurerSwitches', 'requirePartner']);   // ASYNC-1: getTranslator is now awaited
     const from = [...code.matchAll(/from '([^']+)'/g)].map((m) => m[1].replace(/^(\.\.\/)+/, ''));
     for (const f of from) expect([f, /^(next|lib\/session|lib\/i18n|lib\/insurer|components\/partner6\/\w+|features\/partner6\/(refusals|figures))$/.test(f)]).toEqual([f, true]);
     expect(/api-client|@krishalaya\/sdk-js|partners-mailbox|partnerClient|anonClient|insurerFailure/.test(code)).toBe(false);
@@ -140,12 +140,12 @@ describe('PC-56 PARTNER-6b · the ban set finds NOTHING on W213 and W224, and fi
     expect(code).toMatch(/await requirePartner\(\);/);
     expect(code).toMatch(/await lenderGate\(\);/);
     expect(code).toMatch(/state=\{await lenderSwitches\(\)\}/);
-    expect(code).toMatch(/const t = getTranslator\(\);/);
+    expect(code).toMatch(/const t = await getTranslator\(\);/);
     const at = (s: string) => code.indexOf(s);
     expect(at(`chain6State('${first}'`)).toBeGreaterThan(at('await lenderGate();'));
     expect(at(`chain6State('${second}'`)).toBeGreaterThan(at(`chain6State('${first}'`));
     expect(at('await lenderSwitches()')).toBeGreaterThan(at(`chain6State('${second}'`));
-    expect([...new Set([...code.matchAll(/await\s+([A-Za-z_$][\w$.]*)\s*\(/g)].map((m) => m[1]))].sort()).toEqual(['lenderGate', 'lenderSwitches', 'partnersMailbox', 'requirePartner']);
+    expect([...new Set([...code.matchAll(/await\s+([A-Za-z_$][\w$.]*)\s*\(/g)].map((m) => m[1]))].sort()).toEqual(['getTranslator', 'lenderGate', 'lenderSwitches', 'partnersMailbox', 'requirePartner']);   // ASYNC-1: getTranslator is now awaited
     const from = [...code.matchAll(/from '([^']+)'/g)].map((m) => m[1].replace(/^(\.\.\/)+/, ''));
     for (const f of from) expect([rel, f, /^(next|lib\/session|lib\/i18n|lib\/lender|lib\/partners-mailbox|components\/partner6\/\w+|features\/partner6\/refusals)$/.test(f)]).toEqual([rel, f, true]);
     expect(/api-client|@krishalaya\/sdk-js|partnerClient|anonClient|lenderFailure/.test(code)).toBe(false);
@@ -185,16 +185,17 @@ describe('PC-56 PARTNER-6c · the ban set finds NOTHING on W270, W271 and the la
     expect(code.length).toBeGreaterThan(400);
     expect([rel, readlessFires(rel)]).toEqual([rel, []]);
   });
-  it.each([[NOTIFICATIONS_PAGE6, ['notifications_act']], [PREFS_PAGE6, ['notification_form', 'notification_act']]] as const)('%s: the calls it makes, BY NAME, chain states FIRST — nothing from lib/api-client or the SDK', (rel, chains) => {
+  // ASYNC-1: each page's awaited names are listed per page — both now await getTranslator; preferences also awaits getLanguageDef (both read the language cookie).
+  it.each([[NOTIFICATIONS_PAGE6, ['notifications_act'], ['getTranslator', 'partnerConsoleSwitch', 'requirePartner']], [PREFS_PAGE6, ['notification_form', 'notification_act'], ['getLanguageDef', 'getTranslator', 'partnerConsoleSwitch', 'requirePartner']]] as const)('%s: the calls it makes, BY NAME, chain states FIRST — nothing from lib/api-client or the SDK', (rel, chains, awaited) => {
     const code = readCode(rel);
     const at = (s: string) => code.indexOf(s);
     expect(code).toMatch(/await requirePartner\(\);/);
-    expect(code).toMatch(/const t = getTranslator\(\);/);
+    expect(code).toMatch(/const t = await getTranslator\(\);/);
     expect(code).toMatch(/state=\{await partnerConsoleSwitch\(\)\}/);
     let prev = at('await requirePartner();');
     for (const c of chains) { expect([c, at(`chain6State('${c}'`) > prev]).toEqual([c, true]); prev = at(`chain6State('${c}'`); }
     expect(at('await partnerConsoleSwitch()')).toBeGreaterThan(prev);
-    expect([...new Set([...code.matchAll(/await\s+([A-Za-z_$][\w$.]*)\s*\(/g)].map((m) => m[1]))].sort()).toEqual(['partnerConsoleSwitch', 'requirePartner']);
+    expect([...new Set([...code.matchAll(/await\s+([A-Za-z_$][\w$.]*)\s*\(/g)].map((m) => m[1]))].sort()).toEqual([...awaited]);
     const from = [...code.matchAll(/from '([^']+)'/g)].map((m) => m[1].replace(/^(\.\.\/)+/, ''));
     for (const f of from) expect([rel, f, /^(next|lib\/session|lib\/i18n|lib\/console-flag|components\/partner6\/\w+|features\/partner6\/(refusals|language)|\.\/actions)$/.test(f)]).toEqual([rel, f, true]);
     expect(/api-client|@krishalaya\/sdk-js|partners-mailbox|partnerClient|anonClient|lenderGate|insurerGate|partner\.me\(/.test(code)).toBe(false);

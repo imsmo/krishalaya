@@ -27,7 +27,7 @@ const str = (fd: FormData, k: string) => String(fd.get(k) ?? '');
 
 /* ---- authorities ---- */
 export async function createAuthorityAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const built = buildCreateAuthority({ defaultName: str(formData, 'defaultName'), level: str(formData, 'level'), regionId: str(formData, 'regionId'), reason: str(formData, 'reason') });
   if (!built.ok) redirect(`/schemes-registry?error=${built.error}`);
   let id: string | undefined;
@@ -38,7 +38,7 @@ export async function createAuthorityAction(formData: FormData): Promise<void> {
 }
 
 export async function updateAuthorityAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/schemes-registry');
   const built = buildUpdateAuthority({ defaultName: str(formData, 'defaultName'), level: str(formData, 'level'), regionId: str(formData, 'regionId'), reason: str(formData, 'reason') });
@@ -51,7 +51,7 @@ export async function updateAuthorityAction(formData: FormData): Promise<void> {
 
 /* ---- schemes ---- */
 export async function createSchemeAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const built = buildCreateScheme({
     code: str(formData, 'code'), defaultName: str(formData, 'defaultName'), authorityId: str(formData, 'authorityId'), categoryId: str(formData, 'categoryId'),
     benefitSummary: str(formData, 'benefitSummary'), eligibilityRules: str(formData, 'eligibilityRules'),
@@ -68,7 +68,7 @@ export async function createSchemeAction(formData: FormData): Promise<void> {
 }
 
 export async function updateMetaAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/schemes-registry/schemes');
   const built = buildUpdateMeta({ defaultName: str(formData, 'defaultName'), authorityId: str(formData, 'authorityId'), categoryId: str(formData, 'categoryId'), sourceUrl: str(formData, 'sourceUrl'), reason: str(formData, 'reason') });
@@ -80,7 +80,7 @@ export async function updateMetaAction(formData: FormData): Promise<void> {
 }
 
 export async function updateRulesAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/schemes-registry/schemes');
   const built = buildUpdateRules({ benefitSummary: str(formData, 'benefitSummary'), eligibilityRules: str(formData, 'eligibilityRules'), requiredDocTypeIds: str(formData, 'requiredDocTypeIds'), applicableRegionIds: str(formData, 'applicableRegionIds'), processingFeeMinor: str(formData, 'processingFeeMinor'), reason: str(formData, 'reason') });
@@ -92,7 +92,7 @@ export async function updateRulesAction(formData: FormData): Promise<void> {
 }
 
 export async function setWindowAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/schemes-registry/schemes');
   const built = buildSetWindow({ opens: str(formData, 'opens'), closes: str(formData, 'closes'), season: str(formData, 'season'), reason: str(formData, 'reason') });
@@ -104,7 +104,7 @@ export async function setWindowAction(formData: FormData): Promise<void> {
 }
 
 export async function setSchemeActiveAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/schemes-registry/schemes');
   const built = buildSetActive({ isActive: str(formData, 'isActive'), reason: str(formData, 'reason') });
@@ -134,7 +134,7 @@ function versionErrorKey(e: unknown): string {
 }
 
 export async function saveDraftAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/schemes-registry/schemes');
   const built = buildSaveDraft({
@@ -158,7 +158,7 @@ export async function saveDraftAction(formData: FormData): Promise<void> {
  *  422 sentence — the "did you mean landholding_max_acres?" suggestion — is shown VERBATIM, because a mapped
  *  generic string would throw away exactly the words the operator needs. Results travel as counts in the query. */
 export async function dryRunRulesAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/schemes-registry/schemes');
   const raw = str(formData, 'eligibilityRules').trim();
@@ -174,7 +174,7 @@ export async function dryRunRulesAction(formData: FormData): Promise<void> {
 }
 
 export async function publishVersionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   const versionId = str(formData, 'versionId').trim();
   if (!id || !versionId) redirect('/schemes-registry/schemes');
@@ -190,7 +190,7 @@ export async function publishVersionAction(formData: FormData): Promise<void> {
 }
 
 export async function discardDraftAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   const versionId = str(formData, 'versionId').trim();
   if (!id || !versionId) redirect('/schemes-registry/schemes');
@@ -204,7 +204,7 @@ export async function discardDraftAction(formData: FormData): Promise<void> {
 
 /* ---- DELTA-018: which government portal an authority files through ---- */
 export async function mapPortalAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/schemes-registry');
   const built = buildMapPortal({ providerCode: str(formData, 'providerCode'), externalId: str(formData, 'externalId'), endpointLabel: str(formData, 'endpointLabel'), reason: str(formData, 'reason') });
@@ -216,7 +216,7 @@ export async function mapPortalAction(formData: FormData): Promise<void> {
 }
 
 export async function unmapPortalAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   const providerCode = str(formData, 'providerCode').trim();
   if (!id) redirect('/schemes-registry');
@@ -238,7 +238,7 @@ export async function unmapPortalAction(formData: FormData): Promise<void> {
    next request sends.                                                                                            */
 
 export async function unmaskApplicantAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/schemes-registry/applications');
   const built = buildUnmask({ reason: str(formData, 'reason') });

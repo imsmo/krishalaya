@@ -16,8 +16,8 @@ export function messagesState(flags: { communication?: boolean } | null | undefi
   return flags.communication === true ? 'on' : 'off';
 }
 
-export function StoreContactScreen({ chrome, name, messages, platformOrigin }: { chrome: AccountChrome; name: string; messages: MessagesState; platformOrigin: string }) {
-  const t = getTranslator();
+export async function StoreContactScreen({ chrome, name, messages, platformOrigin }: { chrome: AccountChrome; name: string; messages: MessagesState; platformOrigin: string }) {
+  const t = await getTranslator();
   const home = chrome.kind === 'tenant' ? `/${encodeURIComponent(chrome.slug)}` : '/';
   return (
     <article className="kv-prose" data-kv-contact="store" data-kv-messages={messages}>

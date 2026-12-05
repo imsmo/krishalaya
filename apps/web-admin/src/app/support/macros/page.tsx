@@ -39,7 +39,7 @@ export default async function MacrosPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let items: MacroRow[] = []; let notice: string | undefined;

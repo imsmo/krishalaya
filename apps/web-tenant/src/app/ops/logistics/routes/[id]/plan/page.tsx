@@ -18,7 +18,7 @@ import { AsOf } from '../../../../../../components/AsOf';
 import { asOfLabels } from '../../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.run.planTitle'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.run.planTitle'), robots: { index: false, follow: false } }; }
 
 export default async function PlanRunPage(
   props: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }
@@ -28,7 +28,7 @@ export default async function PlanRunPage(
   const routeId = isUuid(params.id) ? params.id : '';
   const back = routeHref(params.id); const base = `${back}/plan`;
   await requireSession(base);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const step = chainStep(searchParams.step);
   let page: VillageRunPage | null = null; let cands: Array<{ shipmentId: string; awb: string | null; regionId: string; status: string; createdAt: string }> = []; let carriers: CarrierRow[] = [];
   let state: string | null = routeId ? null : 'notFound';
@@ -46,7 +46,7 @@ export default async function PlanRunPage(
   const err = (f: string) => refusals.filter((r) => r.field === f).map((r) => t.t(`swe.run.form.err.${r.code}`)).join(' ');
   const carried = planCarry(d);
   const runId = isUuid(searchParams.runId) ? searchParams.runId : null;
-  if (!tenantHasPerm('logistics.manage')) return <section><h1>{t.t('swe.run.planTitle')}</h1><div className="kv-card kv-card--notice" role="alert"><strong>{t.t('swe.state.restricted.title')}</strong><p>{t.t('swe.state.restricted.body')}</p></div></section>;
+  if (!await tenantHasPerm('logistics.manage')) return <section><h1>{t.t('swe.run.planTitle')}</h1><div className="kv-card kv-card--notice" role="alert"><strong>{t.t('swe.state.restricted.title')}</strong><p>{t.t('swe.state.restricted.body')}</p></div></section>;
   const dpFor = (regionId: string) => dps.filter((x) => x.regionId === regionId);
   return (
     <section>

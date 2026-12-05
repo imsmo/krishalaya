@@ -23,7 +23,7 @@ interface Holders { permission: string; known: boolean; direct: string[]; godMod
 
 export default async function PermissionHoldersPage(props: { params: Promise<{ code: string }> }) {
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let h: Holders | null = null; let notice: string | undefined;

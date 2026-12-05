@@ -20,7 +20,7 @@ export function generateMetadata(): Metadata {
 }
 
 export default async function ResidencyPage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let rows: ResidencyRow[] = []; let notice: string | undefined;

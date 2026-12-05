@@ -32,7 +32,7 @@ const str = (fd: FormData, k: string) => String(fd.get(k) ?? '');
 // route. Lifecycle moves are proposeTransitionAction → approveTransitionAction below (two people, the fairness gate re-read).
 
 export async function tuneThresholdAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/ai-models');
   let body;
@@ -58,7 +58,7 @@ export async function tuneThresholdAction(formData: FormData): Promise<void> {
 
 /** W085's "Schedule audit", run now. */
 export async function runAuditAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/ai-models');
   try {
@@ -76,7 +76,7 @@ export async function runAuditAction(formData: FormData): Promise<void> {
 /** The DPO's sign-off on the slice definitions — a different permission (`compliance.manage`) because deciding to measure
  *  accuracy by gender means deciding to process gender. */
 export async function approveSlicesAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const auditId = String(formData.get('auditId') ?? '').trim();
   const modelId = String(formData.get('modelId') ?? '').trim();
   if (!auditId) redirect('/ai-models/fairness');
@@ -92,7 +92,7 @@ export async function approveSlicesAction(formData: FormData): Promise<void> {
 
 /** Propose a transition — the maker half of the eleventh maker-checker site. */
 export async function proposeTransitionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const to = String(formData.get('to') ?? '').trim();
   const reason = String(formData.get('reason') ?? '');
@@ -121,7 +121,7 @@ export async function proposeTransitionAction(formData: FormData): Promise<void>
 
 /** Approve a transition — the checker half, and where the gate fires. NO BODY. */
 export async function approveTransitionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/ai-models');
   try {
@@ -135,7 +135,7 @@ export async function approveTransitionAction(formData: FormData): Promise<void>
 }
 
 export async function withdrawTransitionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/ai-models');
   try {
@@ -154,7 +154,7 @@ export async function withdrawTransitionAction(formData: FormData): Promise<void
 /** Take a case. Cases are single-owner so two officers cannot reach conflicting decisions on the same farmer's listing.
  *  Not step-up gated: claiming is reversible, and making the safe first step expensive is how a queue goes unworked. */
 export async function claimCaseAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/ai-models/review');
   try {
@@ -169,7 +169,7 @@ export async function claimCaseAction(formData: FormData): Promise<void> {
 /** Decide a case. Step-up gated: an accept on a fraud flag holds a farmer's listing off the market, and a reject releases
  *  a listing the model thought fraudulent — both are consequential for somebody outside this building. */
 export async function decideCaseAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const decision = String(formData.get('decision') ?? '').trim();
   const note = String(formData.get('note') ?? '');

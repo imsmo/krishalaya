@@ -142,25 +142,25 @@ const ARABIC_INDIC_DIGIT = /[٠-٩۰-۹]/;
 
 // ---- 1 · resolution ------------------------------------------------------------------------------------------------------
 describe('1 · the console resolves Arabic only from an explicit choice (founder Q1 "opt-in only")', () => {
-  it('the kvt_lang cookie `ar` (set by the picker or ?lang=ar) → ar, rtl', () => {
+  it('the kvt_lang cookie `ar` (set by the picker or ?lang=ar) → ar, rtl', async () => {
     as({ cookie: 'ar' });
-    expect(getLang()).toBe('ar');
-    expect(getLanguageDef()).toMatchObject({ code: 'ar', dir: 'rtl', intlLocale: 'ar-AE-u-nu-latn' });
+    expect(await getLang()).toBe('ar');
+    expect(await getLanguageDef()).toMatchObject({ code: 'ar', dir: 'rtl', intlLocale: 'ar-AE-u-nu-latn' });
   });
-  it('an Accept-Language `ar` browser with no cookie gets ENGLISH — never Arabic from a browser preference', () => {
+  it('an Accept-Language `ar` browser with no cookie gets ENGLISH — never Arabic from a browser preference', async () => {
     for (const accept of ['ar', 'ar-AE', 'ar-AE,ar;q=0.9,en;q=0.8']) {
       as({ accept });
-      expect(getLang()).toBe('en');
-      expect(getLanguageDef().dir).toBe('ltr');
+      expect(await getLang()).toBe('en');
+      expect((await getLanguageDef()).dir).toBe('ltr');
     }
   });
-  it('en / hi / gu resolve exactly as before, from the cookie and from Accept-Language', () => {
+  it('en / hi / gu resolve exactly as before, from the cookie and from Accept-Language', async () => {
     for (const code of ['en', 'hi', 'gu']) {
-      as({ cookie: code }); expect(getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
-      as({ accept: code }); expect(getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
+      as({ cookie: code }); expect(await getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
+      as({ accept: code }); expect(await getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
     }
-    as({}); expect(getLang()).toBe('en');
-    as({ cookie: 'bn' }); expect(getLang()).toBe('en'); // a coming-soon code is still refused
+    as({}); expect(await getLang()).toBe('en');
+    as({ cookie: 'bn' }); expect(await getLang()).toBe('en'); // a coming-soon code is still refused
   });
 });
 

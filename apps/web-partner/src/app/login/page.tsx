@@ -12,15 +12,15 @@ import { requestOtpAction, verifyOtpAction, chooseAction, twoFactorAction, start
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('login.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('login.title'), robots: { index: false, follow: false } };
 }
 
 const STEPS: readonly LoginStep[] = ['phone', 'verify', 'choose', '2fa'];
 
 export default async function LoginPage(props: { searchParams: Promise<{ step?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
-  const t = getTranslator();
+  const t = await getTranslator();
   const off = (await partnerConsoleSwitch()) === 'off';
   const asked = (STEPS as readonly string[]).includes(searchParams.step ?? '') ? (searchParams.step as LoginStep) : 'phone';
   let choices: Array<{ id: string; name: string }> = [];
@@ -28,7 +28,7 @@ export default async function LoginPage(props: { searchParams: Promise<{ step?: 
   return (
     <LoginSteps
       t={t}
-      lang={getLang()}
+      lang={await getLang()}
       step={off ? 'off' : asked}
       phoneMasked={maskPhone((await cookies()).get('kvp_pending_phone')?.value)}
       choices={choices}

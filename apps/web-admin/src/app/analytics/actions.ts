@@ -33,7 +33,7 @@ const asInstant = (d: string, endOfDay = false) =>
   new Date(`${d}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}Z`).toISOString();
 
 export async function runReportAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const metric = str(formData, 'metric');
   const bucket = str(formData, 'bucket') || 'day';
   const from = str(formData, 'from');
@@ -49,7 +49,7 @@ export async function runReportAction(formData: FormData): Promise<void> {
 }
 
 export async function saveReportAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const slug = str(formData, 'slug');
   const title = str(formData, 'title');
   const metric = str(formData, 'metric');
@@ -68,7 +68,7 @@ export async function saveReportAction(formData: FormData): Promise<void> {
 /** Archive, never delete: a schedule points at the slug by name, and the response names the schedules that will now
  *  fail — so the operator learns it here rather than when a board pack stops arriving. */
 export async function archiveSavedAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const slug = str(formData, 'slug');
   if (!slug) redirect('/analytics/reports');
   try {
@@ -84,7 +84,7 @@ export async function archiveSavedAction(formData: FormData): Promise<void> {
  * on this platform (ADMIN-10-Q1).
  */
 export async function exportReportAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const metric = str(formData, 'metric');
   const bucket = str(formData, 'bucket') || 'day';
   const from = str(formData, 'from');

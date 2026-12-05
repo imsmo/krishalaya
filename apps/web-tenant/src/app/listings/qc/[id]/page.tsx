@@ -21,8 +21,8 @@ import { qcApproveAction, qcRejectAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('qcr.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('qcr.title'), robots: { index: false, follow: false } };
 }
 
 const ERR = new Set(['selfreview', 'reason', 'raced', 'grant', 'failed']);
@@ -33,8 +33,8 @@ export default async function QcReviewPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(`/listings/qc/${params.id}`);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let d: QcReviewPayload;
   try { d = await tenantClient().listings.qcReview(params.id); }

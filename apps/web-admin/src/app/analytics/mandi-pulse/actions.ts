@@ -23,7 +23,7 @@ const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 const BACK = '/analytics/mandi-pulse/quarantine';
 
 export async function decidePriceAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id');
   const priceDate = str(formData, 'priceDate');
   const decision = str(formData, 'decision');

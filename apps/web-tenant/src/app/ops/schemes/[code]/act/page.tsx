@@ -24,8 +24,8 @@ import { StaleDiffChip } from '../../../../../components/StaleDiffChip';
 import { staleLabels } from '../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swb.scm.actTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swb.scm.actTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function SchemeActPage(
@@ -36,8 +36,8 @@ export default async function SchemeActPage(
   const code = isSchemeCode(params.code) ? params.code : '';
   const base = code ? `${schemeHref(code)}/act` : SCHEMES_DESK_HREF;
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = mutateStep(searchParams.step);
   const reason = (searchParams.reason ?? '').trim().slice(0, MAX_REASON + 50);
   const rs = reasonState(reason);

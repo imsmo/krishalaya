@@ -48,7 +48,7 @@ export default async function AiModelDetailPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let report: FairnessReport | undefined;

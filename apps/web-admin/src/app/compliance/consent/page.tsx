@@ -37,7 +37,7 @@ export default async function ConsentRegistryPage(
   props: { searchParams: Promise<{ purposeCode?: string; channel?: string; withdrawn?: string; cursor?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const channel = channelFilter(searchParams.channel);
   const purposeCode = searchParams.purposeCode?.trim() || undefined;

@@ -35,8 +35,8 @@ import { placeBidAction, toggleWatchAction } from './actions';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | undefined>;
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('auctions.detailTitle'), robots: { index: false, follow: true } };
 }
 
@@ -52,8 +52,8 @@ export default async function TenantAuctionPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const slug = params.tenantSlug;
   const id = params.id;
   const shell = await loadTenantShell(slug);
@@ -75,7 +75,7 @@ export default async function TenantAuctionPage(
 
   // a session of THIS organisation adds the viewer's own facts (their best bid, leading, won + the order); any other session reads anonymously
   const token = await resolveSessionToken();
-  const ownStore = !!token && shell.kind === 'ok' && getSessionTenant() === shell.tenant.tenantId;
+  const ownStore = !!token && shell.kind === 'ok' && await getSessionTenant() === shell.tenant.tenantId;
   let v: PublicAuction | null = null; let notFound = false;
   try { v = ownStore ? await serverClient(slug).storefront.auction(id, { withSession: true }) : await publicClient(slug).storefront.auction(id); }
   catch (e) { notFound = e instanceof SdkError && e.isNotFound; v = null; }

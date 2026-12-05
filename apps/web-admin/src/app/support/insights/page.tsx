@@ -36,7 +36,7 @@ interface AgentsView { window: { from: string; to: string }; agents: AgentRow[] 
 
 export default async function AgentInsightsPage(props: { searchParams: Promise<{ days?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   const days = /^\d{1,3}$/.test(searchParams.days ?? '') ? Math.min(Math.max(Number(searchParams.days), 1), 365) : DEFAULT_DAYS;

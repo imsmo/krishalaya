@@ -33,14 +33,14 @@ export const dynamic = 'force-dynamic';
 const FRESH_COUNT = 8;
 const TILES_MAX = 6;
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: { absolute: t.t('meta.platformTitle', { store: PLATFORM_BRAND.platformStoreName }) }, description: t.t('home.hero.lead') };
 }
 
 export default async function HomePage() {
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const api = publicClient();
   const [stats, feed, cats] = await Promise.all([
     loadResult<StorefrontStats>(() => api.storefront.stats()),

@@ -18,8 +18,8 @@ import { wrongConsole } from '../../features/partner2/figures';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner1.dash.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner1.dash.title'), robots: { index: false, follow: false } };
 }
 
 export default async function PartnerDashboard(
@@ -27,7 +27,7 @@ export default async function PartnerDashboard(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   // PC-56 PARTNER-2a (founder Q9): this is the LENDER's dashboard — an insurer organisation lands on its own (`/insurer/dashboard`)
   const me = await partnerClient().partner.me().catch(() => null);
   if (wrongConsole(me?.organisation?.kind, 'lender')) redirect('/insurer/dashboard');

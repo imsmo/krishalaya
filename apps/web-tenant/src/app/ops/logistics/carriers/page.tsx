@@ -19,15 +19,15 @@ import { AsOf } from '../../../../components/AsOf';
 import { asOfLabels } from '../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.carriers.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.carriers.title'), robots: { index: false, follow: false } }; }
 
 export default async function CarriersPage(
   props: { searchParams: Promise<{ kind?: string; cursor?: string; inactive?: string }> }
 ) {
   const searchParams = await props.searchParams;
   await requireSession(CARRIERS_HREF);
-  const t = getTranslator();
-  const canManage = tenantHasPerm('logistics.manage');
+  const t = await getTranslator();
+  const canManage = await tenantHasPerm('logistics.manage');
   const kind = isPartnerKind(searchParams.kind) ? searchParams.kind : undefined;
   let items: CarrierRow[] = []; let next: string | null = null; let onTime: Refused | null = null; let state: string | null = null;
   try {

@@ -27,8 +27,8 @@ import { ltrText } from '../../../features/rtl/span';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('order.listTitle'), robots: { index: false, follow: false } };
 }
 
@@ -41,8 +41,8 @@ export default async function TenantOrdersPage(
   const group = readGroup(searchParams.group);
   const cursor = typeof searchParams.cursor === 'string' ? searchParams.cursor.slice(0, 512) : undefined;
   await requireSession(ordersHref(slug, group));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const api = serverClient(slug);
 
   let counts: OrderGroupCounts | null = null;

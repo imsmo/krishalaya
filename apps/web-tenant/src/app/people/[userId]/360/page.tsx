@@ -30,15 +30,15 @@ import { landSummary, seasonLabel, yieldLabel, hasAnySource } from '../../../../
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('f360.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('f360.title'), robots: { index: false, follow: false } };
 }
 
 export default async function Farmer360Page(props: { params: Promise<{ userId: string }> }) {
   const params = await props.params;
   await requireSession(`/people/${params.userId}/360`);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let f: Farmer360 | null = null;
   let restricted = false;

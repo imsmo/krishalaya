@@ -38,7 +38,7 @@ interface Meta { digestMismatches: number; fetchLogging: string }
 
 export default async function ExportsPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let rows: Receipt[] = []; let meta: Meta | undefined; let notice: string | undefined;

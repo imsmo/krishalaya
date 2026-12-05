@@ -9,10 +9,10 @@ import { KioskSummaryView } from '../../../components/ops1/KioskViews';
 import { KIOSK_SUMMARY } from '../../../features/ops1/kiosk';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops1.kiosk.summary.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops1.kiosk.summary.title'), robots: { index: false, follow: false } };
 }
 export default async function KioskSummaryPage() {
   await requireSession(KIOSK_SUMMARY);
-  return <KioskSummaryView t={getTranslator()} />;
+  return <KioskSummaryView t={await getTranslator()} />;
 }

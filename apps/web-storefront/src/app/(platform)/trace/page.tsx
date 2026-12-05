@@ -9,8 +9,8 @@ import { TraceEntry } from '../../../components/sweep/TraceEntry';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('trace.how.title'), description: t.t('home.trace.body') };
 }
 

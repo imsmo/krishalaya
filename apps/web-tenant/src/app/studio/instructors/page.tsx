@@ -17,8 +17,8 @@ import { INSTRUCTORS_PATH, instructorsHref, profileHref, studioHref } from '../.
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('instructors.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('instructors.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InstructorsPage(
@@ -26,8 +26,8 @@ export default async function InstructorsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(INSTRUCTORS_PATH);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const verified = typeof searchParams.verified === 'string' && (searchParams.verified === 'true' || searchParams.verified === 'false') ? searchParams.verified : undefined;
   const cursor = typeof searchParams.cursor === 'string' ? searchParams.cursor : null;
 

@@ -32,8 +32,8 @@ import { submitNotificationFormAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('form.notif.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('form.notif.title'), robots: { index: false, follow: false } };
 }
 
 const WINDOW_FIELDS = ['starts', 'ends', 'timezone'] as const;
@@ -45,8 +45,8 @@ export default async function NotificationFormPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(PREFS_EDIT_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const formRaw = typeof searchParams.form === 'string' ? searchParams.form : null;
   const form = isForm(formRaw) ? formRaw : 'window';
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);

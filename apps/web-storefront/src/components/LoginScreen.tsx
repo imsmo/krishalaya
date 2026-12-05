@@ -27,7 +27,7 @@ import { SubmitButton } from './SubmitButton';
 import { ResendButton } from './ResendButton';
 import { ltrText } from '../features/rtl/span';
 
-type T = ReturnType<typeof getTranslator>;
+type T = Awaited<ReturnType<typeof getTranslator>>;
 const ERR_ID = 'kv-login-error';
 const PHONE_ERRORS: readonly LoginError[] = ['phone_empty', 'phone_digits', 'phone_invalid'];
 const CODE_ERRORS: readonly LoginError[] = ['code_format', 'code_wrong', 'code_expired', 'code_locked'];
@@ -53,7 +53,7 @@ export function errorText(t: T, p: LoginParams, tenantName: string): string | nu
 export interface LoginScreenProps { routeSlug: string | null; searchParams: Record<string, string | string[] | undefined> }
 
 export async function LoginScreen({ routeSlug, searchParams }: LoginScreenProps) {
-  const t = getTranslator();
+  const t = await getTranslator();
   const p = readLoginParams(searchParams);
   // PC-56 STORE-6a · D1: the signal guard is the CHROME's now (mounted once in each layout — its "Why?" opens THIS store's offline page); the
   // code forms below carry `data-kv-needs-signal-reason="signInCode"`, so offline their buttons say why: a code has a clock.
@@ -72,12 +72,12 @@ export async function LoginScreen({ routeSlug, searchParams }: LoginScreenProps)
   // Already signed in (or silently refreshable)? Skip the form — except on the signed-in state itself.
   if (p.step !== 'done' && (await resolveSessionToken())) redirect(p.next);
 
-  const pending = readPendingLogin();
+  const pending = await readPendingLogin();
   // A step whose server-held half is gone (cookie expired / another browser) falls back to the phone step, said in words.
   let step = p.step;
   let err = p.err;
   if (step === 'code' && !pending?.phone) { step = 'phone'; err = err ?? 'start_again'; }
-  if (step === '2fa' && !readPendingTwoFactor()) { step = 'phone'; err = err ?? 'challenge_expired'; }
+  if (step === '2fa' && !await readPendingTwoFactor()) { step = 'phone'; err = err ?? 'challenge_expired'; }
   const shown: LoginParams = { ...p, step, err };
   const error = errorText(t, shown, tenantName);
   const idem = randomUUID();   // minted AT RENDER: a double-submit of this form is one request (Law 3)
@@ -149,11 +149,11 @@ export async function LoginScreen({ routeSlug, searchParams }: LoginScreenProps)
       <section className="kv-auth" aria-labelledby="kv-auth-h">
         <h1 id="kv-auth-h">{t.t('auth.code.heading')}</h1>
         <p className="kv-prose__lead">
-          {t.t('auth.code.sentTo', { phone: ltrText(masked, getLang()) })}
+          {t.t('auth.code.sentTo', { phone: ltrText(masked, await getLang()) })}
           {pending.ttlSec ? <> · {t.t('auth.code.validFor', { minutes: minutes(pending.ttlSec) })}</> : null}
         </p>
         {p.sent && !error && <p className="kv-form__notice" role="status">{t.t('auth.code.resent')}</p>}
-        {!p.sent && !error && <p className="kv-form__notice" role="status">{t.t('auth.code.sentNotice', { phone: ltrText(masked, getLang()) })}</p>}
+        {!p.sent && !error && <p className="kv-form__notice" role="status">{t.t('auth.code.sentNotice', { phone: ltrText(masked, await getLang()) })}</p>}
         {alert}
         <form action={verifyCodeAction} data-kv-act-class="countdown" data-kv-needs-signal-reason="signInCode" className="kv-form">
           {hidden}

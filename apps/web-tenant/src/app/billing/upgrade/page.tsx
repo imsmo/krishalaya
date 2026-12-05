@@ -22,8 +22,8 @@ import {
 import { cancelPendingChangeAction, changePlanAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('upg.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('upg.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['upgraded', 'scheduled', 'replayed', 'cancelled']);
@@ -36,8 +36,8 @@ export default async function UpgradePage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/billing/upgrade');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let view: PlanCompareView | null = null;
   let loadFailed = false;

@@ -45,7 +45,7 @@ export default async function LedgerTxnPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let x: Txn | undefined; let notice: string | undefined;

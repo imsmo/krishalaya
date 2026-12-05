@@ -20,13 +20,13 @@ import { AsOf } from '../../../../components/AsOf';
 import { asOfLabels } from '../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swa.cod.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swa.cod.title'), robots: { index: false, follow: false } }; }
 const TILES = ['collectedTodayMinor', 'depositedTodayMinor', 'inRiderHandsMinor', 'unreconciledOver24hMinor', 'shortfallOpenMinor'] as const;
 
 export default async function CodLedgerPage(props: { searchParams: Promise<{ cursor?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession(COD_HREF);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const money = (m: string) => moneyText(m, 'INR', lang);
   let board: CodBoard | null = null; let state: string | null = null;
   try { board = await tenantClient().shipments.codBoard(); }

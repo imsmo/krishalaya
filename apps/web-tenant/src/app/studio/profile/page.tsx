@@ -29,8 +29,8 @@ export const dynamic = 'force-dynamic';
 
 const MODULE = 'instructor';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('profile.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('profile.title'), robots: { index: false, follow: false } };
 }
 
 export default async function ProfilePage(
@@ -39,8 +39,8 @@ export default async function ProfilePage(
   const searchParams = await props.searchParams;
   const instructorId = typeof searchParams.instructor === 'string' && searchParams.instructor.length > 0 ? searchParams.instructor : null;
   await requireSession(profileHref(instructorId));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const done = typeof searchParams.done === 'string' ? searchParams.done : null;
 
   let v: InstructorView | null = null; let state: CoursePageState | 'noProfile' | null = null;

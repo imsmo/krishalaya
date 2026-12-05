@@ -17,14 +17,14 @@ import { AsOf } from '../../../../components/AsOf';
 import { asOfLabels } from '../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swd.import.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swd.import.title'), robots: { index: false, follow: false } };
 }
 
 export default async function RegisterImportPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(REGISTER_IMPORT_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   let items: RegisterImport[] = []; let nextCursor: string | null = null; let state: string | null = null;
   try { const r = await tenantClient().registerImports.list(searchParams.cursor); items = r.items; nextCursor = r.nextCursor; }
   catch (e) { const err = e instanceof SdkError ? e : null; state = swdPageState(err?.code, err?.status); }

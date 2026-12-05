@@ -28,8 +28,8 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('notif.ladder.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('notif.ladder.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LadderPage(
@@ -39,8 +39,8 @@ export default async function LadderPage(
   const params = await props.params;
   const at = typeof searchParams.at === 'string' ? searchParams.at : '';
   await requireSession(`${INBOX_HREF}/${encodeURIComponent(params.id)}`);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   let l: NotificationLadder | null = null; let state: InboxPageState | null = null;
   if (!at) state = 'notFound';
   else {

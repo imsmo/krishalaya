@@ -14,15 +14,15 @@ import { getLang, getTranslator } from '../../../../../../lib/i18n';
 import { DELIVERIES_HREF, deliveryHref, isUuid, nextRetryCell, pageState, replayBase } from '../../../../../../features/webhooks/webhooks';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('wh.payload.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('wh.payload.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 export default async function DeliveryPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   await requireSession(deliveryHref(params.id));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'medium' }) : '—');
   let d: WebhookDeliveryDetail | null = null; let state: string | null = isUuid(params.id) ? null : 'notFound';
   if (!state) {

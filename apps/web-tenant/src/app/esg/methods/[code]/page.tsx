@@ -18,16 +18,16 @@ import { env } from '../../../../lib/env';
 import { ESG_HREF, byNameKey, civilLabel, esgState, factLines, methodHref, noValueKey, pick, pillarKey, valueShown, verdictKey } from '../../../../features/esg/esg';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('esg.methodPage.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('esg.methodPage.title'), robots: { index: false, follow: false } };
 }
 
 export default async function EsgMethodPage(props: { params: Promise<{ code: string }> }) {
   const params = await props.params;
   if (!env.featureEsg) notFound();
   await requireSession(methodHref(params.code));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const fmt = (n: number) => formatNumber(n, lang);
 
   let row: EsgRow | null = null; let clock: EsgClock | null = null; let state: string | null = null;

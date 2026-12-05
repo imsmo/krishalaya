@@ -20,13 +20,13 @@ import { staleLabels } from '../../../../../../features/swf/console';
 import { DirArrow } from '../../../../../../components/DirArrow'; // PC-56 TENANT-CLOSE · RTL: the range arrow flips under dir="rtl"
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.cold.breaches'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.cold.breaches'), robots: { index: false, follow: false } }; }
 
 export default async function BreachActPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   const base = `${BREACHES_HREF}/act`;
   await requireSession(base);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const act = isBreachAct(searchParams.act) ? searchParams.act : 'acknowledge';
   const id = isUuid(searchParams.id) ? searchParams.id : null;
   const step = mutateStep(searchParams.step);

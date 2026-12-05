@@ -48,8 +48,8 @@ import { DirArrow } from '../../../components/DirArrow'; // PC-56 RTL-1b-1: the 
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dairy.cycles.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dairy.cycles.title'), robots: { index: false, follow: false } };
 }
 
 const TONE: Record<'ok' | 'bad' | 'warn' | 'muted', string> = {
@@ -63,8 +63,8 @@ export default async function DairyCyclesPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/dairy/cycles');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const cycleId = /^[0-9a-f-]{36}$/i.test(searchParams.cycle ?? '') ? searchParams.cycle : undefined;
   const direction = searchParams.direction === 'asc' ? 'asc' : 'desc';
 

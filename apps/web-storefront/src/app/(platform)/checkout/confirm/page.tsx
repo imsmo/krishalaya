@@ -10,8 +10,8 @@ import { StoreDoorError } from '../../../../components/StoreDoorError';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('checkout.confirmTitle'), robots: { index: false, follow: false } };
 }
 

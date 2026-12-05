@@ -32,16 +32,16 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('pages.editor.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('pages.editor.title'), robots: { index: false, follow: false } };
 }
 
 export default async function PageEditor(props: { params: Promise<{ slug: string }> }) {
   const params = await props.params;
   const slug = decodeURIComponent(params.slug);
   await requireSession(pageHref(slug));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   let v: CmsSlugView | null = null;
   let state: PagesPageState | null = null;
   try { v = await tenantClient().cms.pages.view(slug); }

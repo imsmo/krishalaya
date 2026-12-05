@@ -33,8 +33,8 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('lessons.recordTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('lessons.recordTitle'), robots: { index: false, follow: false } };
 }
 
 type Quiz = { questions: Array<{ q: string; options: string[]; answer: number; explanations?: string[] }> };
@@ -48,8 +48,8 @@ export default async function LessonRecordPage(props: { params: Promise<{ id: st
   const params = await props.params;
   const href = `/courses/${encodeURIComponent(params.id)}/lessons/${encodeURIComponent(params.lessonId)}`;
   await requireSession(href);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let rec: LessonRecord | null = null;
   let state: ReturnType<typeof lessonTransportState> | null = null;

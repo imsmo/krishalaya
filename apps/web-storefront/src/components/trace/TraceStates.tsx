@@ -4,8 +4,8 @@ import { getTranslator } from '../../lib/i18n';
 import { reloadHref } from '../../features/home/load-result';
 import type { TraceLoad } from '../../features/store5b/trace';
 
-export function TraceState({ kind, path, sp }: { kind: TraceLoad; path: string; sp: Record<string, string | string[] | undefined> }) {
-  const t = getTranslator();
+export async function TraceState({ kind, path, sp }: { kind: TraceLoad; path: string; sp: Record<string, string | string[] | undefined> }) {
+  const t = await getTranslator();
   if (kind === 'not_published') {
     return (<div className="kv-state" role="status" data-kv-trace="not-published"><h1>{t.t('trace.notPublishedTitle')}</h1><p>{t.t('trace.notPublishedBody')}</p></div>);
   }

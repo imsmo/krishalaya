@@ -23,8 +23,8 @@ import { AUDITOR_HREF, EXPORTS_HREF, UNSIGNED_EXPORT_KEY, datasetKey, exportHref
 import { mintAuditorDownloadLinkAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dairy.export.title.queued'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dairy.export.title.queued'), robots: { index: false, follow: false } };
 }
 
 export default async function AuditorExportJobPage(
@@ -35,8 +35,8 @@ export default async function AuditorExportJobPage(
   if (!env.featureAuditor) notFound();
   const id = params.id;
   await requireSession(exportHref(id));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : null);
 
   let job: ExportJob | null = null;

@@ -17,10 +17,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const lang = getLanguageDef();
-  const t = getTranslator();
-  const signedIn = hasSessionCookie();
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getLanguageDef();
+  const t = await getTranslator();
+  const signedIn = await hasSessionCookie();
   // PC-56 RTL-1e (founder Q1, web-tenant's RTL-1b-1 banner): while a PREVIEW language (Arabic — a machine draft nobody has reviewed) is the
   // chosen language, every page says so, in that language AND in English (canon lang-ar/W128 `.md-banner-ar`). Under en/hi/gu nothing is
   // drawn. The English line reads the en catalogue directly, never the active language's.

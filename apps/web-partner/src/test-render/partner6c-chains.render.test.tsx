@@ -97,7 +97,7 @@ describe('PC-56 PARTNER-6c · the three account chains (render)', () => {
     const page = (...p: string[]) => fs.readFileSync(path.join(__dirname, '..', 'app', 'account', ...p, 'page.tsx'), 'utf8')
       .split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
     const prefs = page('notifications', 'preferences');
-    expect(prefs).toMatch(/<AccountChain6 t=\{t\} chain="notification_form" state=\{state\} chosen=\{chosen\} current=\{getLanguageDef\(\)\} act=\{chooseLanguageAction\} \/>/);
+    expect(prefs).toMatch(/<AccountChain6 t=\{t\} chain="notification_form" state=\{state\} chosen=\{chosen\} current=\{await getLanguageDef\(\)\} act=\{chooseLanguageAction\} \/>/);
     expect(prefs).toMatch(/const chosen = form === 'review' \? pickLanguage\(/);
     expect(prefs).toMatch(/const state = form === 'review' && !chosen \? 'error' : form;/);
     expect(prefs).toMatch(/<AccountChain6 t=\{t\} chain="notification_act" state=\{act\} \/>/);

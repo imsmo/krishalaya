@@ -28,8 +28,8 @@ import { DirArrow } from '../../../components/DirArrow'; // PC-56 RTL-1b-1: the 
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ship.events.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ship.events.title'), robots: { index: false, follow: false } };
 }
 
 export default async function ShipmentEventsPage(
@@ -37,8 +37,8 @@ export default async function ShipmentEventsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/logistics/events');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const filter = isEventFilter(searchParams.filter) ? searchParams.filter : 'all';
 
   let page: ShipmentEventPage | null = null;

@@ -151,8 +151,8 @@ describe('codes inside Arabic sentences are isolated (ltrText)', () => {
   ];
   it.each(SITES)('%s: %s', (f, needle) => { expect(readFileSync(join(SRC, f), 'utf8')).toContain(needle); });
   it('the pages hand those views the language', () => {
-    expect(readFileSync(join(SRC, 'app/login/page.tsx'), 'utf8')).toMatch(/<LoginSteps\s+t=\{t\}\s+lang=\{getLang\(\)\}/);
-    expect(readFileSync(join(SRC, 'app/help/page.tsx'), 'utf8')).toContain('<HelpView t={t} lang={getLang()} mailbox={mailbox} />');
+    expect(readFileSync(join(SRC, 'app/login/page.tsx'), 'utf8')).toMatch(/<LoginSteps\s+t=\{t\}\s+lang=\{await getLang\(\)\}/);
+    expect(readFileSync(join(SRC, 'app/help/page.tsx'), 'utf8')).toContain('<HelpView t={t} lang={await getLang()} mailbox={mailbox} />');
     expect(readFileSync(join(SRC, 'app/account/api/page.tsx'), 'utf8')).toContain('<RevokeConfirm t={t} lang={lang} ');
     expect(readFileSync(join(SRC, 'app/account/settings/page.tsx'), 'utf8')).toContain('<ActConfirm t={t} lang={lang} ');
   });

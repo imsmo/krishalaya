@@ -19,8 +19,8 @@ import { countsState, portfolioQuery, type LenderFailure } from '../../../featur
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner4.portfolio.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner4.portfolio.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LenderPortfolioPage(
@@ -28,7 +28,7 @@ export default async function LenderPortfolioPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await lenderGate();
   const exp = chain4State('portfolio_export', searchParams);
   if (exp) return <LenderChain t={t} chain="portfolio_export" state={exp} mailbox={await partnersMailbox()} />;

@@ -43,27 +43,27 @@ const PAGE = '/account/notifications/preferences';
 beforeEach(() => { mockSet.mockReset(); as({}); });
 
 describe('lib/i18n: the cookie is a choice, Accept-Language is not', () => {
-  it('kv_lang=ar → ar, rtl, the Western-digit Intl tag, and the Arabic catalogue', () => {
+  it('kv_lang=ar → ar, rtl, the Western-digit Intl tag, and the Arabic catalogue', async () => {
     as({ cookie: 'ar' });
-    expect(getLang()).toBe('ar');
-    expect(getLanguageDef()).toMatchObject({ code: 'ar', dir: 'rtl', intlLocale: 'ar-AE-u-nu-latn' });
-    expect(getTranslator().t('rtl.draftBanner')).toBe(ar['rtl.draftBanner']);
-    expect(getTranslator().t('nav.brand')).toBe(ar['nav.brand']);
+    expect(await getLang()).toBe('ar');
+    expect(await getLanguageDef()).toMatchObject({ code: 'ar', dir: 'rtl', intlLocale: 'ar-AE-u-nu-latn' });
+    expect((await getTranslator()).t('rtl.draftBanner')).toBe(ar['rtl.draftBanner']);
+    expect((await getTranslator()).t('nav.brand')).toBe(ar['nav.brand']);
   });
-  it('an Accept-Language `ar` browser with no cookie gets ENGLISH', () => {
+  it('an Accept-Language `ar` browser with no cookie gets ENGLISH', async () => {
     for (const accept of ['ar', 'ar-AE', 'ar-AE,ar;q=0.9,en;q=0.8']) {
       as({ accept });
-      expect([accept, getLang(), getLanguageDef().dir]).toEqual([accept, 'en', 'ltr']);
-      expect(getTranslator().t('nav.brand')).toBe(en['nav.brand']);
+      expect([accept, await getLang(), (await getLanguageDef()).dir]).toEqual([accept, 'en', 'ltr']);
+      expect((await getTranslator()).t('nav.brand')).toBe(en['nav.brand']);
     }
   });
-  it('en / hi / gu unchanged from the cookie and from Accept-Language; a not-live, not-preview code is refused', () => {
+  it('en / hi / gu unchanged from the cookie and from Accept-Language; a not-live, not-preview code is refused', async () => {
     for (const code of ['en', 'hi', 'gu']) {
-      as({ cookie: code }); expect(getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
-      as({ accept: code }); expect(getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
+      as({ cookie: code }); expect(await getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
+      as({ accept: code }); expect(await getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
     }
-    as({}); expect(getLang()).toBe('en');
-    as({ cookie: 'ur' }); expect(getLang()).toBe('en');
+    as({}); expect(await getLang()).toBe('en');
+    as({ cookie: 'ur' }); expect(await getLang()).toBe('en');
   });
 });
 

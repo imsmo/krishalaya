@@ -22,15 +22,15 @@ import {
 } from '../../../features/governance/register';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('reg.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('reg.title'), robots: { index: false, follow: false } };
 }
 
 export default async function ShareRegisterPage(props: { searchParams: Promise<{ cursor?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/governance/register');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let view: ShareRegisterView | null = null;
   let failed = false;

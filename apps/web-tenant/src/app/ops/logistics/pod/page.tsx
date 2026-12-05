@@ -20,7 +20,7 @@ import { AsOf } from '../../../../components/AsOf';
 import { asOfLabels } from '../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swa.pod.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swa.pod.title'), robots: { index: false, follow: false } }; }
 const STATUSES = ['awaiting', 'flagged', 'auto_cleared', 'approved', 'rejected'] as const;
 type Status = (typeof STATUSES)[number];
 
@@ -29,7 +29,7 @@ export default async function PodQueuePage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(POD_HREF);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const status: Status | undefined = (STATUSES as readonly string[]).includes(searchParams.status ?? '') ? (searchParams.status as Status) : undefined;
   let board: (PodBoard & { nextCursor: string | null }) | null = null; let state: string | null = null;
   try { board = await tenantClient().shipments.podBoard({ status: status ?? 'awaiting', limit: 50, cursor: searchParams.cursor }); }

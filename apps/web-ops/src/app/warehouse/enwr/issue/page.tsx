@@ -9,8 +9,8 @@ import { Ops2Chain } from '../../../../components/ops2/Ops2Chain';
 import { chain2State } from '../../../../features/ops2/refusals';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops2.enwrIssue.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops2.enwrIssue.title'), robots: { index: false, follow: false } };
 }
 
 export default async function EnwrIssuePage(
@@ -18,7 +18,7 @@ export default async function EnwrIssuePage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/warehouse/enwr/issue');
-  const t = getTranslator();
+  const t = await getTranslator();
   const act = chain2State('enwr_act', searchParams);
   if (act) return <Ops2Chain t={t} chain="enwr_act" state={act} />;
   return <EnwrIssueView t={t} />;

@@ -56,7 +56,7 @@ export default async function DbtMonitorPage(
   props: { searchParams: Promise<{ days?: string; schemeId?: string; cursor?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const days = /^[0-9]{1,3}$/.test(searchParams.days ?? '') ? searchParams.days : undefined;
   const schemeId = searchParams.schemeId?.trim() || undefined;

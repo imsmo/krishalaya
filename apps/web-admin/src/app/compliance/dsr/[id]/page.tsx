@@ -70,7 +70,7 @@ export default async function DsrDetailPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let dsr: DsrDetail | undefined; let notice: string | undefined;

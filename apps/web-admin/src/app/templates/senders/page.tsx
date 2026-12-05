@@ -26,7 +26,7 @@ interface Sender {
 
 export default async function SendersPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   let rows: Sender[] = []; let notice: string | undefined; let owner = '';
   try {

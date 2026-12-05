@@ -47,8 +47,8 @@ export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('offers.detailTitle'), robots: { index: false, follow: false } };
 }
 
@@ -60,8 +60,8 @@ export default async function TenantOfferThread(
   const slug = params.tenantSlug;
   const self = offerHref(slug, params.id);
   await requireSession(self);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let flags: StorefrontFlags | null = null;
   try { flags = await publicClient(slug).storefront.flags(); } catch { flags = null; }

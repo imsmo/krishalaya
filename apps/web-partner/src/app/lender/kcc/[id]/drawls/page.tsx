@@ -18,8 +18,8 @@ import { kccDrawlsHref } from '../../../../../features/partner4/figures';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner4.drawls.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner4.drawls.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LenderKccDrawlsPage(
@@ -28,7 +28,7 @@ export default async function LenderKccDrawlsPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requirePartner();
-  const t = getTranslator();
+  const t = await getTranslator();
   await lenderGate();
   const exp = chain4State('kcc_export', searchParams);
   if (exp) return <LenderChain t={t} chain="kcc_export" state={exp} back={kccDrawlsHref(params.id)} mailbox={await partnersMailbox()} />;

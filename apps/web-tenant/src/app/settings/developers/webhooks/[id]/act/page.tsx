@@ -27,8 +27,8 @@ import { endpointActAction } from '../../actions';
 import { RotateSecretConfirm } from './RotateSecretConfirm';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('wh.act.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('wh.act.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 const AUDIT_ACTION: Record<WebhookEndpointAct, string> = {
@@ -42,8 +42,8 @@ export default async function EndpointActPage(
   const params = await props.params;
   const base = actBase(params.id);
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string | null | undefined) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : '');
   const act: WebhookEndpointAct = isAct(searchParams.act) ? searchParams.act : 'pause';
   const step = mutateStep(searchParams.step);

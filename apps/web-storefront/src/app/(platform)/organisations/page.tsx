@@ -19,15 +19,15 @@ const one = (v: string | string[] | undefined) => { const s = (Array.isArray(v) 
 /** the version-pinned published logo (13d) wins; the 0075 https logo otherwise; none → the name alone (never the platform's mark) */
 const logoOf = (o: OrganisationCard) => (o.logoPath && /^\/v1\/storefront\/branding\/logo\/[0-9a-f-]{36}\/\d+$/.test(o.logoPath) ? `${env.publicApiUrl.replace(/\/+$/, '')}${o.logoPath}` : o.logoUrl);
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('orgs.title'), description: t.t('orgs.lead') };
 }
 
 export default async function OrganisationsPage(props: { searchParams: Promise<SP> }) {
   const searchParams = await props.searchParams;
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const after = one(searchParams.after);
   const dir = await loadResult(() => publicClient().storefront.organisations({ after, limit: PAGE }));
   const state = listState(dir);

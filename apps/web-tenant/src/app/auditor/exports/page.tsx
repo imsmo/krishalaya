@@ -22,16 +22,16 @@ import {
 } from '../../../features/auditor/realm';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('auditor.exports.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('auditor.exports.title'), robots: { index: false, follow: false } };
 }
 
 export default async function AuditorExportsPageView(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   if (!env.featureAuditor) notFound();
   await requireSession(EXPORTS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const f = windowFilters(searchParams);
   let page: AuditorExportsPage | null = null; let state: RealmState | null = null;
   try { page = await tenantClient().auditor.exports({ cursor: f.cursor }); }

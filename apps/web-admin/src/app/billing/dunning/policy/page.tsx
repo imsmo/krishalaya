@@ -51,7 +51,7 @@ export default async function DunningPolicyPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let view: PolicyView | null = null; let notice: string | undefined;

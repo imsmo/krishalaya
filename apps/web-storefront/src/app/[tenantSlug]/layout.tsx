@@ -42,7 +42,7 @@
 // monogram) and THIS organisation's `storefront_install_prompt` (the public flags read — fail closed: unreadable → OFF). Not in the offline
 // shell (no flags are read there).
 import type { Metadata, Viewport } from 'next';
-import { headers, type UnsafeUnwrappedHeaders } from 'next/headers';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 import { PLATFORM_BRAND_COLOURS } from '@krishalaya/tokens';
 import { env } from '../../lib/env';
@@ -71,9 +71,9 @@ import { KillSwitchRibbon } from '../../components/sweep/KillSwitchRibbon';   //
 import { BoundaryProvider } from '../../components/sweep/BoundaryContext';   // PC-56 STORE-SWEEP-b · D4
 
 /** Is this request host-routed to THIS organisation (its own domain — the middleware named it)? */
-const hostRouted = (slug: string) => (headers() as unknown as UnsafeUnwrappedHeaders).get(TENANT_SLUG_HEADER) === slug;
-const cacheable = () => (headers() as unknown as UnsafeUnwrappedHeaders).get(CACHEABLE_HEADER) === 'public';
-const shellMode = () => (headers() as unknown as UnsafeUnwrappedHeaders).get(SHELL_HEADER) === 'offline';
+const hostRouted = async (slug: string) => (await headers()).get(TENANT_SLUG_HEADER) === slug;
+const cacheable = async () => (await headers()).get(CACHEABLE_HEADER) === 'public';
+const shellMode = async () => (await headers()).get(SHELL_HEADER) === 'offline';
 
 export async function generateMetadata(props: { params: Promise<{ tenantSlug: string }> }): Promise<Metadata> {
   const params = await props.params;
@@ -86,11 +86,11 @@ export async function generateMetadata(props: { params: Promise<{ tenantSlug: st
     title: { default: name, template: `%s · ${name}` },
     applicationName: name,
     // STORE-6a · D6: ONE manifest — the host-root one on the store's own host (it answers this store's manifest with start_url `/`)
-    manifest: hostRouted(params.tenantSlug) ? '/manifest.webmanifest' : `/${params.tenantSlug}/manifest.webmanifest`,
+    manifest: await hostRouted(params.tenantSlug) ? '/manifest.webmanifest' : `/${params.tenantSlug}/manifest.webmanifest`,
     appleWebApp: { capable: true, statusBarStyle: 'default', title: (b?.brand?.appShortName || name).slice(0, 12) },
     // STORE-6a · D6: the organisation's icon only (its logo, else its monogram); the apple-touch icon only for a PNG logo — never the platform's
     icons: { icon: [logo ? { url: logo, type: b!.brand!.logoMime } : { url: monogramHref(params.tenantSlug), type: 'image/svg+xml' }], ...(apple ? { apple } : {}) },
-    ...(cacheable() ? { other: { 'kv-cacheable': 'public' } } : {}),
+    ...(await cacheable() ? { other: { 'kv-cacheable': 'public' } } : {}),
   };
 }
 
@@ -112,28 +112,28 @@ export default async function TenantLayout(
 
   const shell = await loadTenantShell(params.tenantSlug);
   if (shell.kind === 'not_found') notFound();
-  const t = getTranslator();
+  const t = await getTranslator();
   const b = shell.kind === 'ok' ? shell.branding : null;
   const css = brandCss(b?.brand);
   const mark = brandingForMark(env.publicApiUrl, b);
   const name = (mark?.displayName || (shell.kind === 'ok' ? shell.tenant.displayName : '') || params.tenantSlug).trim();
   const powered = poweredByVisible('storefront', b?.brand);
-  const platformOrigin = hostRouted(params.tenantSlug) ? env.siteUrl : '';   // STORE-SWEEP-a: the platform's pages from a store's own host
+  const platformOrigin = await hostRouted(params.tenantSlug) ? env.siteUrl : '';   // STORE-SWEEP-a: the platform's pages from a store's own host
   const degraded = shell.kind === 'unavailable' && <p className="kv-state kv-state--error" role="status" data-kv-state="degraded">{t.t('tenant.degraded')}</p>;
   const boundary = { slug: params.tenantSlug, name };   // STORE-SWEEP-b · D4: the store a boundary under this layout stays in
-  if (shellMode()) {
+  if (await shellMode()) {
     // the offline page: the organisation's name and mark only — the same HTML for every person on the phone
     return (
       <>
         {css && <style data-kv-tenant-brand={String(b!.brand!.version)} dangerouslySetInnerHTML={{ __html: css }} />}
         <TenantShellHeader slug={params.tenantSlug} name={name} logoSrc={mark?.logoUrl ?? null} showPoweredBy={powered} />
-        <main className="kv-container" id="main">{degraded}<BoundaryProvider store={boundary} lang={getLang()}>{children}</BoundaryProvider></main>
+        <main className="kv-container" id="main">{degraded}<BoundaryProvider store={boundary} lang={await getLang()}>{children}</BoundaryProvider></main>
         <TenantFooter name={name} slug={params.tenantSlug} showPoweredBy={powered} platformOrigin={platformOrigin} />
       </>
     );
   }
-  const signal = signalLabels(`/${params.tenantSlug}/offline`);
-  const renderedAt = cacheable() ? new Date().toISOString() : null;
+  const signal = await signalLabels(`/${params.tenantSlug}/offline`);
+  const renderedAt = await cacheable() ? new Date().toISOString() : null;
   // STORE-6b · D3: the invitation names the organisation and its icon as its manifest does; this organisation's switch (fail closed)
   // STORE-SWEEP-b · D2: the same read feeds the ribbon (the platform's kill-switches; unreadable → no ribbon — they fail open at the API)
   let flags: StorefrontFlags | null = null;
@@ -148,14 +148,14 @@ export default async function TenantLayout(
       <main className="kv-container" id="main" {...(renderedAt ? { 'data-kv-rendered-at': renderedAt } : {})}>
         <OnlineGuard labels={signal} />
         <KillSwitchRibbon chrome={tenantChrome(params.tenantSlug)} flags={flags} />
-        <SignalReasons words={reasonWords()} needsSignal={signal.needsSignal} />
-        <UpdateNotice labels={updateLabels()} />
-        {renderedAt && <CachedBand at={renderedAt} labels={bandLabels()} />}
+        <SignalReasons words={await reasonWords()} needsSignal={signal.needsSignal} />
+        <UpdateNotice labels={await updateLabels()} />
+        {renderedAt && <CachedBand at={renderedAt} labels={await bandLabels()} />}
         {degraded}
         {b?.brand && <BrandChangeNote tenantSlug={params.tenantSlug} version={b.brand.version}
           title={t.t('brand.note.title')} body={t.t('brand.note.body', { name })} dismiss={t.t('brand.note.dismiss')} />}
-        <BoundaryProvider store={boundary} lang={getLang()}>{children}</BoundaryProvider>
-        <InstallInvite name={manifestName} iconHref={manifestIcon} flagOn={installOn} appHref={appHref(tenantChrome(params.tenantSlug))} labels={inviteLabels()} />
+        <BoundaryProvider store={boundary} lang={await getLang()}>{children}</BoundaryProvider>
+        <InstallInvite name={manifestName} iconHref={manifestIcon} flagOn={installOn} appHref={appHref(tenantChrome(params.tenantSlug))} labels={await inviteLabels()} />
       </main>
       <TenantFooter name={name} slug={params.tenantSlug} showPoweredBy={powered} platformOrigin={platformOrigin} />
     </>

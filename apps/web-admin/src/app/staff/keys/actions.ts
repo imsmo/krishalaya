@@ -16,7 +16,7 @@ const errKey = (e: unknown) => e instanceof AdminApiError
 const back = (to: string, q: string) => `${to}${to.includes('?') ? '&' : '?'}${q}`;
 
 export async function revokeKeyAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'keyId');
   const reason = str(formData, 'reason');
   const to = safeNext(str(formData, 'returnTo'), '/staff/keys');
@@ -29,7 +29,7 @@ export async function revokeKeyAction(formData: FormData): Promise<void> {
 }
 
 export async function revokeCodeAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'codeId');
   if (!/^[0-9a-f-]{36}$/i.test(id)) redirect('/staff/keys?error=generic');
   try { await adminPost(`auth/enrollment-codes/${encodeURIComponent(id)}/revoke`, { body: {} }); }

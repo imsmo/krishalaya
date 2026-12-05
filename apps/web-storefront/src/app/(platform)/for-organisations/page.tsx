@@ -41,12 +41,12 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('signup.title'), description: t.t('signup.lead'), robots: { index: false, follow: false } };
 }
 
-type T = ReturnType<typeof getTranslator>;
+type T = Awaited<ReturnType<typeof getTranslator>>;
 const minutes = (sec: number | null) => Math.max(1, Math.ceil((sec ?? 60) / 60));
 
 /** The sentence for a named refusal — each with its own numbers (never a generic "something went wrong"). */
@@ -79,12 +79,12 @@ export default async function ForOrganisationsPage(
   props: { searchParams: Promise<Record<string, string | string[] | undefined>> }
 ) {
   const searchParams = await props.searchParams;
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const intl = resolveServable(lang, 'explicit').intlLocale;   // PC-56 RTL-1c: `lang` is already served (an `ar` here was chosen) — its own pinned tag
   const platform = t.t('brand.platform');
   const p = readSignupParams(searchParams);
-  const pending: PendingSignup | null = readPendingSignup();
+  const pending: PendingSignup | null = await readPendingSignup();
   const step = resolveSignupStep(p.step, pending);
   const api = publicClient();
 

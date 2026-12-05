@@ -30,7 +30,7 @@ const scoreTone = (n: number): StatusTone => (n <= 2 ? 'danger' : n === 3 ? 'war
 
 export default async function CsatQueuePage(props: { searchParams: Promise<{ cursor?: string; maxScore?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   // DROPPED rather than clamped when out of range: a score ceiling is a question about the data, and a stale link should

@@ -20,9 +20,9 @@ import { Topbar } from '@krishalaya/ui';
 import { adminUserId } from '../lib/admin-auth';
 import { getTranslator } from '../lib/i18n';
 
-export function AdminTopbar() {
+export async function AdminTopbar() {
   const t = getTranslator();
-  const who = adminUserId();
+  const who = await adminUserId();
   return (
     <Topbar
       userMenu={<span className="kv-muted">{who ?? t.t('nav.operatorUnknown')}</span>}

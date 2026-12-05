@@ -13,8 +13,8 @@ import { partnerClient } from '../lib/api-client';
 import { homeHref, liveNavForPartner, soonNavForPartner } from '../features/nav/nav-model';
 
 export async function Sidebar() {
-  const t = getTranslator();
-  const perms = getPartnerPermissions();
+  const t = await getTranslator();
+  const perms = await getPartnerPermissions();
   // PC-56 PARTNER-2a (founder Q9): the organisation's KIND from /me decides lending vs insurer (features/nav/nav-model.ts)
   const org = (await partnerClient().partner.me().catch(() => null))?.organisation ?? null;
   const kind = org?.kind ?? null;

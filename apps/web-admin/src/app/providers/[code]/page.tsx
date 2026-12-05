@@ -31,7 +31,7 @@ export default async function ProviderDetailPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let provider: ProviderDetail | undefined; let notice: string | undefined;

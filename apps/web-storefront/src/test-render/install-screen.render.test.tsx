@@ -22,7 +22,7 @@ import { text } from './store1b-harness';
 import { C, ORG, SLUG, reset } from './store6a-fixtures';
 
 beforeEach(() => reset());
-const tenant = async () => renderToStaticMarkup(await TenantApp({ params: Promise.resolve({ tenantSlug: SLUG }) }));
+const tenant = async () => await renderToStaticMarkup(await TenantApp({ params: Promise.resolve({ tenantSlug: SLUG }) }));
 
 describe('STORE-6a · W319 · app & install', () => {
   it('on a store: installs as THE ORGANISATION — its name in the title, the steps, the icon line; never the platform store or a platform app', async () => {
@@ -35,7 +35,7 @@ describe('STORE-6a · W319 · app & install', () => {
     expect(C.api).toContainEqual(['flags', SLUG]);
   });
   it('no number of size or phone price, and no install button (the invitation is STORE-6b\'s)', async () => {
-    for (const h of [await tenant(), renderToStaticMarkup(await PlatformApp({ searchParams: Promise.resolve({}) }))]) {
+    for (const h of [await tenant(), await renderToStaticMarkup(await PlatformApp({ searchParams: Promise.resolve({}) }))]) {
       const words = text(h);
       expect(words).not.toMatch(/\d+(\.\d+)?\s?MB|6,?000|small download|smaller than three photos|speaks when asked/i);
       expect(h).not.toMatch(/<button|<form/);
@@ -53,7 +53,7 @@ describe('STORE-6a · W319 · app & install', () => {
     expect(text(h)).toContain(en['store6.offline.keep.off'].replace('{org}', ORG));
   });
   it('the platform\'s page installs as the platform store; its links are the platform\'s', async () => {
-    const h = renderToStaticMarkup(await PlatformApp({ searchParams: Promise.resolve({}) }));
+    const h = await renderToStaticMarkup(await PlatformApp({ searchParams: Promise.resolve({}) }));
     expect(text(h)).toContain(en['store6.install.title'].replace('{name}', PLATFORM_BRAND.platformStoreName));
     expect(h).toContain('href="/queued"'); expect(h).toContain('href="/offline"');
   });
@@ -62,7 +62,7 @@ describe('STORE-6a · W319 · app & install', () => {
     expect(h).toContain('data-kv-storage="unknown"'); expect(text(h)).toContain(en['store6.install.storage.unknown']);
     expect(text(h)).toContain(en['store6.install.storage.photos']);
     const labels = { uses: en['store6.install.storage.uses'].replace('{name}', ORG), unknown: 'x' };
-    expect(text(renderToStaticMarkup(<StorageLineView bytes={4.2 * 1024 * 1024} labels={labels} />))).toContain(`${ORG} is using about 4.2 MB on this phone.`);
+    expect(text(await renderToStaticMarkup(<StorageLineView bytes={4.2 * 1024 * 1024} labels={labels} />))).toContain(`${ORG} is using about 4.2 MB on this phone.`);
     expect([roundMb(0), roundMb(30 * 1024), roundMb(41.6 * 1024 * 1024)]).toEqual(['0', '0.1', '42']);
   });
   it('every W319 refusal by name (11)', async () => {

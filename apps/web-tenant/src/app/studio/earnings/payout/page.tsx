@@ -25,8 +25,8 @@ import { requestRoyaltyPayoutAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('earnings.payout.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('earnings.payout.title'), robots: { index: false, follow: false } };
 }
 
 export default async function RoyaltyPayoutPage(
@@ -35,8 +35,8 @@ export default async function RoyaltyPayoutPage(
   const searchParams = await props.searchParams;
   const PATH = PAYOUT_PATH;
   await requireSession(PATH);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = mutateStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = readCarried(searchParams, [...PAYOUT_FIELDS, 'amountMajor']);
   const carried = carryValues(step, values);

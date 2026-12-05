@@ -26,7 +26,7 @@ function errorKey(e: unknown): string {
 }
 
 export async function updateInvoiceAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const action = String(formData.get('action') ?? '');
   const reason = String(formData.get('reason') ?? '');
@@ -40,7 +40,7 @@ export async function updateInvoiceAction(formData: FormData): Promise<void> {
 }
 
 export async function recordDunningAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/billing/invoices');
   const built = buildDunning({
@@ -60,7 +60,7 @@ export async function recordDunningAction(formData: FormData): Promise<void> {
  *  their tier filter intact is not cosmetic — a collections officer works a list top-to-bottom, and a redirect that
  *  dropped the filter would silently restart them on a different set of debtors. */
 export async function recordDunningFromQueueAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const tier = String(formData.get('tier') ?? '').trim();
   const back: (qs: string) => never = (qs) => redirect(`/billing/dunning?${tier ? `tier=${encodeURIComponent(tier)}&` : ''}${qs}`);
@@ -79,7 +79,7 @@ export async function recordDunningFromQueueAction(formData: FormData): Promise<
 }
 
 export async function applyAdjustmentAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const built = buildAdjustment({
     tenantId: String(formData.get('tenantId') ?? ''),
     direction: String(formData.get('direction') ?? ''),
@@ -102,7 +102,7 @@ export async function applyAdjustmentAction(formData: FormData): Promise<void> {
 /** CHECKER: approve / return / reject a pending adjustment. A different operator from the requester — the DB refuses
  *  otherwise (0093) and a 403 here is translated into a sentence, not a stack trace. */
 export async function decideAdjustmentAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/billing/adjustments?error=notFound');
   const built = buildDecision({
@@ -119,7 +119,7 @@ export async function decideAdjustmentAction(formData: FormData): Promise<void> 
 /** APPLY: the money leg, and the only call here that moves value. Separate from approval on purpose — a wallet
  *  failure leaves the approval standing, so the retry is one click and never a fresh approval cycle. */
 export async function applyApprovedAdjustmentAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/billing/adjustments?error=notFound');
   try { await adminPost(`billing/adjustments/${encodeURIComponent(id)}/apply`, { body: {} }); }
@@ -134,7 +134,7 @@ export async function applyApprovedAdjustmentAction(formData: FormData): Promise
 /** Record money RECEIVED against an invoice. The invoice's own currency is passed through a hidden field — NOT chosen
  *  by the operator — so a receipt can never be filed in a currency the invoice was not raised in. */
 export async function recordPaymentAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/billing/invoices');
   const back: (qs: string) => never = (qs) => redirect(`/billing/invoices/${encodeURIComponent(id)}?${qs}`);
@@ -160,7 +160,7 @@ export async function recordPaymentAction(formData: FormData): Promise<void> {
 /** Reverse a payment that did not really arrive (bounced cheque / wrong invoice). Append-only server-side: this adds
  *  a negative mirror row, it does not delete anything, and the invoice reopens by arithmetic. */
 export async function reversePaymentAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const invoiceId = String(formData.get('invoiceId') ?? '').trim();
   const paymentId = String(formData.get('paymentId') ?? '').trim();
   if (!invoiceId || !paymentId) redirect('/billing/invoices');
@@ -180,7 +180,7 @@ export async function reversePaymentAction(formData: FormData): Promise<void> {
 /** Publish a NEW ladder version. Never an edit: the previous version is why a tenant was chased the way they were.
  *  The step rows arrive as parallel arrays from the form and are zipped back together here. */
 export async function publishDunningPolicyAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back: (qs: string) => never = (qs) => redirect(`/billing/dunning/policy?${qs}`);
   const days = formData.getAll('dayOffset').map(String);
   const channels = formData.getAll('channel').map(String);
@@ -241,7 +241,7 @@ function majorToMinor(major: string): string | undefined {
  * accurate one — and the count is still reported, so nothing is hidden.
  */
 export async function bulkInvoiceAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const status = String(formData.get('listStatus') ?? '').trim();
   const back: (qs: string) => never = (qs) => redirect(`/billing/invoices?${status ? `status=${encodeURIComponent(status)}&` : ''}${qs}`);
 
@@ -278,7 +278,7 @@ export async function bulkInvoiceAction(formData: FormData): Promise<void> {
 /** Create a schedule. It records a RULE — nothing is sent here, and no "send the first one now" shortcut exists,
  *  because a create button that also delivers is not what anyone reading the form expects. */
 export async function createScheduleAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back: (qs: string) => never = (qs) => redirect(`/billing/schedules?${qs}`);
   const built = buildSchedule({
     report: String(formData.get('report') ?? ''),
@@ -298,7 +298,7 @@ export async function createScheduleAction(formData: FormData): Promise<void> {
 /** Pause or resume. Resuming RECOMPUTES the next run server-side, so a schedule paused for a month does not fire the
  *  instant it wakes up. */
 export async function toggleScheduleAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const back: (qs: string) => never = (qs) => redirect(`/billing/schedules?${qs}`);
   if (!id) back('error=notFound');

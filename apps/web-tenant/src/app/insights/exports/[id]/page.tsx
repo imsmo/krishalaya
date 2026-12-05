@@ -16,7 +16,7 @@ import { backHrefFor, insightExportHref, isInsightFrom, type InsightFrom } from 
 import { mintInsightDownloadAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('dairy.export.title.queued'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('dairy.export.title.queued'), robots: { index: false, follow: false } }; }
 const when = (iso: string | null, lang: string) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : null);
 
 export default async function InsightExportPage(
@@ -27,7 +27,7 @@ export default async function InsightExportPage(
   const from: InsightFrom = isInsightFrom(searchParams.from) ? searchParams.from : 'reports';
   const id = params.id; const self = insightExportHref(id, from); const back = backHrefFor(from);
   await requireSession(self);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   let job: ExportJob | null = null; let state: string = 'error';
   try { job = await tenantClient().exportsPlane.get(id); state = exportState(job); }
   catch (e) { const err = e instanceof SdkError ? e : null; state = exportTransportState(err?.code ?? 'generic', err?.status) ?? 'error'; }

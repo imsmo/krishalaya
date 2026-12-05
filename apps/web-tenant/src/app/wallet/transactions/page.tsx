@@ -26,8 +26,8 @@ import type { OrgLedgerRow } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('wal.ledgerTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('wal.ledgerTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function WalletTransactionsPage(
@@ -37,9 +37,9 @@ export default async function WalletTransactionsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/wallet/transactions');
-  const t = getTranslator();
-  const lang = getLang();
-  const canView = tenantHasPerm('wallet.org_view');
+  const t = await getTranslator();
+  const lang = await getLang();
+  const canView = await tenantHasPerm('wallet.org_view');
 
   if (!canView) {
     return (

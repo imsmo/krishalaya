@@ -14,8 +14,8 @@ import { CHC, DASH_LIMIT, chcState } from '../../../features/ops4/chc';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops4.dash.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops4.dash.title'), robots: { index: false, follow: false } };
 }
 
 export default async function ChcDashboardPage(
@@ -23,7 +23,7 @@ export default async function ChcDashboardPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(CHC.dashboard);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const act = chain4State('chc_act', searchParams);
   if (act) return <Ops4Chain t={t} chain="chc_act" state={act} page={CHC.dashboard} />;
   const c = opsClient();

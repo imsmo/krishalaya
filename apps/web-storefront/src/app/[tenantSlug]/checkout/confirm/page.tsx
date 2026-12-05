@@ -30,8 +30,8 @@ import { ltrText } from '../../../../features/rtl/span';
 const MAX_GROUP_ORDERS = 20;
 type SP = Record<string, string | undefined>;
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('checkout.confirmTitle'), robots: { index: false, follow: false } };
 }
 
@@ -43,8 +43,8 @@ export default async function TenantConfirmPage(
   const slug = params.tenantSlug;
   await requireSession(confirmHref(slug, searchParams.o ?? '', searchParams.g ?? null));
   if (!searchParams.o && !searchParams.g) notFound();
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const api = serverClient(slug);
   const shell = await loadTenantShell(slug);
   const org = shell.kind === 'ok' ? shell.tenant.displayName || null : null;

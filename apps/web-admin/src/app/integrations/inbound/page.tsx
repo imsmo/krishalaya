@@ -28,7 +28,7 @@ interface Meta {
 
 export default async function InboundPage(props: { searchParams: Promise<{ failuresOnly?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const failuresOnly = searchParams.failuresOnly === '1';
 

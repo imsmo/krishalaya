@@ -37,7 +37,7 @@ export default async function IntegrationsPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const registry = searchParams.registry === 'tenant' || searchParams.registry === 'partner' ? searchParams.registry : undefined;
 

@@ -30,7 +30,7 @@ const str = (fd: FormData, k: string) => String(fd.get(k) ?? '');
 
 /* ---- lookup types ---- */
 export async function createTypeAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const built = buildCreateType({ code: str(formData, 'code'), defaultName: str(formData, 'defaultName'), isTenantExtendable: str(formData, 'isTenantExtendable'), reason: str(formData, 'reason') });
   if (!built.ok) redirect(`/catalogue?error=${built.error}`);
   try { await adminPost('catalogue/lookup-types', { body: built.value }); }
@@ -40,7 +40,7 @@ export async function createTypeAction(formData: FormData): Promise<void> {
 }
 
 export async function updateTypeAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const code = str(formData, 'code').trim();
   if (!code) redirect('/catalogue');
   const built = buildUpdateType({ defaultName: str(formData, 'defaultName'), reason: str(formData, 'reason') });
@@ -53,7 +53,7 @@ export async function updateTypeAction(formData: FormData): Promise<void> {
 
 /* ---- lookup values ---- */
 export async function createValueAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const built = buildCreateValue({ typeCode: str(formData, 'typeCode'), code: str(formData, 'code'), defaultName: str(formData, 'defaultName'), meta: str(formData, 'meta'), sortOrder: str(formData, 'sortOrder'), reason: str(formData, 'reason') });
   const typeCode = str(formData, 'typeCode').trim();
   if (!built.ok) redirect(`/catalogue/lookup-types/${enc(typeCode)}?error=${built.error}`);
@@ -65,7 +65,7 @@ export async function createValueAction(formData: FormData): Promise<void> {
 }
 
 export async function updateValueAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/catalogue');
   const built = buildUpdateValue({ defaultName: str(formData, 'defaultName'), meta: str(formData, 'meta'), sortOrder: str(formData, 'sortOrder'), reason: str(formData, 'reason') });
@@ -77,7 +77,7 @@ export async function updateValueAction(formData: FormData): Promise<void> {
 }
 
 export async function setValueActiveAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/catalogue');
   const built = buildSetActive({ isActive: str(formData, 'isActive'), reason: str(formData, 'reason') });
@@ -90,7 +90,7 @@ export async function setValueActiveAction(formData: FormData): Promise<void> {
 
 /* ---- categories ---- */
 export async function createCategoryAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const built = buildCreateCategory({
     parentId: str(formData, 'parentId'), slug: str(formData, 'slug'), defaultName: str(formData, 'defaultName'),
     commerceKind: str(formData, 'commerceKind'), requiresLicense: str(formData, 'requiresLicense'), requiresCertificate: str(formData, 'requiresCertificate'),
@@ -106,7 +106,7 @@ export async function createCategoryAction(formData: FormData): Promise<void> {
 }
 
 export async function updateCategoryAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/catalogue/categories');
   const built = buildUpdateCategory({
@@ -121,7 +121,7 @@ export async function updateCategoryAction(formData: FormData): Promise<void> {
 }
 
 export async function moveCategoryAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/catalogue/categories');
   const built = buildMove({ newParentId: str(formData, 'newParentId'), reason: str(formData, 'reason') });
@@ -133,7 +133,7 @@ export async function moveCategoryAction(formData: FormData): Promise<void> {
 }
 
 export async function setCategoryActiveAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id').trim();
   if (!id) redirect('/catalogue/categories');
   const built = buildSetActive({ isActive: str(formData, 'isActive'), reason: str(formData, 'reason') });
@@ -159,7 +159,7 @@ function passThrough422(e: unknown): string | null {
 }
 
 export async function createAttributeAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/attributes?${qs}`);
   const built = buildAttribute((n) => String(formData.get(n) ?? ''));
   if (!built.ok) back(`error=attr_${built.error}`);
@@ -183,7 +183,7 @@ export async function createAttributeAction(formData: FormData): Promise<void> {
  * summarises: the consequence text is computed from the real binding count and must not be paraphrased.
  */
 export async function updateAttributeAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/catalogue/attributes');
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/attributes/${enc2(id)}?${qs}`);
@@ -215,7 +215,7 @@ export async function updateAttributeAction(formData: FormData): Promise<void> {
 }
 
 export async function setAttributeActiveAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/catalogue/attributes');
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/attributes/${enc2(id)}?${qs}`);
@@ -229,7 +229,7 @@ export async function setAttributeActiveAction(formData: FormData): Promise<void
 }
 
 export async function createOptionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const attributeId = String(formData.get('attributeId') ?? '').trim();
   if (!attributeId) redirect('/catalogue/attributes');
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/attributes/${enc2(attributeId)}?${qs}`);
@@ -247,7 +247,7 @@ export async function createOptionAction(formData: FormData): Promise<void> {
 }
 
 export async function setOptionActiveAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const attributeId = String(formData.get('attributeId') ?? '').trim();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/attributes/${enc2(attributeId)}?${qs}`);
@@ -261,7 +261,7 @@ export async function setOptionActiveAction(formData: FormData): Promise<void> {
 }
 
 export async function bindAttributeAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const categoryId = String(formData.get('categoryId') ?? '').trim();
   if (!categoryId) redirect('/catalogue/categories');
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/categories/${enc2(categoryId)}/bindings?${qs}`);
@@ -279,7 +279,7 @@ export async function bindAttributeAction(formData: FormData): Promise<void> {
 }
 
 export async function updateBindingAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const categoryId = String(formData.get('categoryId') ?? '').trim();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/categories/${enc2(categoryId)}/bindings?${qs}`);
@@ -299,7 +299,7 @@ export async function updateBindingAction(formData: FormData): Promise<void> {
 /** Unbind. POSTed rather than DELETEd from the console because a Server Action form cannot issue a DELETE — the API's
  *  verb is DELETE and this action calls it through the client's own delete helper. */
 export async function unbindAttributeAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const categoryId = String(formData.get('categoryId') ?? '').trim();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/categories/${enc2(categoryId)}/bindings?${qs}`);
@@ -313,7 +313,7 @@ export async function unbindAttributeAction(formData: FormData): Promise<void> {
 }
 
 export async function createUnitAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/units?${qs}`);
   const built = buildUnit((n) => String(formData.get(n) ?? ''));
   if (!built.ok) back(`error=unit_${built.error}`);
@@ -329,7 +329,7 @@ export async function createUnitAction(formData: FormData): Promise<void> {
 }
 
 export async function setUnitActiveAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const code = String(formData.get('code') ?? '').trim();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/units?${qs}`);
   if (!code) back('error=unit_generic');
@@ -344,7 +344,7 @@ export async function setUnitActiveAction(formData: FormData): Promise<void> {
 /** The factor. The console never parses it — `buildConversion` validates it as text and it is sent as text, so the
  *  numeric(20,10) value the operator typed is the value the database stores. */
 export async function upsertConversionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/units?${qs}`);
   const built = buildConversion((n) => String(formData.get(n) ?? ''));
   if (!built.ok) back(`error=unit_${built.error}`);
@@ -372,7 +372,7 @@ function scopeOrError(e: unknown): string | null {
 /** Author a human translation. Live on save — and language-scoped, because somebody who cannot read Tamil should not be
  *  typing Tamil onto a farmer-facing surface any more than they should be approving it. */
 export async function createTranslationAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/translations?${qs}`);
   const built = buildTranslation((n) => String(formData.get(n) ?? ''));
   if (!built.ok) back(`error=tr_${built.error}`);
@@ -396,7 +396,7 @@ export async function createTranslationAction(formData: FormData): Promise<void>
  * English, which the operator should be told plainly.
  */
 export async function reviewTranslationAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/catalogue/translations/queue');
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/translations/queue?${qs}`);
@@ -420,7 +420,7 @@ export async function reviewTranslationAction(formData: FormData): Promise<void>
 /** Withdraw a live translation. The entity falls back to English — degraded and readable, rather than wrong and
  *  confident. */
 export async function revokeTranslationAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/translations?${qs}`);
   if (!id) back('error=tr_generic');
@@ -438,7 +438,7 @@ export async function revokeTranslationAction(formData: FormData): Promise<void>
 
 /** Grant a language. Elevated — this is the act that decides who may speak for a language. */
 export async function grantReviewerAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/translations/reviewers?${qs}`);
   const built = buildGrant((n) => String(formData.get(n) ?? ''));
   if (!built.ok) back(`error=tr_${built.error}`);
@@ -453,7 +453,7 @@ export async function grantReviewerAction(formData: FormData): Promise<void> {
 }
 
 export async function revokeReviewerAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/translations/reviewers?${qs}`);
   if (!id) back('error=tr_generic');
@@ -467,7 +467,7 @@ export async function revokeReviewerAction(formData: FormData): Promise<void> {
 
 /** Request a machine run. It RECORDS and translates nothing; the success message says the gap count and says so. */
 export async function requestRunAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/translations?${qs}`);
   const built = buildRun((n) => String(formData.get(n) ?? ''), (n) => formData.getAll(n).map((v) => String(v)));
   if (!built.ok) back(`error=tr_${built.error}`);
@@ -489,7 +489,7 @@ export async function requestRunAction(formData: FormData): Promise<void> {
 
 /** Author a sourced calendar. Elevated: this is advice a farmer plants by. */
 export async function createCalendarAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/crop-calendars?${qs}`);
   const built = buildCalendar((n) => String(formData.get(n) ?? ''));
   if (!built.ok) back(`error=cal_${built.error}`);
@@ -507,7 +507,7 @@ export async function createCalendarAction(formData: FormData): Promise<void> {
 }
 
 export async function updateCalendarAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/catalogue/crop-calendars');
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/crop-calendars?${qs}`);
@@ -526,7 +526,7 @@ export async function updateCalendarAction(formData: FormData): Promise<void> {
 
 /** Withdraw or reinstate. Never a delete — farmers have planted by it. */
 export async function setCalendarActiveAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/crop-calendars?${qs}`);
   if (!id) back('error=cal_generic');
@@ -543,7 +543,7 @@ export async function setCalendarActiveAction(formData: FormData): Promise<void>
 
 /** Map a PRODUCT to an Agmarknet commodity code. */
 export async function upsertMappingAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const categoryId = String(formData.get('categoryId') ?? '').trim();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/crops/${enc2(categoryId)}?${qs}`);
   const built = buildMapping((n) => String(formData.get(n) ?? ''));
@@ -562,7 +562,7 @@ export async function upsertMappingAction(formData: FormData): Promise<void> {
 }
 
 export async function removeMappingAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const productId = String(formData.get('productId') ?? '').trim();
   const categoryId = String(formData.get('categoryId') ?? '').trim();
   const back: (qs: string) => never = (qs) => redirect(`/catalogue/crops/${enc2(categoryId)}?${qs}`);

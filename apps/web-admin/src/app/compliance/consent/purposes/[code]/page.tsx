@@ -54,7 +54,7 @@ export default async function ConsentPurposeDetailPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let p: PurposeDetail | undefined; let notice: string | undefined;
@@ -72,7 +72,7 @@ export default async function ConsentPurposeDetailPage(
   const draft = openDraft(p.versions);
   // DISPLAY GATING ONLY — reads the UNVERIFIED `sub` claim. The authority is `ck_cpv_maker_ne_checker` plus the server's
   // 409; null means "cannot tell", and the safe direction there is to show the control and let the server refuse.
-  const viewerId = adminUserId();
+  const viewerId = await adminUserId();
   const block = publishBlockedReason(draft, viewerId);
   const backlogTotal = reConsentTotal(p.reConsent);
 

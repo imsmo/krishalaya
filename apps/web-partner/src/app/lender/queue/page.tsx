@@ -18,8 +18,8 @@ import { partnerListFilter } from '../../../features/partner/application';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner4.queue.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner4.queue.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LenderQueuePage(
@@ -27,7 +27,7 @@ export default async function LenderQueuePage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await lenderGate();
   const act = chain4State('queue_act', searchParams);
   if (act) return <LenderChain t={t} chain="queue_act" state={act} />;

@@ -18,15 +18,15 @@ import { refreshSenderAction, registerSenderAction } from './actions';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('senders.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('senders.title'), robots: { index: false, follow: false } };
 }
 
 export default async function SendersPage(props: { searchParams: Promise<SP> }) {
   const sp = await props.searchParams;
   await requireSession('/settings/senders');
-  const t = getTranslator();
-  if (!tenantHasPerm('tenant.settings')) {
+  const t = await getTranslator();
+  if (!await tenantHasPerm('tenant.settings')) {
     return (<section><h1>{t.t('senders.title')}</h1><p className="kv-empty" role="status">{t.t('senders.restricted')}</p></section>);
   }
   let list: TenantSenderList | null = null;

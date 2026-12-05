@@ -15,13 +15,13 @@ import { auditHref } from '../../../../../features/forms/chain';
 import { AddEndpointChain } from './AddEndpointChain';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('wh.form.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('wh.form.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 export default async function NewEndpointPage() {
   await requireSession(NEW_ENDPOINT_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   let catalogue: WebhookCatalogueEntry[] | null = null; let state: string | null = null;
   try { catalogue = await tenantClient().webhooks.events(); }
   catch (e) { const err = e instanceof SdkError ? e : null; state = pageState(err?.code, err?.status); }

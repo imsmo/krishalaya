@@ -14,8 +14,8 @@ import { chain2State } from '../../../features/ops2/refusals';
 import { DASHBOARD_PAGE, parseCursor, parseStatus, parseWarehouse, readDashboard } from '../../../features/ops2/intake';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops2.whDash.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops2.whDash.title'), robots: { index: false, follow: false } };
 }
 
 export default async function WarehouseDashboardPage(
@@ -23,7 +23,7 @@ export default async function WarehouseDashboardPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/warehouse/dashboard');
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const form = chain2State('wh_form', searchParams);
   if (form) return <Ops2Chain t={t} chain="wh_form" state={form} />;
   const act = chain2State('wh_act', searchParams);

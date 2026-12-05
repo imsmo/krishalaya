@@ -8,7 +8,7 @@
 // (features/partner6/language.ts holds the cookie's name and attributes; it is defined once, there).
 // Server-only: the catalogs are tiny + framework-free, so there is no client provider and no per-request bundle cost.
 import 'server-only';
-import { cookies, headers, type UnsafeUnwrappedCookies, type UnsafeUnwrappedHeaders } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { Translator, resolveServable, DEFAULT_LANGUAGE, type LanguageDef } from '@krishalaya/i18n';
 import { en } from '../i18n/en';
 import { hi } from '../i18n/hi';
@@ -24,11 +24,11 @@ export const PARTNER_LANG = DEFAULT_LANGUAGE;
  *  PC-56 RTL-1d (founder Q1 "Draft all, opt-in only"): the cookie is a person's own choice (the language act on
  *  /account/notifications/preferences), so it resolves as EXPLICIT and may serve the Arabic machine draft; Accept-Language is a browser
  *  preference, so it resolves as IMPLICIT and can never serve Arabic — an `ar` browser gets English. */
-export function getLang(): string {
+export async function getLang(): Promise<string> {
   try {
-    const cookieLang = (cookies() as unknown as UnsafeUnwrappedCookies).get(LANG_COOKIE)?.value;
+    const cookieLang = (await cookies()).get(LANG_COOKIE)?.value;
     if (cookieLang) return resolveServable(cookieLang, 'explicit').code;
-    const accept = (headers() as unknown as UnsafeUnwrappedHeaders).get('accept-language') ?? '';
+    const accept = (await headers()).get('accept-language') ?? '';
     const first = accept.split(',')[0]?.trim();
     return resolveServable(first || DEFAULT_LANGUAGE, 'implicit').code;
   } catch {
@@ -37,12 +37,13 @@ export function getLang(): string {
 }
 
 /** Resolved language definition (code, native name, dir, intlLocale) for the active request. */
-export function getLanguageDef(): LanguageDef {
-  return resolveServable(getLang(), 'explicit');   // getLang() already applied the explicit/implicit rule
+export async function getLanguageDef(): Promise<LanguageDef> {
+  return resolveServable(await getLang(), 'explicit');   // getLang() already applied the explicit/implicit rule
 }
 
 /** A translator bound to the active language, with all catalogs registered (missing keys fall back to en). `ar` is the RTL-1d machine
  *  draft of every partner key (i18n/ar.ts — MACHINE DRAFT, NOT REVIEWED). */
-export function getTranslator(langCode = getLang()): Translator {
-  return new Translator(langCode).register('en', en).register('hi', hi).register('gu', gu).register('ar', ar);
+export async function getTranslator(langCode?: string): Promise<Translator> {
+  const code = langCode === undefined ? await getLang() : langCode;
+  return new Translator(code).register('en', en).register('hi', hi).register('gu', gu).register('ar', ar);
 }

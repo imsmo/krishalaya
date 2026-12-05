@@ -11,12 +11,12 @@ import type { AccountChrome } from '../../features/store4a/account';
 const base = (c: AccountChrome) => (c.kind === 'tenant' ? `/${encodeURIComponent(c.slug)}` : '');
 
 /** `flags` = the public flags the layout read (null when unreadable → no ribbon). */
-export function KillSwitchRibbon({ chrome, flags }: { chrome: AccountChrome; flags: { storefront_cart?: boolean; storefront_browse?: boolean } | null }) {
+export async function KillSwitchRibbon({ chrome, flags }: { chrome: AccountChrome; flags: { storefront_cart?: boolean; storefront_browse?: boolean } | null }) {
   if (!flags) return null;
   const browseOff = flags.storefront_browse === false;
   const cartOff = flags.storefront_cart === false;
   if (!browseOff && !cartOff) return null;
-  const t = getTranslator();
+  const t = await getTranslator();
   const b = base(chrome);
   const which = browseOff && cartOff ? 'both' : browseOff ? 'browse' : 'cart';
   return (

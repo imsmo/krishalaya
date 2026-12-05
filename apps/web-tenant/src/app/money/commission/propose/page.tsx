@@ -22,13 +22,13 @@ import { proposeCommissionAction } from './actions';
 import { DirArrow } from '../../../../components/DirArrow'; // PC-56 TENANT-CLOSE · RTL: the range arrow flips under dir="rtl"
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swa.com.propose'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swa.com.propose'), robots: { index: false, follow: false } }; }
 
 export default async function ProposeCommissionPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   const base = `${COMMISSION_HREF}/propose`;
   await requireSession(base);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const day = (ymd: string) => formatDate(`${ymd}T00:00:00+05:30`, lang, { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
   const step = chainStep(searchParams.step);
   const d = readProposalDraft(searchParams);
@@ -45,7 +45,7 @@ export default async function ProposeCommissionPage(props: { searchParams: Promi
   }
   const failed = (searchParams.error ?? '').split(',').filter((x) => /^[A-Za-z0-9_]{2,60}$/.test(x));
   const carried = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== ''));
-  if (!tenantHasPerm('commission.manage')) {
+  if (!await tenantHasPerm('commission.manage')) {
     return <section><h1>{t.t('swa.com.propose')}</h1><div className="kv-card kv-card--notice" role="alert"><strong>{t.t('swa.com.state.restricted.title')}</strong><p>{t.t('swa.com.state.locked')}</p></div></section>;
   }
 

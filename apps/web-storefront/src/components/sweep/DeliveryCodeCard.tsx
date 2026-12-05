@@ -5,9 +5,9 @@
 // logged, never put in a URL or an attribute, and the page is dynamic (never cached; order pages are never kept offline — store6/sw-rules).
 import { getTranslator } from '../../lib/i18n';
 
-export function DeliveryCodeCard({ code }: { code: string | null }) {
+export async function DeliveryCodeCard({ code }: { code: string | null }) {
   if (!code) return null;
-  const t = getTranslator();
+  const t = await getTranslator();
   return (
     <section className="kv-order__section kv-delivery-code" aria-labelledby="delivery-code-h" data-kv-delivery-code="shown">
       <h2 id="delivery-code-h">{t.t('notify1a.deliveryCode.title')}</h2>

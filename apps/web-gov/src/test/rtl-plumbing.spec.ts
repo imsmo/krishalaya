@@ -46,31 +46,31 @@ const COMING_SOON = LANGUAGE_REGISTRY.filter((l) => l.status !== 'live' && !PREV
 beforeEach(() => as({}));
 
 describe('lib/i18n: the cookie is a choice, Accept-Language is not', () => {
-  it('kvg_lang=ar → ar, rtl, the Western-digit Intl tag, and the Arabic catalogue', () => {
+  it('kvg_lang=ar → ar, rtl, the Western-digit Intl tag, and the Arabic catalogue', async () => {
     expect(LANG_COOKIE).toBe('kvg_lang');
     as({ cookie: 'ar' });
-    expect(getLang()).toBe('ar');
-    expect(getLanguageDef()).toMatchObject({ code: 'ar', dir: 'rtl', intlLocale: 'ar-AE-u-nu-latn' });
-    expect(getTranslator().t('rtl.draftBanner')).toBe(ar['rtl.draftBanner']);
-    expect(getTranslator().t('nav.brand')).toBe(ar['nav.brand']);
-    expect(getTranslator().t('gov2.apps.title')).toBe(ar['gov2.apps.title']);
+    expect(await getLang()).toBe('ar');
+    expect(await getLanguageDef()).toMatchObject({ code: 'ar', dir: 'rtl', intlLocale: 'ar-AE-u-nu-latn' });
+    expect((await getTranslator()).t('rtl.draftBanner')).toBe(ar['rtl.draftBanner']);
+    expect((await getTranslator()).t('nav.brand')).toBe(ar['nav.brand']);
+    expect((await getTranslator()).t('gov2.apps.title')).toBe(ar['gov2.apps.title']);
     expect(ar['gov2.apps.title']).not.toBe(en['gov2.apps.title']);
   });
-  it('an Accept-Language `ar` browser with no cookie gets ENGLISH', () => {
+  it('an Accept-Language `ar` browser with no cookie gets ENGLISH', async () => {
     for (const accept of ['ar', 'ar-AE', 'ar-AE,ar;q=0.9,en;q=0.8']) {
       as({ accept });
-      expect([accept, getLang(), getLanguageDef().dir]).toEqual([accept, 'en', 'ltr']);
-      expect(getTranslator().t('nav.brand')).toBe(en['nav.brand']);
+      expect([accept, await getLang(), (await getLanguageDef()).dir]).toEqual([accept, 'en', 'ltr']);
+      expect((await getTranslator()).t('nav.brand')).toBe(en['nav.brand']);
     }
   });
-  it('en / hi / gu unchanged from the cookie and from Accept-Language; a coming-soon code is refused', () => {
+  it('en / hi / gu unchanged from the cookie and from Accept-Language; a coming-soon code is refused', async () => {
     for (const c of ['en', 'hi', 'gu']) {
-      as({ cookie: c }); expect(getLanguageDef()).toMatchObject({ code: c, dir: 'ltr' });
-      as({ accept: c }); expect(getLanguageDef()).toMatchObject({ code: c, dir: 'ltr' });
+      as({ cookie: c }); expect(await getLanguageDef()).toMatchObject({ code: c, dir: 'ltr' });
+      as({ accept: c }); expect(await getLanguageDef()).toMatchObject({ code: c, dir: 'ltr' });
     }
-    as({}); expect(getLang()).toBe('en');
+    as({}); expect(await getLang()).toBe('en');
     expect(COMING_SOON.length).toBeGreaterThan(3);
-    for (const c of COMING_SOON) { as({ cookie: c }); expect([c, getLang()]).toEqual([c, 'en']); }
+    for (const c of COMING_SOON) { as({ cookie: c }); expect([c, await getLang()]).toEqual([c, 'en']); }
   });
 });
 

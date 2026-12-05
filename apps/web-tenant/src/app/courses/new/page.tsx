@@ -29,8 +29,8 @@ export const dynamic = 'force-dynamic';
 
 const PATH = NEW_COURSE_HREF;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('form.course.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('form.course.title'), robots: { index: false, follow: false } };
 }
 
 export default async function CourseFormPage(
@@ -38,7 +38,7 @@ export default async function CourseFormPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(PATH);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const id = typeof searchParams.id === 'string' && searchParams.id.length > 0 ? searchParams.id : null;
   const isEdit = id !== null;

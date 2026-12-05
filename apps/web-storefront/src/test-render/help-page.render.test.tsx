@@ -25,8 +25,8 @@ import { text } from './store1b-harness';
 import { S, SLUG, reset } from './sweep-fixtures';
 
 beforeEach(() => reset());
-const platform = () => renderToStaticMarkup(PlatformHelp());
-const store = async () => renderToStaticMarkup(await TenantHelp({ params: Promise.resolve({ tenantSlug: SLUG }) }));
+const platform = async () => await renderToStaticMarkup(PlatformHelp());
+const store = async () => await renderToStaticMarkup(await TenantHelp({ params: Promise.resolve({ tenantSlug: SLUG }) }));
 const fill = (k: string) => en[k].replace('{hours}', '24');
 const FALSE_LINES = /held until|track (your )?deliver|support team|platform wallet|from within your account/i;
 
@@ -55,8 +55,8 @@ describe('STORE-SWEEP-a · W311 · the money answer reads the store', () => {
     expect(w).toContain(en['help.a2unknown']);
     expect(w).toContain(fill('help.a2')); expect(w).toContain(en['help.a2cod']);
   });
-  it('the platform: BOTH cases, each named', () => {
-    const h = platform(); const w = text(h);
+  it('the platform: BOTH cases, each named', async () => {
+    const h = await platform(); const w = text(h);
     expect(h).toContain('data-kv-money="online on_delivery"');
     expect(w).toContain(`${en['help.a2when.online']} ${fill('help.a2')}`);
     expect(w).toContain(`${en['help.a2when.on_delivery']} ${en['help.a2cod']}`);
@@ -66,7 +66,7 @@ describe('STORE-SWEEP-a · W311 · the money answer reads the store', () => {
 
 describe('STORE-SWEEP-a · W311 · the questions, the refusals, the chrome', () => {
   it.each([['the platform', 'platform'], ['the organisation', 'tenant']] as const)('%s: every question of the registry in order; the refusals by name', async (_n, kind) => {
-    const h = kind === 'platform' ? platform() : await store(); const w = text(h);
+    const h = kind === 'platform' ? await platform() : await store(); const w = text(h);
     const printed = [...h.matchAll(/data-kv-help-entry="([a-z_]+)"/g)].map((m) => m[1]);
     expect(printed).toEqual(helpEntries(kind).map((e) => e.id));
     for (const e of helpEntries(kind)) expect(w).toContain(en[e.q]);
@@ -75,8 +75,8 @@ describe('STORE-SWEEP-a · W311 · the questions, the refusals, the chrome', () 
     expect(h).not.toMatch(/<input[^>]*type="search"|role="search"/);       // no help search (refused)
     expect(w).not.toMatch(/1800|\*123#|@/);
   });
-  it('the platform: "still need help?" → /contact; the platform-only question opens an organisation\'s store', () => {
-    const h = platform();
+  it('the platform: "still need help?" → /contact; the platform-only question opens an organisation\'s store', async () => {
+    const h = await platform();
     expect(h).toContain('data-kv-help-entry="open_store"');
     expect(h).toContain('href="/contact"');
     expect(h).toContain('href="/for-organisations"');

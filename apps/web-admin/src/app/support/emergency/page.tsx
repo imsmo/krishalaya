@@ -28,7 +28,7 @@ interface Row {
 
 export default async function EmergencyDeskPage(props: { searchParams: Promise<{ cursor?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let rows: Row[] = []; let next: string | null = null; let notice: string | undefined;

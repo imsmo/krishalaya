@@ -13,11 +13,11 @@ export async function POST(req: NextRequest) {
   if (!sameOrigin(req.headers.get('origin'), req.url)) return NextResponse.redirect(new URL('/login', req.url), { status: 303 });
   const form = await req.formData();
   if (form.get('_action') === 'logout') {
-    const token = getAdminToken();
+    const token = await getAdminToken();
     if (token) {
       await forwardToAdminApi(globalThis.fetch as unknown as FetchLike, env.serverAdminApiUrl, 'signOut', {}, { bearer: token, timeoutMs: 5_000 });
     }
-    clearAdminSession();
+    await clearAdminSession();
     return NextResponse.redirect(new URL('/login?error=signedOut', req.url), { status: 303 });
   }
   return NextResponse.redirect(new URL('/login', req.url), { status: 303 });

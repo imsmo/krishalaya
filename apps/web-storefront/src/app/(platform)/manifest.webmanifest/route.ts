@@ -21,8 +21,8 @@ import { getLanguageDef, getTranslator } from '../../../lib/i18n';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request): Promise<Response> {
-  const t = getTranslator();
-  const l = getLanguageDef();
+  const t = await getTranslator();
+  const l = await getLanguageDef();
   const locale = { lang: l.code, dir: l.dir === 'rtl' ? 'rtl' as const : 'ltr' as const };
   const slug = req.headers.get(TENANT_SLUG_HEADER);
   let body: unknown = null;

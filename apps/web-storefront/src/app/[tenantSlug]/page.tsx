@@ -53,7 +53,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata(props: { params: Promise<{ tenantSlug: string }> }): Promise<Metadata> {
   const params = await props.params;
-  const t = getTranslator();
+  const t = await getTranslator();
   // PC-56 TENANT-13d: the tenant's own (published) name, never its slug; the layout's template adds it to every page title
   const shell = await loadTenantShell(params.tenantSlug);
   const b = shell.kind === 'ok' ? shell.branding : null;
@@ -67,8 +67,8 @@ export default async function TenantStorefront(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const slug = params.tenantSlug;
   const basePath = `/${slug}`;
   const api = publicClient(slug);

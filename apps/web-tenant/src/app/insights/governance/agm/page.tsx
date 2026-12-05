@@ -18,14 +18,14 @@ import { AsOf } from '../../../../components/AsOf';
 import { asOfLabels } from '../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swd.agm.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swd.agm.title'), robots: { index: false, follow: false } };
 }
 
 export default async function AgmOverviewPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(AGM_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   let view: AgmOverview | null = null; let state: string | null = null;
   try { view = await tenantClient().agmPacks.overview(searchParams.cursor); }
   catch (e) { const err = e instanceof SdkError ? e : null; state = swdPageState(err?.code, err?.status); }

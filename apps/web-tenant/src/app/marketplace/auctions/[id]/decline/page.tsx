@@ -23,8 +23,8 @@ import { AuditEntryCard } from '../../../../people/ambassadors/AuditEntryCard';
 import { declineAuctionAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('auc.decline.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('auc.decline.title'), robots: { index: false, follow: false } };
 }
 
 export default async function AuctionDeclinePage(
@@ -34,8 +34,8 @@ export default async function AuctionDeclinePage(
   const params = await props.params;
   const base = `${AUCTIONS_HREF}/${encodeURIComponent(params.id)}/decline`;
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null | undefined) => moneyText(m ?? '0', 'INR', lang);
   const when = (iso: string) => formatDate(iso, lang, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
   const step = chainStep(searchParams.step);

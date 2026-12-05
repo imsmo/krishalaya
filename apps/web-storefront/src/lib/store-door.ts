@@ -6,7 +6,7 @@ import 'server-only';
 import { sessionTenantClient } from './api-client';
 
 export async function sessionStoreSlug(): Promise<string | null> {
-  try { return (await sessionTenantClient().storefront.tenant()).slug ?? null; } catch { return null; }
+  try { return (await (await sessionTenantClient()).storefront.tenant()).slug ?? null; } catch { return null; }
 }
 
 /** Carry a door's query along (strings only, bounded), dropping anything else. */

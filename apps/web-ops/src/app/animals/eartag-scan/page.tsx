@@ -9,14 +9,14 @@ import { chain4State } from '../../../features/ops4/refusals';
 import { ANIMALS } from '../../../features/ops4/upkeep';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('ops4.animals.eartag.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('ops4.animals.eartag.title'), robots: { index: false, follow: false } }; }
 
 export default async function AnimalEartagPage(
   props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }
 ) {
   const searchParams = await props.searchParams;
   await requireSession(ANIMALS.eartag);
-  const t = getTranslator();
+  const t = await getTranslator();
   const act = chain4State('eartag_act', searchParams);
   if (act) return <Ops4Chain t={t} chain="eartag_act" state={act} page={ANIMALS.eartag} />;
   return <AnimalHonestView t={t} surface="eartag" />;

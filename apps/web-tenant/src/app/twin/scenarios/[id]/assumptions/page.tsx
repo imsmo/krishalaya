@@ -22,8 +22,8 @@ import {
 import { saveAssumptionsAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('twin.assume.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('twin.assume.title'), robots: { index: false, follow: false } };
 }
 
 export default async function AssumptionsPage(
@@ -33,8 +33,8 @@ export default async function AssumptionsPage(
   const params = await props.params;
   const base = assumptionsBase(params.id);
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const failed = typeof searchParams.error === 'string' ? searchParams.error.split(',').filter((x) => /^[A-Za-z_]{2,40}$/.test(x)) : [];
   const c = tenantClient();

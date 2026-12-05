@@ -14,8 +14,8 @@ import { RefusalList } from '../RefusalList';
 import { accountHref, type AccountChrome } from '../../features/store4a/account';
 import { comingSoonLanguages, liveLanguages } from '../../features/sweep/languages';
 
-export function LanguageScreen({ chrome, from, active }: { chrome: AccountChrome; from: string; active: string }) {
-  const t = getTranslator();
+export async function LanguageScreen({ chrome, from, active }: { chrome: AccountChrome; from: string; active: string }) {
+  const t = await getTranslator();
   const live = liveLanguages();
   const soon = comingSoonLanguages();
   return (

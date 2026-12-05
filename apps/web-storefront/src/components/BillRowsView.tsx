@@ -6,9 +6,9 @@ import type { Bill } from '../features/checkout/bill-rows';
 import { moneyText } from '../features/discovery/money';
 import { getTranslator, getLang } from '../lib/i18n';
 
-export function BillRowsView({ bill }: { bill: Bill }) {
-  const t = getTranslator();
-  const lang = getLang();
+export async function BillRowsView({ bill }: { bill: Bill }) {
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (minor: string) => moneyText(minor, bill.currencyCode, lang) ?? t.t('money.unavailable');
   return (
     <div className="kv-confirm__totals" data-kv-bill={bill.sums ? 'sums' : 'mismatch'}>

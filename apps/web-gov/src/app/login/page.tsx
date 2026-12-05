@@ -4,7 +4,7 @@
 // their httpOnly cookies (set by ./actions.ts — never the URL), and the platform switch `gov_console` from the public flag map: OFF prints the
 // switched-off sentence instead of a form that would 404. The success state names the authority from `GET /v1/gov/me`. noindex.
 import type { Metadata } from 'next';
-import { cookies, type UnsafeUnwrappedCookies } from 'next/headers';
+import { cookies } from 'next/headers';
 import { getLang, getTranslator } from '../../lib/i18n';
 import { anonClient } from '../../lib/api-client';
 import { govGate } from '../../lib/session';
@@ -15,8 +15,8 @@ import { requestOtpAction, verifyOtpAction, chooseAction, twoFactorAction, enrol
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('login.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('login.title'), robots: { index: false, follow: false } };
 }
 
 async function consoleSwitch(): Promise<'on' | 'off' | 'unknown'> {
@@ -31,14 +31,14 @@ function maskPhone(raw: string | undefined): string | null {
   const digits = String(raw ?? '').replace(/[^0-9]/g, '');
   return digits.length < 4 ? null : `${'•'.repeat(6)}${digits.slice(-3)}`;
 }
-function json<T>(name: string, fallback: T): T {
-  try { return JSON.parse((cookies() as unknown as UnsafeUnwrappedCookies).get(name)?.value ?? '') as T; } catch { return fallback; }
+async function json<T>(name: string, fallback: T): Promise<T> {
+  try { return JSON.parse((await cookies()).get(name)?.value ?? '') as T; } catch { return fallback; }
 }
 const num = (v: string | undefined) => (v !== undefined && /^\d{1,4}$/.test(v) ? Number(v) : null);
 
 export default async function LoginPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
-  const t = getTranslator();
+  const t = await getTranslator();
   const act = chain1State('login_form', searchParams) as 'form-error' | 'review' | 'success' | 'failure' | null;
   const off = !act && (await consoleSwitch()) === 'off';
   let signedInTo: string | null = null;
@@ -55,11 +55,11 @@ export default async function LoginPage(props: { searchParams: Promise<Record<st
       left={num(searchParams.left)}
       wait={num(searchParams.wait)}
       phoneMasked={maskPhone((await cookies()).get('kvg_pending_phone')?.value)}
-      choices={json<{ authorities?: Array<{ id: string; name: string }> }>('kvg_choice', {}).authorities ?? []}
-      enrolKey={json<{ secret: string; otpauthUri: string } | null>('kvg_enrol_key', null)}
-      recoveryCodes={json<string[] | null>('kvg_recovery', null)}
+      choices={(await json<{ authorities?: Array<{ id: string; name: string }> }>('kvg_choice', {})).authorities ?? []}
+      enrolKey={await json<{ secret: string; otpauthUri: string } | null>('kvg_enrol_key', null)}
+      recoveryCodes={await json<string[] | null>('kvg_recovery', null)}
       signedInTo={signedInTo}
-      lang={getLang()}
+      lang={await getLang()}
       actions={{ requestOtp: requestOtpAction, verifyOtp: verifyOtpAction, choose: chooseAction, twoFactor: twoFactorAction, enrol: enrolAction, confirmEnrol: confirmEnrolAction, startOver: startOverAction }}
     />
   );

@@ -31,8 +31,8 @@ import type { Dispute, DisputeMessage, DisputeMoneyState, RefundApproval } from 
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('disputeDetail.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('disputeDetail.title'), robots: { index: false, follow: false } };
 }
 
 const ERR = new Set(['review', 'escalate', 'resolve', 'type', 'amount', 'illegal', 'respond', 'message', 'notparty', 'refundsOff', 'forbidden',
@@ -48,8 +48,8 @@ export default async function DisputeDetailPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(`/disputes/${params.id}`);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let dispute: Dispute;
   try { dispute = await tenantClient().disputes.get(params.id); }
@@ -64,8 +64,8 @@ export default async function DisputeDetailPage(
 
   // W141's money card + the refund gate + the approval history. Each degrades on its own (Law 12) — and the money
   // card degrades to SILENCE rather than to zeroes: a card that cannot read the ledger must not print a figure.
-  const canResolvePerm = tenantHasPerm('dispute.resolve');
-  const canRefundPerm = tenantHasPerm('order.refund');
+  const canResolvePerm = await tenantHasPerm('dispute.resolve');
+  const canRefundPerm = await tenantHasPerm('order.refund');
   let moneyBox: DisputeMoneyState | null = null;
   let moneyFailed = false;
   try { moneyBox = await tenantClient().disputes.money(params.id); } catch { moneyFailed = true; }

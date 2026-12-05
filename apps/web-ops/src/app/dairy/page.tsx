@@ -17,8 +17,8 @@ import type { DairyMembership, DairyCollection, MilkBill, DairyRateCard } from '
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dairy.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dairy.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['bill', 'preview']);
@@ -29,8 +29,8 @@ export default async function DairyPosPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/dairy');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const client = opsClient();
 
   let members: DairyMembership[] = []; let membersFailed = false;

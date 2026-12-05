@@ -36,7 +36,7 @@ export default async function BindingsPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let view: BindingsView | null = null; let attributes: AttributeRow[] = []; let notice: string | undefined;

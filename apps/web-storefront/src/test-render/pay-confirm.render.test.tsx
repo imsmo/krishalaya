@@ -50,7 +50,7 @@ describe('STORE-2c · the platform money routes are doors to the organisation', 
   });
   it('the session\'s store cannot be read → said, with a Retry (a reload of the door) — never a guessed store', async () => {
     fails(true);
-    const h = renderToStaticMarkup(await PlatformPayDoor({ searchParams: Promise.resolve({ o: 'o1' }) }));
+    const h = await renderToStaticMarkup(await PlatformPayDoor({ searchParams: Promise.resolve({ o: 'o1' }) }));
     expect(h).toContain('data-kv-state="error"');
     expect(h).toContain('href="/checkout/pay?o=o1" class="kv-btn" data-kv-retry="reload"');
     expect(text(h)).toContain(en['store2c.doorError']);
@@ -58,7 +58,7 @@ describe('STORE-2c · the platform money routes are doors to the organisation', 
   it('/auctions/[id]: a signed-in buyer → the auction under their store; anonymous → "open it from its organisation\'s store"', async () => {
     await expect(PlatformAuctionDoor({ params: Promise.resolve({ id: AUCTION }) })).rejects.toThrow(`REDIRECT /anand-fpo/auctions/${AUCTION}`);
     C.token = null;
-    const h = renderToStaticMarkup(await PlatformAuctionDoor({ params: Promise.resolve({ id: AUCTION }) }));
+    const h = await renderToStaticMarkup(await PlatformAuctionDoor({ params: Promise.resolve({ id: AUCTION }) }));
     expect(h).toContain('data-kv-state="which-store"');
     expect(text(h)).toContain(en['store2c.auction.whichStore']);
   });

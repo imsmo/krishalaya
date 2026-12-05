@@ -28,7 +28,7 @@ export default async function BreachesPage(
   props: { searchParams: Promise<{ cursor?: string; status?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const status = (BREACH_STATUSES as readonly string[]).includes(searchParams.status ?? '') ? searchParams.status : undefined;
 

@@ -20,8 +20,8 @@ import { actOnApplicationAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('gov2.app.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('gov2.app.title'), robots: { index: false, follow: false } };
 }
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -34,7 +34,7 @@ export default async function ApplicationPage(
   const params = await props.params;
   const id = params.id;
   const me = await requireGov(isApplicationId(id) ? `/applications/${id}` : '/applications');
-  const t = getTranslator();
+  const t = await getTranslator();
   const chain = appChainFor(searchParams, true);
   const state = chain ? chain2State(chain, searchParams) : null;
   const back = appChainBack(id);
@@ -58,7 +58,7 @@ export default async function ApplicationPage(
     const act = actParam(searchParams.do);
     // the confirm form is shown only for an act this person is OFFERED on this application now (the API decides again)
     if (appState === 'ok' && app && act && offeredActs(me, app.status, null).includes(act)) {
-      return <Gov2Chain t={t} chain={chain} state={state} back={back}><ActForm t={t} lang={getLang()} appId={app.id} act={act} idemKey={randomUUID()} action={actOnApplicationAction} /></Gov2Chain>;
+      return <Gov2Chain t={t} chain={chain} state={state} back={back}><ActForm t={t} lang={await getLang()} appId={app.id} act={act} idemKey={randomUUID()} action={actOnApplicationAction} /></Gov2Chain>;
     }
     return <Gov2Chain t={t} chain={chain} state="failure" back={back}><ActFailureNote t={t} error={appState === 'not_found' ? 'GOV_APPLICATION_NOT_FOUND' : 'GOV_ACT_NOT_NOW'} /></Gov2Chain>;
   }
@@ -67,5 +67,5 @@ export default async function ApplicationPage(
   if (appState === 'ok' && me.person.permissions.includes('authority.members.read')) {
     try { rows = await client.gov.members.list(); } catch { rows = null; }
   }
-  return <ApplicationDetailView t={t} lang={getLang()} state={appState} me={me} id={id} app={app} facts={null} decision={decisionFact(rows, me.person.userId)} />;
+  return <ApplicationDetailView t={t} lang={await getLang()} state={appState} me={me} id={id} app={app} facts={null} decision={decisionFact(rows, me.person.userId)} />;
 }

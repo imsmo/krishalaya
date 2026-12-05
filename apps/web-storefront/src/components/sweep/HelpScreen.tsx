@@ -32,8 +32,8 @@ export function helpLinkHref(c: AccountChrome, link: HelpLink): string {
 }
 
 /** `flags` = the STORE's public flags (null when unreadable); ignored on the platform. */
-export function HelpScreen({ chrome, flags }: { chrome: AccountChrome; flags: StorefrontFlags | null }) {
-  const t = getTranslator();
+export async function HelpScreen({ chrome, flags }: { chrome: AccountChrome; flags: StorefrontFlags | null }) {
+  const t = await getTranslator();
   const hours = String(QUALITY_WINDOW_HOURS);
   const money = moneyCases(chrome.kind, flags);
   const entries = helpEntries(chrome.kind);

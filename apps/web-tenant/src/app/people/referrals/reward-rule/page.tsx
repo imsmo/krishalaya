@@ -14,13 +14,13 @@ import { getTranslator } from '../../../../lib/i18n';
 import { REFERRALS_HREF, REWARD_RULE_HREF } from '../../../../features/ambassadors/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ref.rule.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ref.rule.title'), robots: { index: false, follow: false } };
 }
 
 export default async function RewardRulePage() {
   await requireSession(REWARD_RULE_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   return (
     <section>
       <nav className="kv-breadcrumb" aria-label={t.t('amb.breadcrumb')}><Link href={REFERRALS_HREF}>{t.t('ref.title')}</Link> / <span aria-current="page">{t.t('ref.rule.title')}</span></nav>

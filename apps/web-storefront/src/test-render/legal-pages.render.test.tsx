@@ -29,7 +29,7 @@ import { EMPTY_FACTS, FULL_FACTS, S, SLUG, reset } from './sweep-fixtures';
 import { L, httpError, policy, resetLegal } from './legal-fixtures';
 
 beforeEach(() => { reset(); resetLegal(EMPTY_FACTS); });
-const render = async (el: Promise<JSX.Element>) => renderToStaticMarkup(await el);
+const render = async (el: Promise<JSX.Element>) => await renderToStaticMarkup(await el);
 const terms = () => render(Terms());
 
 describe('LEGAL-1 · a published policy', () => {
@@ -151,21 +151,21 @@ describe('LEGAL-1 · the store route', () => {
 });
 
 describe('LEGAL-1 · footers and metadata', () => {
-  it('the platform footer links all four pages (localized)', () => {
-    const h = renderToStaticMarkup(<SiteFooter />);
+  it('the platform footer links all four pages (localized)', async () => {
+    const h = await renderToStaticMarkup(<SiteFooter />);
     for (const s of ['terms', 'privacy', 'refunds', 'shipping']) expect([s, h.includes(`href="/${s}"`), text(h).includes(en[`legal.footer.${s}`])]).toEqual([s, true, true]);
     expect(h).toContain('data-kv-foot-col="legal"');
   });
-  it('a store\'s footer links ITS four pages; in Gujarati the labels are Gujarati', () => {
+  it('a store\'s footer links ITS four pages; in Gujarati the labels are Gujarati', async () => {
     S.lang = 'gu';
-    const h = renderToStaticMarkup(<TenantFooter name="Anand FPO Mandi" slug={SLUG} showPoweredBy={false} />);
+    const h = await renderToStaticMarkup(<TenantFooter name="Anand FPO Mandi" slug={SLUG} showPoweredBy={false} />);
     for (const s of ['terms', 'privacy', 'refunds', 'shipping']) expect([s, h.includes(`href="/${SLUG}/${s}"`), text(h).includes(gu[`legal.footer.${s}`])]).toEqual([s, true, true]);
   });
-  it('the <title> and description are localized', () => {
-    expect(termsMeta()).toEqual({ title: en['legal.terms.title'], description: en['legal.terms.description'] });
+  it('the <title> and description are localized', async () => {
+    expect(await termsMeta()).toEqual({ title: en['legal.terms.title'], description: en['legal.terms.description'] });
     S.lang = 'hi';
-    expect(shippingMeta()).toEqual({ title: hi['legal.shipping.title'], description: hi['legal.shipping.description'] });
+    expect(await shippingMeta()).toEqual({ title: hi['legal.shipping.title'], description: hi['legal.shipping.description'] });
     S.lang = 'gu';
-    expect(tenantRefundsMeta()).toEqual({ title: gu['legal.refunds.title'], description: gu['legal.refunds.description'] });
+    expect(await tenantRefundsMeta()).toEqual({ title: gu['legal.refunds.title'], description: gu['legal.refunds.description'] });
   });
 });

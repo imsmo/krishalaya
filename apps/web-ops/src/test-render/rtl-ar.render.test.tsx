@@ -72,7 +72,7 @@ function as(who: Who) {
 async function page(who: Who, mount: () => Promise<React.ReactNode>): Promise<string> {
   as(who);
   const children = await mount();
-  return renderToStaticMarkup(<RootLayout>{children}</RootLayout>);
+  return await renderToStaticMarkup(<RootLayout>{children}</RootLayout>);
 }
 const home = () => DashboardPage();
 const payout = () => PayoutPage({ searchParams: Promise.resolve({}) });
@@ -99,24 +99,24 @@ beforeEach(() => { as({}); });
 
 // ---- 1 · resolution ----------------------------------------------------------------------------------------------------------------------
 describe('1 · the ops console serves Arabic only from an explicit choice (founder Q1 "opt-in only")', () => {
-  it('the kvo_lang cookie `ar` (set by the switcher or ?lang=) → ar, rtl, Western-digit Intl tag', () => {
+  it('the kvo_lang cookie `ar` (set by the switcher or ?lang=) → ar, rtl, Western-digit Intl tag', async () => {
     as({ cookie: 'ar' });
-    expect(getLang()).toBe('ar');
-    expect(getLanguageDef()).toMatchObject({ code: 'ar', dir: 'rtl', intlLocale: 'ar-AE-u-nu-latn' });
+    expect(await getLang()).toBe('ar');
+    expect(await getLanguageDef()).toMatchObject({ code: 'ar', dir: 'rtl', intlLocale: 'ar-AE-u-nu-latn' });
   });
-  it('an Accept-Language `ar` browser with no cookie gets ENGLISH — never Arabic from a browser preference', () => {
+  it('an Accept-Language `ar` browser with no cookie gets ENGLISH — never Arabic from a browser preference', async () => {
     for (const accept of ['ar', 'ar-AE', 'ar-AE,ar;q=0.9,en;q=0.8']) {
       as({ accept });
-      expect(getLang()).toBe('en');
-      expect(getLanguageDef().dir).toBe('ltr');
+      expect(await getLang()).toBe('en');
+      expect((await getLanguageDef()).dir).toBe('ltr');
     }
   });
-  it('en / hi / gu resolve exactly as before; a coming-soon code is still refused', () => {
+  it('en / hi / gu resolve exactly as before; a coming-soon code is still refused', async () => {
     for (const code of ['en', 'hi', 'gu']) {
-      as({ cookie: code }); expect(getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
-      as({ accept: code }); expect(getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
+      as({ cookie: code }); expect(await getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
+      as({ accept: code }); expect(await getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
     }
-    as({ cookie: 'ur' }); expect(getLang()).toBe('en');
+    as({ cookie: 'ur' }); expect(await getLang()).toBe('en');
   });
 });
 
@@ -149,7 +149,7 @@ describe('2 · the shell under Arabic: <html dir>, the machine-draft banner, the
   });
   it('the banner is drawn on the bare (signed-out) surface too', async () => {
     mockReq.cookies = { [LANG_COOKIE]: 'ar' }; mockReq.headers = {};
-    const html = renderToStaticMarkup(<RootLayout><p>x</p></RootLayout>);
+    const html = await renderToStaticMarkup(<RootLayout><p>x</p></RootLayout>);
     expect(html).toMatch(BANNER);
     expect(html).not.toContain('class="kv-sidebar"');
   });
@@ -244,33 +244,33 @@ describe('4 · under en / hi / gu every page is BYTE-IDENTICAL to the bare 94d07
 
 // ---- 5 · codes in Arabic sentences; the error boundary ------------------------------------------------------------------------------------
 describe('5 · codes inside Arabic sentences are isolated; the error boundary reads the cookie as a choice', () => {
-  it('the maintenance entry\'s server id inside the Arabic sentence is one isolated run; under en the sentence is unchanged', () => {
+  it('the maintenance entry\'s server id inside the Arabic sentence is one isolated run; under en the sentence is unchanged', async () => {
     const entry = { id: '0192d2c4-c001-7000-8000-00000000abcd', logType: 'service', performedOn: '2026-11-01', engineHoursAt: null, costMinor: '150000' } as never;
     as({ cookie: 'ar' });
-    const a = renderToStaticMarkup(<MaintRecorded t={getTranslator()} lang="ar" entry={entry} machine="x" />);
+    const a = await renderToStaticMarkup(<MaintRecorded t={await getTranslator()} lang="ar" entry={entry} machine="x" />);
     expect(a).toContain(esc(ar['ops4.upkeep.recordedId'].replace('{id}', `${LRI}0192d2c4-c001-7000-8000-00000000abcd${PDI}`)));
     expect(a).toContain(`${LRI}₹1,500.00${PDI}`);
     as({ cookie: 'en' });
-    const e = renderToStaticMarkup(<MaintRecorded t={getTranslator()} lang="en" entry={entry} machine="x" />);
+    const e = await renderToStaticMarkup(<MaintRecorded t={await getTranslator()} lang="en" entry={entry} machine="x" />);
     expect(e).toContain(esc(en['ops4.upkeep.recordedId'].replace('{id}', '0192d2c4-c001-7000-8000-00000000abcd')));
     expect(e).not.toMatch(/[⁦-⁩]/);
   });
-  it('the incident\'s subject reference and a recorded loss are isolated inside the Arabic sentences', () => {
+  it('the incident\'s subject reference and a recorded loss are isolated inside the Arabic sentences', async () => {
     const breach = { ...BREACH, subjectRef: 'LOT-2026-0042', device: { id: 'd-1', serial: 'LG-0007' } };
     as({ cookie: 'ar' });
-    const html = renderToStaticMarkup(<AlertIncidentView t={getTranslator()} lang="ar" state="ok" id={BREACH.id} breach={breach} />);
+    const html = await renderToStaticMarkup(<AlertIncidentView t={await getTranslator()} lang="ar" state="ok" id={BREACH.id} breach={breach} />);
     expect(html).toContain(`${LRI}LOT-2026-0042${PDI}`);
     expect(html).toContain(`${LRI}LG-0007${PDI}`);
     expect(html).toContain(`${LRI}₹1,250.50${PDI}`);
     as({ cookie: 'en' });
-    expect(renderToStaticMarkup(<AlertIncidentView t={getTranslator()} lang="en" state="ok" id={BREACH.id} breach={breach} />)).not.toMatch(/[⁦-⁩]/);
+    expect(await renderToStaticMarkup(<AlertIncidentView t={await getTranslator()} lang="en" state="ok" id={BREACH.id} breach={breach} />)).not.toMatch(/[⁦-⁩]/);
   });
-  it('app/error.tsx: kvo_lang=ar → the Arabic words; hi as before; a coming-soon or absent cookie → English', () => {
+  it('app/error.tsx: kvo_lang=ar → the Arabic words; hi as before; a coming-soon or absent cookie → English', async () => {
     const g = globalThis as unknown as { document?: { cookie: string } };
-    const render = (cookie: string) => { g.document = { cookie }; try { return renderToStaticMarkup(<ErrorBoundary error={new Error('x')} reset={() => undefined} />); } finally { delete g.document; } };
-    expect(render(`${LANG_COOKIE}=ar`)).toContain(`<h1>${esc(ar['common.errorTitle'])}</h1>`);
-    expect(render(`a=1; ${LANG_COOKIE}=hi`)).toContain(`<h1>${esc(hi['common.errorTitle'])}</h1>`);
-    expect(render(`${LANG_COOKIE}=ur`)).toContain(`<h1>${esc(en['common.errorTitle'])}</h1>`);
-    expect(render('')).toContain(`<h1>${esc(en['common.errorTitle'])}</h1>`);
+    const render = async (cookie: string) => { g.document = { cookie }; try { return await renderToStaticMarkup(<ErrorBoundary error={new Error('x')} reset={() => undefined} />); } finally { delete g.document; } };
+    expect(await render(`${LANG_COOKIE}=ar`)).toContain(`<h1>${esc(ar['common.errorTitle'])}</h1>`);
+    expect(await render(`a=1; ${LANG_COOKIE}=hi`)).toContain(`<h1>${esc(hi['common.errorTitle'])}</h1>`);
+    expect(await render(`${LANG_COOKIE}=ur`)).toContain(`<h1>${esc(en['common.errorTitle'])}</h1>`);
+    expect(await render('')).toContain(`<h1>${esc(en['common.errorTitle'])}</h1>`);
   });
 });

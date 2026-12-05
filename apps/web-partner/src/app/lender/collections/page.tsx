@@ -13,8 +13,8 @@ import { chain5State } from '../../../features/partner5/refusals';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner5.collections.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner5.collections.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LenderCollectionsPage(
@@ -22,7 +22,7 @@ export default async function LenderCollectionsPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator();
+  const t = await getTranslator();
   await lenderGate();
   const act = chain5State('collections_act', searchParams);
   if (act) return <LenderChain5 t={t} chain="collections_act" state={act} />;

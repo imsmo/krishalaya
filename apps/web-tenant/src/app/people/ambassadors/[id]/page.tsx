@@ -28,8 +28,8 @@ import { AsOf } from '../../../../components/AsOf';
 import { asOfLabels } from '../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('amb.detail.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('amb.detail.title'), robots: { index: false, follow: false } };
 }
 
 const TARGET_ERRORS = new Set(['ambassador', 'metric', 'dates', 'dateOrder', 'value', 'TARGET_EXISTS', 'AMBASSADOR_NOT_FOUND']);
@@ -41,8 +41,8 @@ export default async function AmbassadorDetailPage(
   const params = await props.params;
   const base = detailHref(params.id);
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string) => moneyText(m, 'INR', lang);
   if (!env.featureAmbassadors) {
     return <section><h1>{t.t('amb.detail.title')}</h1><div className="kv-card kv-card--notice" role="status"><strong>{t.t('amb.state.flaggedOff.title')}</strong><p>{t.t('amb.state.flaggedOff.body')}</p></div></section>;

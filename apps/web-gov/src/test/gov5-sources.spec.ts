@@ -72,7 +72,7 @@ describe('PC-56 GOV-5a · E2 — /mgnrega reads nothing and writes nothing', () 
   });
   it('the chains are answered before nothing else is read: the page renders a chain or the view, and makes no other call', () => {
     const p = code(read('app/mgnrega/page.tsx'));
-    expect([...p.matchAll(/await (\w+)\(/g)].map((m) => m[1])).toEqual(['requireGov']);
+    expect([...p.matchAll(/await (\w+)\(/g)].map((m) => m[1])).toEqual(['getTranslator', 'requireGov', 'getTranslator']);   // ASYNC-1: the translator is now awaited (language cookie) — still no data read but requireGov
   });
 });
 

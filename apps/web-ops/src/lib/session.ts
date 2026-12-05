@@ -17,21 +17,21 @@ export { safeNext };
 
 /** Mint a new access token from the refresh cookie. Returns the new access token, or null (clearing dead cookies). */
 export async function refreshSession(): Promise<string | null> {
-  const refreshToken = getRefreshToken();
+  const refreshToken = await getRefreshToken();
   if (!refreshToken) return null;
   try {
     const tokens = await anonClient().auth.refresh(refreshToken, env.tenantId);
-    setSession(tokens.accessToken, tokens.refreshToken, tokens.expiresInSec);
+    await setSession(tokens.accessToken, tokens.refreshToken, tokens.expiresInSec);
     return tokens.accessToken;
   } catch {
-    clearSession(); // expired/rotated/invalid → send the user back through login
+    await clearSession(); // expired/rotated/invalid → send the user back through login
     return null;
   }
 }
 
 /** Resolve a usable access token (refreshing silently if needed), or null when the visitor is anonymous. */
 export async function resolveSessionToken(): Promise<string | null> {
-  return getAccessToken() ?? (await refreshSession());
+  return await getAccessToken() ?? (await refreshSession());
 }
 
 /** Gate a protected console page: returns the access token, or redirects anonymous staff to login with a return path. */

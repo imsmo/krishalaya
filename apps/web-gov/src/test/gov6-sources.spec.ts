@@ -56,7 +56,7 @@ describe('PC-56 GOV-6a · E2 — no new SDK call; /dashboard\'s reads unchanged'
   });
   it('/dashboard awaits requireGov and ONE govClient().gov.overview() — nothing else; the gov6 chains return before that read', () => {
     const p = code(read('app/dashboard/page.tsx'));
-    expect([...p.matchAll(/await ([\w.]+(?:\(\)[\w.]+)*)\(/g)].map((m) => m[1])).toEqual(['requireGov', 'govClient().gov.overview']);
+    expect([...p.matchAll(/await ([\w.]+(?:\(\)[\w.]+)*)\(/g)].map((m) => m[1])).toEqual(['getTranslator', 'requireGov', 'getTranslator', 'govClient().gov.overview', 'getLang']);   // ASYNC-1: language reads are now awaited; ONE data read, unchanged
     expect((p.match(/govClient\(/g) ?? []).length).toBe(1);
     expect(p.indexOf('chain6For(searchParams)')).toBeGreaterThan(-1);
     expect(p.indexOf('return <Gov6Chain')).toBeLessThan(p.indexOf('govClient()'));
@@ -103,7 +103,7 @@ describe('PC-56 GOV-6b · E1 / E2 — /access: no new route, no new read, no aud
   });
   it('/access awaits requireGov and ONE govClient().gov.members.list() — unchanged; the gov6 chains are answered (with the gov4 ones) before that read', () => {
     const p = code(read('app/access/page.tsx'));
-    expect([...p.matchAll(/await ([\w.]+(?:\(\)[\w.]+)*)\(/g)].map((m) => m[1])).toEqual(['requireGov', 'govClient().gov.members.list']);
+    expect([...p.matchAll(/await ([\w.]+(?:\(\)[\w.]+)*)\(/g)].map((m) => m[1])).toEqual(['getTranslator', 'requireGov', 'getTranslator', 'getLang', 'govClient().gov.members.list', 'getLang', 'getLang', 'getLang']);   // ASYNC-1: language reads are now awaited; ONE data read, unchanged
     expect((p.match(/govClient\(/g) ?? []).length).toBe(1);
     expect(p).toMatch(/chain6For\(searchParams, 'access'\)/);
     expect(p.indexOf('return <Gov6Chain')).toBeGreaterThan(-1);

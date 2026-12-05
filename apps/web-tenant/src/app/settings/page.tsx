@@ -17,8 +17,8 @@ import { DirArrow } from '../../components/DirArrow'; // PC-56 RTL-1b-1: the arr
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('settings.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('settings.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['commission', 'commission.off', 'zone', 'zone.on', 'zone.off', 'branding', 'languages']);
@@ -26,8 +26,8 @@ const OK = new Set(['commission', 'commission.off', 'zone', 'zone.on', 'zone.off
 export default async function SettingsPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/settings');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let rules: CommissionRule[] = []; let zones: DeliveryZone[] = [];
   let rulesFailed = false; let zonesFailed = false;
@@ -42,8 +42,8 @@ export default async function SettingsPage(props: { searchParams: Promise<{ ok?:
   const okKey = searchParams.ok && OK.has(searchParams.ok) ? searchParams.ok : null;
   const errorKey = searchParams.error || null;
 
-  const themePref = getThemePreference();
-  const seniorOn = getSeniorMode();
+  const themePref = await getThemePreference();
+  const seniorOn = await getSeniorMode();
 
   return (
     <section>

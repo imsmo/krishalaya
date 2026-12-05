@@ -19,8 +19,8 @@ import { DEVELOPERS_HREF, isUuid, keyProposalHref, pageState, parseCodes, prefix
 import { keyProposalAction } from '../../../actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ak.proposal.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ak.proposal.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 export default async function KeyProposalPage(
@@ -30,8 +30,8 @@ export default async function KeyProposalPage(
   const params = await props.params;
   const base = keyProposalHref(params.id);
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : '—');
   const step = mutateStep(searchParams.step);
   const act = searchParams.act === 'refuse' ? 'refuse' : 'confirm';

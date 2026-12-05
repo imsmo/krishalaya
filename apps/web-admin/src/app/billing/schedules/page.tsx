@@ -44,7 +44,7 @@ export default async function SchedulesPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let items: ScheduleRow[] = []; let notice: string | undefined;

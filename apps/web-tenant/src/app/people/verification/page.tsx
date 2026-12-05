@@ -30,8 +30,8 @@ import { asOfLabels } from '../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('kyc.desk.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('kyc.desk.title'), robots: { index: false, follow: false } };
 }
 
 export default async function KycDeskPage(
@@ -39,8 +39,8 @@ export default async function KycDeskPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(KYC_DESK_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const f = queueFilters(searchParams);
   const c = tenantClient().kyc;
 

@@ -22,8 +22,8 @@ import { moneyText } from '../../components/Bidi';
 import type { ReturnQueueRow } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('rma.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('rma.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['approve', 'reject', 'receive', 'refund', 'inspect', 'proposed']);
@@ -36,12 +36,12 @@ export default async function ReturnsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/returns');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const status = isReturnStatus(searchParams.status) ? searchParams.status : undefined;
   // Display gating only — the API re-enforces dispute.resolve AND order.refund on the refund call itself.
-  const canResolve = tenantHasPerm('dispute.resolve');
-  const canRefundPerm = tenantHasPerm('order.refund');
+  const canResolve = await tenantHasPerm('dispute.resolve');
+  const canRefundPerm = await tenantHasPerm('order.refund');
 
   let rows: ReturnQueueRow[] = []; let nextCursor: string | null = null; let failed = false;
   let counts: Record<string, number> | null = null;

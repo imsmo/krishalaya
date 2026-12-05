@@ -55,8 +55,8 @@ import { exportEnqueueErrorKey } from '../../../features/dairy/exports';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dairy.insights.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dairy.insights.title'), robots: { index: false, follow: false } };
 }
 
 const ARROW: Record<'up' | 'down' | 'flat' | 'none', string> = {
@@ -68,8 +68,8 @@ export default async function DairyInsightsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/dairy/insights');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   const asked = Number(searchParams.window);
   const window: DairyInsightWindow | undefined =

@@ -36,8 +36,8 @@ export const dynamic = 'force-dynamic';
 
 const PATH = NEW_OVERRIDE_HREF;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('form.override.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('form.override.title'), robots: { index: false, follow: false } };
 }
 
 export default async function OverrideFormPage(
@@ -45,8 +45,8 @@ export default async function OverrideFormPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(PATH);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const from = typeof searchParams.from === 'string' && searchParams.from.length > 0 ? searchParams.from : null;
   const kind = chainKind(from);

@@ -22,16 +22,16 @@ import { ORDER_VIEW_TABS, isOrderViewTab, viewHref, acceptanceClock, orderStatus
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('orders.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('orders.title'), robots: { index: false, follow: false } };
 }
 
 export default async function OrdersPage(props: { searchParams: Promise<{ cursor?: string; view?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/orders');
-  const t = getTranslator();
-  const lang = getLang();
-  const isStaff = tenantHasPerm('dispute.resolve');
+  const t = await getTranslator();
+  const lang = await getLang();
+  const isStaff = await tenantHasPerm('dispute.resolve');
 
   // ---------- seller view (the path this page always had) ----------
   if (!isStaff) {

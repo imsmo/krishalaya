@@ -21,7 +21,7 @@ function errorKey(e: unknown): string {
 }
 
 export async function createFlagAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const built = buildCreateFlag({
     key: String(formData.get('key') ?? ''),
     description: String(formData.get('description') ?? ''),
@@ -40,7 +40,7 @@ export async function createFlagAction(formData: FormData): Promise<void> {
 
 /** Simple action (enable / disable / kill / unlock) — reason only. */
 async function simple(action: 'enable' | 'disable' | 'kill' | 'unlock', formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const key = String(formData.get('key') ?? '').trim();
   const reason = String(formData.get('reason') ?? '');
   if (!key) redirect('/flags');
@@ -56,7 +56,7 @@ export async function killFlagAction(formData: FormData): Promise<void> { return
 export async function unlockFlagAction(formData: FormData): Promise<void> { return simple('unlock', formData); }
 
 export async function setRolloutAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const key = String(formData.get('key') ?? '').trim();
   const reason = String(formData.get('reason') ?? '');
   if (!key) redirect('/flags');
@@ -70,7 +70,7 @@ export async function setRolloutAction(formData: FormData): Promise<void> {
 }
 
 export async function setTargetingAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const key = String(formData.get('key') ?? '').trim();
   const reason = String(formData.get('reason') ?? '');
   if (!key) redirect('/flags');

@@ -9,8 +9,8 @@ import { readSyncState } from '../../../features/store6b/paths';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('store6b.sync.metaTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('store6b.sync.metaTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function Page(

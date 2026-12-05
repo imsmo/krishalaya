@@ -28,7 +28,7 @@ const ERR = new Set(['soxp_report', 'soxp_limit', 'soxp_days', 'soxp_status', 's
 
 export default async function OversightExportsPage(props: { searchParams: Promise<{ error?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const errKey = searchParams.error && ERR.has(searchParams.error) ? searchParams.error : null;
 

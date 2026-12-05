@@ -26,8 +26,8 @@ import {
 import { requirementActAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('rq.actTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('rq.actTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function RequirementActPage(
@@ -37,8 +37,8 @@ export default async function RequirementActPage(
   const params = await props.params;
   const base = actBase(params.id);
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null | undefined) => moneyText(m ?? '0', 'INR', lang);
   const n = (v: number) => formatNumber(v, lang);
   const act = isAct(searchParams.act) ? searchParams.act : 'send';

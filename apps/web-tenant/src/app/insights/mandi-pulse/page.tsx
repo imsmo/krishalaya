@@ -22,12 +22,12 @@ import { MethodLine, RefusedLine } from '../RefusedLine';
 import { exportMandiAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swf.mandi.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swf.mandi.title'), robots: { index: false, follow: false } }; }
 
 export default async function MandiPulsePage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(MANDI_HREF);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   let p: MemberPulse | null = null; let state: string | null = null;
   try { p = await tenantClient().insights.memberPulse({ cursor: searchParams.cursor, limit: 25 }); }
   catch (e) { state = swfPageState(e instanceof SdkError ? e.status : undefined); }

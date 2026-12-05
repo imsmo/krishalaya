@@ -9,11 +9,11 @@ import { NotYet, notYetTitle } from '../../../components/NotYet';
 export const dynamic = 'force-dynamic';
 const ROUTE = '/fleet/vehicles';
 
-export function generateMetadata(): Metadata {
-  return { title: notYetTitle(getTranslator(), ROUTE), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: notYetTitle(await getTranslator(), ROUTE), robots: { index: false, follow: false } };
 }
 
 export default async function NotYetPage() {
   await requirePartner();
-  return <NotYet t={getTranslator()} route={ROUTE} />;
+  return <NotYet t={await getTranslator()} route={ROUTE} />;
 }

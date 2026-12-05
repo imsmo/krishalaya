@@ -16,15 +16,15 @@ import { parseCodes } from '../../features/swc/console';
 import { cancelSetupCallAction, requestSetupCallAction, reviewSetupCallAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swd.go.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swd.go.title'), robots: { index: false, follow: false } };
 }
 const PROBLEMS = ['missing', 'not_future', 'too_far', 'not_after_start', 'too_long'] as const;
 
 export default async function GoPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(GO_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = searchParams.step ?? 'form';
   const act = searchParams.act === 'cancel' ? 'cancel' : null;
   let items: SetupCallRequest[] = []; let nextCursor: string | null = null; let state: string | null = null;

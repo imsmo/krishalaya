@@ -45,7 +45,7 @@ function parseValue(type: string, raw: string): unknown {
 }
 
 export async function setSettingValueAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const key = str(formData, 'key');
   const type = str(formData, 'valueType');
   const raw = str(formData, 'value');
@@ -67,7 +67,7 @@ export async function setSettingValueAction(formData: FormData): Promise<void> {
 /** Back to the shipped default. Same checker rule as setting it — a revert that needed one person would be the way
  *  around a two-person rule. */
 export async function revertSettingAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const key = str(formData, 'key');
   const reason = str(formData, 'reason');
   const proposedByAdminId = str(formData, 'proposedByAdminId');
@@ -84,7 +84,7 @@ export async function revertSettingAction(formData: FormData): Promise<void> {
 
 /** **A NEW SETTING IS AN INSERT, NEVER A MIGRATION** — W103's own sentence, and this is the form that keeps it. */
 export async function defineSettingAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const key = str(formData, 'key');
   const valueType = str(formData, 'valueType');
   const scope = str(formData, 'scope') || 'tenant';

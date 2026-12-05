@@ -30,8 +30,8 @@ import { saveBroadcastDraftAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('bc.form.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('bc.form.title'), robots: { index: false, follow: false } };
 }
 
 export default async function BroadcastFormPage(
@@ -39,8 +39,8 @@ export default async function BroadcastFormPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(BROADCAST_FORM_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const id = typeof searchParams.id === 'string' && searchParams.id.length > 0 ? searchParams.id : null;
   const failed = typeof searchParams.error === 'string' ? searchParams.error : null;

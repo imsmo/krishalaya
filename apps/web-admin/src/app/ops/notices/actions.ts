@@ -11,7 +11,7 @@ const BACK = '/ops/notices';
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 
 export async function acknowledgeNoticeAction(fd: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(fd, 'id'); const reason = str(fd, 'reason');
   if (!id) redirect(`${BACK}?error=NOT_FOUND`);
   if (!reasonOk(reason)) redirect(`${BACK}?error=REASON`);

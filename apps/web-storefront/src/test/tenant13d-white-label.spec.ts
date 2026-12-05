@@ -47,7 +47,7 @@ describe('PC-56 TENANT-13d · manifest and metadata are tenant-aware', () => {
   it('the [tenantSlug] layout sets title, manifest and theme colour from the brand; the root manifest reads the Host-routed tenant', () => {
     const layout = readFileSync(join(SRC, 'app', '[tenantSlug]', 'layout.tsx'), 'utf8');
     // PC-56 STORE-6a · D6: ONE manifest per store — the host-root one on the store's own host, its own path on a path store
-    expect(layout).toMatch(/manifest: hostRouted\(params\.tenantSlug\) \? '\/manifest\.webmanifest' : `\/\$\{params\.tenantSlug\}\/manifest\.webmanifest`/);
+    expect(layout).toMatch(/manifest: await hostRouted\(params\.tenantSlug\) \? '\/manifest\.webmanifest' : `\/\$\{params\.tenantSlug\}\/manifest\.webmanifest`/);
     expect(layout).toMatch(/title: \{ default: name/); expect(layout).toMatch(/themeColor: brandColours\(b\?\.brand\)\?\.primary/);
     // PC-56 STORE-6a · D6: the host-root manifest is a ROUTE (it was the `app/manifest.ts` file convention, which overrode every layout's link)
     expect(readFileSync(join(SRC, 'app', '(platform)', 'manifest.webmanifest', 'route.ts'), 'utf8')).toMatch(/TENANT_SLUG_HEADER/);

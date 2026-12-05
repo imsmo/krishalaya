@@ -38,15 +38,15 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 export async function PreferencesScreen({ chrome, searchParams }: { chrome: AccountChrome; searchParams: SP }) {
   const self = accountHref(chrome, 'preferences');
   await requireSession(self);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const api = serverClient(chrome.kind === 'tenant' ? chrome.slug : undefined);
   const key = readPrefsKey(searchParams.k) ?? `prefs:${randomUUID()}`;   // minted at render; the chain carries it to Save and back on Retry
   const ok = readOne(searchParams.ok, PREFS_OK);
   const error = readOne(searchParams.error, PREFS_ERRORS);
   const failure = readOne(searchParams.failure, PREFS_FAILURES);
   const failedEvent = one(searchParams.event);
-  const senior = getSeniorMode();
+  const senior = await getSeniorMode();
   const label = (k: string, fallback: string) => { const v = t.t(k); return v === k ? fallback : v; };
   const eventName = (code: string, fallback?: string) => label(eventKey(code), fallback ?? code);
   const crumbs = (

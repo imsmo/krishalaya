@@ -29,7 +29,7 @@ export default async function AuthoritiesPage(
   props: { searchParams: Promise<{ cursor?: string; level?: string; ok?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const level = isAuthorityLevel(searchParams.level) ? searchParams.level : undefined;
 

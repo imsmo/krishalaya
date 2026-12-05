@@ -30,15 +30,15 @@ const one = (v: string | string[] | undefined) => { const s = (Array.isArray(v) 
 
 export async function generateMetadata(props: { searchParams: Promise<SP> }): Promise<Metadata> {
   const searchParams = await props.searchParams;
-  const t = getTranslator();
+  const t = await getTranslator();
   const q = one(searchParams.q);
   return { title: q ? t.t('search.resultsFor', { q }) : t.t('search.title'), robots: { index: false } };
 }
 
 export default async function PlatformSearch(props: { searchParams: Promise<SP> }) {
   const searchParams = await props.searchParams;
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const q = one(searchParams.q);
   const tab = one(searchParams.tab) === 'organisations' ? 'organisations' : 'listings';
   const after = one(searchParams.after);

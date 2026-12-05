@@ -23,7 +23,7 @@ describe('the pages hand their language to the views that isolate codes', () => 
   ];
   it.each(PAGES)('%s', (f, needles) => {
     const s = read(f);
-    expect(s).toMatch(/const lang = getLang\(\);/);
+    expect(s).toMatch(/const lang = await getLang\(\);/);
     for (const n of needles) expect({ n, has: s.includes(n) }).toEqual({ n, has: true });
   });
   it('the views pass it down to every inner site (chrome, picker, card, machine text, form)', () => {

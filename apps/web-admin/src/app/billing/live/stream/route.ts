@@ -17,7 +17,7 @@ import { env } from '../../../../lib/env';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest): Promise<Response> {
-  const token = getAdminToken();
+  const token = await getAdminToken();
   // 401 as a normal response rather than a redirect: an EventSource follows redirects and would end up parsing an HTML
   // login page as event frames. The client treats a non-200 as "closed" and stops retrying.
   if (!token) return new NextResponse('unauthenticated', { status: 401 });

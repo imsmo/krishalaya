@@ -28,8 +28,8 @@ import { createRouteAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('route.form.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('route.form.title'), robots: { index: false, follow: false } };
 }
 
 export default async function NewRoutePage(
@@ -39,8 +39,8 @@ export default async function NewRoutePage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/logistics/routes/new');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   const picked = Array.isArray(searchParams.villageRegionIds)
     ? searchParams.villageRegionIds

@@ -6,8 +6,8 @@ import { policyMetadata, renderPolicyRoute } from '../../../components/legal/Pol
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return policyMetadata('shipping');
+export async function generateMetadata(): Promise<Metadata> {
+  return await policyMetadata('shipping');
 }
 
 export default async function ShippingPage() {

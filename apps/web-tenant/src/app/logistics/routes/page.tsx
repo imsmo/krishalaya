@@ -38,8 +38,8 @@ import { approveRouteAction, setRouteActiveAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('route.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('route.title'), robots: { index: false, follow: false } };
 }
 
 export default async function RoutesPage(
@@ -49,8 +49,8 @@ export default async function RoutesPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/logistics/routes');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const tab = tabOf(searchParams.tab);
 
   let board: RouteBoardPage | null = null;

@@ -30,8 +30,8 @@ import { saveLessonFromChainAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('form.lesson.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('form.lesson.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LessonFormPage(
@@ -41,7 +41,7 @@ export default async function LessonFormPage(
   const params = await props.params;
   const PATH = lessonFormPath(params.id);
   await requireSession(PATH);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const mode = formMode(typeof searchParams.mode === 'string' ? searchParams.mode : undefined);
   const lessonId = typeof searchParams.lesson === 'string' && searchParams.lesson.length > 0 ? searchParams.lesson : null;

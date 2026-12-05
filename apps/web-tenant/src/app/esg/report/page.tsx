@@ -23,16 +23,16 @@ import { ESG_HREF, PILLARS, REPORT_HREF, REPORT_REFUSED_BY_NAME, byNameKey, esgS
 import { enqueueEsgReportAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('esg.report.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('esg.report.title'), robots: { index: false, follow: false } };
 }
 
 export default async function EsgReportPage(props: { searchParams: Promise<{ error?: string }> }) {
   const searchParams = await props.searchParams;
   if (!env.featureEsg) notFound();
   await requireSession(REPORT_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const fmt = (n: number) => formatNumber(n, lang);
   const failed = (searchParams.error ?? '').split(',').filter((x) => /^[A-Za-z_]{2,40}$/.test(x));
 

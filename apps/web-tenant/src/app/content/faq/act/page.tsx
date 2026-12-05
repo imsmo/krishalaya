@@ -21,8 +21,8 @@ import { faqMoveAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('mutate.faq.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('mutate.faq.title'), robots: { index: false, follow: false } };
 }
 
 export default async function FaqActPage(
@@ -30,7 +30,7 @@ export default async function FaqActPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(FAQ_ACT_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = mutateStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = readCarried(searchParams, FAQ_MUTATE_FIELDS);
   const carried = carryValues(step, values);

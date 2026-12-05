@@ -25,9 +25,9 @@ import { CENTER_HREF, INBOX_HREF, actHref, bellBadge, dayLabel, groupByDay, isUn
 
 export type BellState = { kind: 'ok'; bell: NotificationBell } | { kind: 'error' } | { kind: 'hidden' };
 
-export function ConsoleTopbar({ me, bell }: { me: UserProfile | null; bell?: BellState }) {
-  const t = getTranslator();
-  const lang = getLang();
+export async function ConsoleTopbar({ me, bell }: { me: UserProfile | null; bell?: BellState }) {
+  const t = await getTranslator();
+  const lang = await getLang();
   const b = bell?.kind === 'ok' ? bell.bell : null;
   const badge = b ? bellBadge(b.unread) : null;
   const eventLabel = (code: string) => { const k = `notif.event.${code.toLowerCase()}`; const v = t.t(k); return v === k ? code : v; };

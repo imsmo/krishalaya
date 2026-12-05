@@ -36,9 +36,9 @@ export default async function BlocklistsPage(
   props: { searchParams: Promise<{ type?: string; cursor?: string; ok?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
-  const viewer = adminUserId();
+  const viewer = await adminUserId();
 
   const type = searchParams.type && (IDENTIFIER_TYPES as readonly string[]).includes(searchParams.type) ? searchParams.type : undefined;
 

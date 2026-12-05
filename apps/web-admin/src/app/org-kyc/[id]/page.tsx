@@ -22,12 +22,12 @@ const REJECT_GROUNDS = ['registration_unverifiable', 'gstin_not_matching', 'wron
 
 export default async function OrgKycCasePage(props: { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; error?: string }> }) {
   const { id } = await props.params; const sp = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   let c: Case | null = null; let notice: string | undefined;
   try { c = (await adminGet<Case>(`org-kyc/${encodeURIComponent(id)}`)).data; }
   catch (e) { notice = e instanceof AdminApiError && e.status === 403 ? 'orgkyc.restricted' : e instanceof AdminApiError && e.status === 404 ? 'orgkyc.refusal.NOT_FOUND' : 'orgkyc.error.case'; }
-  const me = adminUserId();
+  const me = await adminUserId();
   const d = c?.document;
   const opened = c ? openedBy(c.decisions, me) : false;
   const can = d ? offeredActs(d, me, opened) : null;

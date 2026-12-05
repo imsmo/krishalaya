@@ -9,8 +9,8 @@ import { chain2State } from '../../../features/ops2/refusals';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops2.insights.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops2.insights.title'), robots: { index: false, follow: false } };
 }
 
 export default async function WarehouseInsightsPage(
@@ -18,7 +18,7 @@ export default async function WarehouseInsightsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/warehouse/insights');
-  const t = getTranslator();
+  const t = await getTranslator();
   const exp = chain2State('wh_export', searchParams);
   if (exp) return <Ops2Chain t={t} chain="wh_export" state={exp} />;
   return <InsightsView t={t} />;

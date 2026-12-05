@@ -6,8 +6,8 @@
 import { getTranslator } from '../../lib/i18n';
 import { PLATFORM_BRAND } from '../../features/branding/brand-theme';
 
-export function TenantShellHeader({ slug, name, logoSrc, showPoweredBy }: { slug: string; name: string; logoSrc: string | null; showPoweredBy: boolean }) {
-  const t = getTranslator();
+export async function TenantShellHeader({ slug, name, logoSrc, showPoweredBy }: { slug: string; name: string; logoSrc: string | null; showPoweredBy: boolean }) {
+  const t = await getTranslator();
   return (
     <header className="kv-header" data-kv-header="tenant" data-kv-shell="offline">
       <div className="kv-container kv-header__bar">

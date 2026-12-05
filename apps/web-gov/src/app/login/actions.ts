@@ -12,7 +12,7 @@
 // httpOnly SameSite=Strict cookie scoped to /login — never a URL, never a field. Errors surface as a named CODE in the query (features/gov1/
 // login.ts `landing`), never a phone or a token. Tokens land in the httpOnly session cookies only. 'use server' files export ONLY async functions.
 import { redirect } from 'next/navigation';
-import { cookies, type UnsafeUnwrappedCookies } from 'next/headers';
+import { cookies } from 'next/headers';
 import { SdkError } from '@krishalaya/sdk-js';
 import { anonClient } from '../../lib/api-client';
 import { setSession } from '../../lib/auth';
@@ -28,25 +28,25 @@ const PENDING = [PENDING_PHONE, CHOICE, CHALLENGE, ENROL, ENROL_KEY, RECOVERY] a
 const short = (maxAge: number) => ({ httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict' as const, path: '/login', maxAge });
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 
-function clearPending(): void {
-  for (const k of PENDING) (cookies() as unknown as UnsafeUnwrappedCookies).set(k, '', short(0));
+async function clearPending(): Promise<void> {
+  for (const k of PENDING) (await cookies()).set(k, '', short(0));
 }
 /** After a sign-in answer that is not a session: a step (with its credential in a cookie), or a named refusal. Never returns. */
-function land(e: unknown, step: LoginStep): never {
+async function land(e: unknown, step: LoginStep): Promise<never> {
   const err = e instanceof SdkError ? e : null;
   const l = landing(err?.code ?? null, err?.status ?? null, err?.details ?? null);
   const d = (err?.details ?? {}) as Record<string, unknown>;
   if (l.kind === 'step' && l.step === 'choose') {
     const authorities = Array.isArray(d.authorities) ? (d.authorities as Array<{ id: string; name: string }>) : [];
-    (cookies() as unknown as UnsafeUnwrappedCookies).set(CHOICE, JSON.stringify({ token: String(d.choiceToken ?? ''), authorities }), short(300));
+    (await cookies()).set(CHOICE, JSON.stringify({ token: String(d.choiceToken ?? ''), authorities }), short(300));
   }
-  if (l.kind === 'step' && l.step === '2fa') (cookies() as unknown as UnsafeUnwrappedCookies).set(CHALLENGE, String(d.challengeToken ?? ''), short(300));
-  if (l.kind === 'step' && l.step === 'enrol') (cookies() as unknown as UnsafeUnwrappedCookies).set(ENROL, String(d.enrolToken ?? ''), short(600));
+  if (l.kind === 'step' && l.step === '2fa') (await cookies()).set(CHALLENGE, String(d.challengeToken ?? ''), short(300));
+  if (l.kind === 'step' && l.step === 'enrol') (await cookies()).set(ENROL, String(d.enrolToken ?? ''), short(600));
   redirect(landingHref(l, step));
 }
-function signedIn(tokens: { accessToken: string; refreshToken: string; expiresInSec: number }): never {
-  setSession(tokens.accessToken, tokens.refreshToken, tokens.expiresInSec);
-  clearPending();
+async function signedIn(tokens: { accessToken: string; refreshToken: string; expiresInSec: number }): Promise<never> {
+  await setSession(tokens.accessToken, tokens.refreshToken, tokens.expiresInSec);
+  await clearPending();
   redirect('/login?act=success');
 }
 
@@ -62,8 +62,8 @@ export async function verifyOtpAction(formData: FormData): Promise<void> {
   if (!phone) redirect('/login?act=failure&error=PHONE_MISSING');
   let tokens;
   try { tokens = await anonClient().gov.auth.verify(phone, str(formData, 'code')); }
-  catch (e) { land(e, 'verify'); }
-  signedIn(tokens);
+  catch (e) { await land(e, 'verify'); }
+  await signedIn(tokens);
 }
 
 export async function chooseAction(formData: FormData): Promise<void> {
@@ -72,8 +72,8 @@ export async function chooseAction(formData: FormData): Promise<void> {
   if (!rec.token) redirect('/login?act=failure&error=GOV_CHOICE_INVALID');
   let tokens;
   try { tokens = await anonClient().gov.auth.choose(rec.token, str(formData, 'authorityId')); }
-  catch (e) { land(e, 'choose'); }
-  signedIn(tokens);
+  catch (e) { await land(e, 'choose'); }
+  await signedIn(tokens);
 }
 
 export async function twoFactorAction(formData: FormData): Promise<void> {
@@ -81,8 +81,8 @@ export async function twoFactorAction(formData: FormData): Promise<void> {
   if (!challengeToken) redirect('/login?act=failure&error=TWO_FACTOR_CHALLENGE_INVALID');
   let tokens;
   try { tokens = await anonClient().gov.auth.verifyTwoFactor({ challengeToken, ...secondFactorInput(str(formData, 'code')) }); }
-  catch (e) { land(e, '2fa'); }
-  signedIn(tokens);
+  catch (e) { await land(e, '2fa'); }
+  await signedIn(tokens);
 }
 
 export async function enrolAction(): Promise<void> {
@@ -90,7 +90,7 @@ export async function enrolAction(): Promise<void> {
   if (!enrolToken) redirect('/login?act=failure&error=GOV_ENROL_TOKEN_INVALID');
   let key;
   try { key = await anonClient().gov.auth.enrol(enrolToken); }
-  catch (e) { land(e, 'enrol'); }
+  catch (e) { await land(e, 'enrol'); }
   (await cookies()).set(ENROL_KEY, JSON.stringify({ secret: key.secret, otpauthUri: key.otpauthUri }), short(600));
   redirect('/login?step=enrol-confirm');
 }
@@ -100,13 +100,13 @@ export async function confirmEnrolAction(formData: FormData): Promise<void> {
   if (!enrolToken) redirect('/login?act=failure&error=GOV_ENROL_TOKEN_INVALID');
   let out;
   try { out = await anonClient().gov.auth.confirm(enrolToken, str(formData, 'code')); }
-  catch (e) { land(e, 'enrol-confirm'); }
+  catch (e) { await land(e, 'enrol-confirm'); }
   for (const k of [ENROL, ENROL_KEY, PENDING_PHONE, CHOICE, CHALLENGE]) (await cookies()).set(k, '', short(0));
   (await cookies()).set(RECOVERY, JSON.stringify(out.recoveryCodes ?? []), short(300));
   redirect('/login?step=enrolled');
 }
 
 export async function startOverAction(): Promise<void> {
-  clearPending();
+  await clearPending();
   redirect('/login');
 }

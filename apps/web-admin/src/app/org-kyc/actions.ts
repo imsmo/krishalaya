@@ -14,7 +14,7 @@ const refusal = (e: unknown) => e instanceof AdminApiError ? refusalOf(e.status,
 
 /** Open the scan. The signed link lives 120 seconds and is handed straight to the browser — never stored, never logged here. */
 export async function revealAction(fd: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(fd, 'id'); const reason = str(fd, 'reason'); const back = `/org-kyc/${enc(id)}`;
   if (reason.length < 20) redirect(`${back}?error=REASON`);
   let url = '';
@@ -25,7 +25,7 @@ export async function revealAction(fd: FormData): Promise<void> {
 }
 
 export async function requestAction(fd: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(fd, 'id'); const act = str(fd, 'act'); const reasonCode = str(fd, 'reasonCode'); const note = str(fd, 'note');
   const back = `/org-kyc/${enc(id)}`;
   if (act !== 'verify' && act !== 'reject') redirect(`${back}?error=GENERIC`);
@@ -38,7 +38,7 @@ export async function requestAction(fd: FormData): Promise<void> {
 }
 
 export async function approveAction(fd: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(fd, 'id'); const reason = str(fd, 'reason'); const back = `/org-kyc/${enc(id)}`;
   if (reason.length < 3) redirect(`${back}?error=REASON`);
   try { await adminPost(`org-kyc/${enc(id)}/approve`, { body: { reason } }); }
@@ -48,7 +48,7 @@ export async function approveAction(fd: FormData): Promise<void> {
 }
 
 export async function cancelAction(fd: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(fd, 'id'); const reason = str(fd, 'reason'); const back = `/org-kyc/${enc(id)}`;
   if (reason.length < 3) redirect(`${back}?error=REASON`);
   try { await adminPost(`org-kyc/${enc(id)}/cancel`, { body: { reason } }); }

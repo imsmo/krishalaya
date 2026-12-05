@@ -15,8 +15,8 @@ import { assayPageState, canRecordAssay, chain2bBack, parseAssayReason, parseId 
 import { recordAssayAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops2.assay.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops2.assay.title'), robots: { index: false, follow: false } };
 }
 
 export default async function AssayLabPage(
@@ -24,7 +24,7 @@ export default async function AssayLabPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/warehouse/assay');
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const bookingId = parseId(searchParams?.booking);
   const act = chain2State('assay_act', searchParams);
   const back = chain2bBack('assay_act', { booking: bookingId });

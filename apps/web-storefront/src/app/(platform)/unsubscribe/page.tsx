@@ -15,13 +15,13 @@ import { unsubscribeAction, undoUnsubscribeAction } from './actions';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('notify1c.unsub.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('notify1c.unsub.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 export default async function Page(props: { searchParams: Promise<SP> }) {
   const sp = await props.searchParams;
-  const t = getTranslator();
+  const t = await getTranslator();
   const token = readToken(sp.t);
   const done = readOneOf(sp.done, UNSUBSCRIBE_DONE);
   let failure: UnsubscribeFailure | null = readOneOf(sp.failure, UNSUBSCRIBE_FAILURES);

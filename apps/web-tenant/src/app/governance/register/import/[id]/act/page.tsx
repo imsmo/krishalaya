@@ -18,8 +18,8 @@ import { StaleDiffChip } from '../../../../../../components/StaleDiffChip';
 import { staleLabels } from '../../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swd.import.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swd.import.title'), robots: { index: false, follow: false } };
 }
 
 export default async function ImportActPage(
@@ -28,7 +28,7 @@ export default async function ImportActPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(importHref(params.id));
-  const t = getTranslator();
+  const t = await getTranslator();
   const act = isImportAct(searchParams.act) ? searchParams.act : 'retry';
   const step = ['confirm', 'success', 'failure'].includes(searchParams.step ?? '') ? searchParams.step! : 'confirm';
   let imp: RegisterImport | null = null; let state: string | null = null;

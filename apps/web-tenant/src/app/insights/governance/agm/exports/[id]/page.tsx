@@ -15,8 +15,8 @@ import { AGM_HREF, agmExportHref } from '../../../../../../features/swd/console'
 import { mintAgmDownloadAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dairy.export.title.queued'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dairy.export.title.queued'), robots: { index: false, follow: false } };
 }
 const when = (iso: string | null, lang: string) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : null);
 const stateKey = (s: string) => (['notEnabled', 'restricted', 'notFound', 'error'].includes(s) ? `swd.agm.export.state.${s}` : `dairy.export.state.${s}`);
@@ -28,7 +28,7 @@ export default async function AgmExportPage(
   const params = await props.params;
   const id = params.id;
   await requireSession(agmExportHref(id));
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   let job: ExportJob | null = null; let state: string = 'error';
   try { job = await tenantClient().exportsPlane.get(id); state = exportState(job); }
   catch (e) { const err = e instanceof SdkError ? e : null; state = exportTransportState(err?.code ?? 'generic', err?.status) ?? 'error'; }

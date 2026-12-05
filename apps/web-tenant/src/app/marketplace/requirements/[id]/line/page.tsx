@@ -24,8 +24,8 @@ import {
 import { lineAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('rq.lineTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('rq.lineTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function LinePage(
@@ -35,8 +35,8 @@ export default async function LinePage(
   const params = await props.params;
   const base = `${REQUIREMENTS_HREF}/${encodeURIComponent(params.id)}/line`;
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null | undefined) => moneyText(m ?? '0', 'INR', lang);
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = carried(LINE_KEYS, (k) => searchParams[k]);

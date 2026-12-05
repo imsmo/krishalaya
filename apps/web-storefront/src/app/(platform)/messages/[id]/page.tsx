@@ -14,8 +14,8 @@ type SP = Record<string, string | string[] | undefined>;
 const KEEP = ['status'] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('messages.threadTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('messages.threadTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function PlatformThreadDoor(props: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {

@@ -18,9 +18,9 @@ import { STATS_EVERY_MINUTES } from '../../features/sweep/trust-claims';
 import { factLine } from '../../features/sweep/facts';
 import { FactItem, FactsError } from './Facts';
 
-export function AboutScreen({ stats, facts }: { stats: LoadResult<StorefrontStats>; facts: LoadResult<PlatformFacts> }) {
-  const t = getTranslator();
-  const lang = getLang();
+export async function AboutScreen({ stats, facts }: { stats: LoadResult<StorefrontStats>; facts: LoadResult<PlatformFacts> }) {
+  const t = await getTranslator();
+  const lang = await getLang();
   const n = (x: number) => formatNumber(x, lang);
   const asOfLabels = {
     asOf: t.t('asOf.asOf'), now: t.t('asOf.now'), minutes: t.t('asOf.minutes'), hours: t.t('asOf.hours'), days: t.t('asOf.days'),

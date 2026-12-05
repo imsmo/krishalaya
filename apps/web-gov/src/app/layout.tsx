@@ -19,8 +19,8 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const lang = getLanguageDef();
-  const t = getTranslator();
+  const lang = await getLanguageDef();
+  const t = await getTranslator();
   const gate = await govGate();
   const me = gate.kind === 'gov' ? gate.me : null;
   // PC-56 RTL-1f (founder Q1, web-tenant's RTL-1b-1 banner): while a PREVIEW language (Arabic — a machine draft nobody has reviewed) is the

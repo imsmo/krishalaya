@@ -18,8 +18,8 @@ import type { LenderFailure } from '../../../../features/partner4/figures';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner5.writeoffs.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner5.writeoffs.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LenderWriteoffsPage(
@@ -27,7 +27,7 @@ export default async function LenderWriteoffsPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await lenderGate();
   const exp = chain5State('writeoffs_export', searchParams);
   if (exp) return <LenderChain5 t={t} chain="writeoffs_export" state={exp} mailbox={await partnersMailbox()} />;

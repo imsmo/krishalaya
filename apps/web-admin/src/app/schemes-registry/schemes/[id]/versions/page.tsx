@@ -43,7 +43,7 @@ export default async function SchemeVersionsPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   const sp = searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const id = params.id;
 
@@ -82,7 +82,7 @@ export default async function SchemeVersionsPage(
   // DISPLAY GATING ONLY — `adminUserId` reads the UNVERIFIED `sub` claim (see lib/admin-auth). The authority is the
   // CHECK constraint plus admin-api's 409. Null means "cannot tell", and the safe direction there is to SHOW the
   // control and let the server refuse: a redundant refusal is recoverable, a wrongly hidden control blocks work.
-  const viewerId = adminUserId();
+  const viewerId = await adminUserId();
   const block = publishBlockedReason(draft, viewerId);
   const win = scheme.applicationWindow;
 

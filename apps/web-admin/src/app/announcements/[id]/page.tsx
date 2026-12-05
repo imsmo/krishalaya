@@ -31,7 +31,7 @@ export default async function AnnouncementDetailPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let ann: AnnouncementRow | undefined; let notice: string | undefined;

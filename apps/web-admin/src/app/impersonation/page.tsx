@@ -29,7 +29,7 @@ export default async function ImpersonationPage(
   props: { searchParams: Promise<{ cursor?: string; status?: string; ok?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const status = (GRANT_STATUSES as readonly string[]).includes(searchParams.status ?? '') ? searchParams.status : undefined;
 

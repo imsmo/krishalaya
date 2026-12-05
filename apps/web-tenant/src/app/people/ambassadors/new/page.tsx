@@ -23,8 +23,8 @@ import { loadFormOptions } from '../formOptions';
 import { recruitAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('amb.recruit.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('amb.recruit.title'), robots: { index: false, follow: false } };
 }
 
 export default async function RecruitPage(
@@ -32,7 +32,7 @@ export default async function RecruitPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(NEW_AMBASSADOR_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = carriedFrom(searchParams);
   const { entries, stipendInvalid } = formEntries(searchParams, true);

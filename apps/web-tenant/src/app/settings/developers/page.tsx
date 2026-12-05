@@ -25,15 +25,15 @@ import { DEVELOPERS_HREF, NEW_KEY_HREF, keyProposalHref, pageState, prefixMask, 
 import { WEBHOOKS_HREF } from '../../../features/webhooks/webhooks';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ak.list.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ak.list.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 export default async function ApiKeysPage(props: { searchParams: Promise<{ cursor?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession(DEVELOPERS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : t.t('ak.list.never'));
   const cursor = typeof searchParams.cursor === 'string' && /^[A-Za-z0-9_-]{8,200}$/.test(searchParams.cursor) ? searchParams.cursor : undefined;
 

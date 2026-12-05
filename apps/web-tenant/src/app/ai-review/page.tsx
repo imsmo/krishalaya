@@ -18,8 +18,8 @@ import { claimAction, resolveAction, enqueueAction } from './actions';
 import type { AiReviewItem, AiReviewStatus, AiReviewQueueKind } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('air.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('air.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['claim', 'accept', 'reject', 'enqueue']);
@@ -29,7 +29,7 @@ export default async function AiReviewPage(props: { searchParams: Promise<SP> })
   const searchParams = await props.searchParams;
   if (!env.featureAiReview) notFound();
   await requireSession('/ai-review');
-  const t = getTranslator();
+  const t = await getTranslator();
   const selected = searchParams.item || null;
   const box = searchParams.box === 'all' ? 'all' : 'open';
   const status = (searchParams.status && (REVIEW_STATUSES as readonly string[]).includes(searchParams.status)) ? searchParams.status as AiReviewStatus : undefined;

@@ -33,7 +33,7 @@ interface Row {
 interface Registry { portals: Row[]; manualAuthorities: number; neverSynced: boolean }
 
 export default async function PortalSyncPage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let d: Registry | undefined; let notice: string | undefined;

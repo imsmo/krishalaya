@@ -99,28 +99,28 @@ beforeEach(() => { as({}); });
 
 // ---- 1 · resolution ----------------------------------------------------------------------------------------------------------------------
 describe('1 · the gov console serves Arabic only from an explicit choice (founder Q1 "opt-in only")', () => {
-  it('the kvg_lang cookie `ar` (set by the switcher or ?lang=) → ar, rtl, Western-digit Intl tag', () => {
+  it('the kvg_lang cookie `ar` (set by the switcher or ?lang=) → ar, rtl, Western-digit Intl tag', async () => {
     as({ cookie: 'ar' });
-    expect(getLang()).toBe('ar');
-    expect(getLanguageDef()).toMatchObject({ code: 'ar', dir: 'rtl', intlLocale: 'ar-AE-u-nu-latn' });
+    expect(await getLang()).toBe('ar');
+    expect(await getLanguageDef()).toMatchObject({ code: 'ar', dir: 'rtl', intlLocale: 'ar-AE-u-nu-latn' });
   });
   it('an Accept-Language `ar` browser with no cookie gets ENGLISH — never Arabic from a browser preference', async () => {
     for (const accept of ['ar', 'ar-AE', 'ar-AE,ar;q=0.9,en;q=0.8']) {
       as({ accept });
-      expect(getLang()).toBe('en');
-      expect(getLanguageDef().dir).toBe('ltr');
+      expect(await getLang()).toBe('en');
+      expect((await getLanguageDef()).dir).toBe('ltr');
     }
     const html = await page({ accept: 'ar' }, apps);
     expect(htmlTag(html)).toMatch(/ lang="en" dir="ltr"/);
     expect(html).toContain(esc(en['gov2.apps.title']));
     expect(html).not.toContain('kv-md-banner');
   });
-  it('en / hi / gu resolve exactly as before; a coming-soon code is still refused', () => {
+  it('en / hi / gu resolve exactly as before; a coming-soon code is still refused', async () => {
     for (const code of ['en', 'hi', 'gu']) {
-      as({ cookie: code }); expect(getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
-      as({ accept: code }); expect(getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
+      as({ cookie: code }); expect(await getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
+      as({ accept: code }); expect(await getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
     }
-    as({ cookie: 'ur' }); expect(getLang()).toBe('en');
+    as({ cookie: 'ur' }); expect(await getLang()).toBe('en');
   });
 });
 
@@ -257,14 +257,14 @@ describe('4 · under en / hi / gu every page is BYTE-IDENTICAL to the aead5db3 t
 
 // ---- 5 · the access page's instants; the error boundary -----------------------------------------------------------------------------------
 describe('5 · instants inside Arabic sentences on the access page; the error boundary reads the cookie as a choice', () => {
-  it('the access-ends instant in the signed-in sentence, each row\'s end and a removal date are isolated under ar only', () => {
+  it('the access-ends instant in the signed-in sentence, each row\'s end and a removal date are isolated under ar only', async () => {
     as({ cookie: 'ar' });
-    const a = renderToStaticMarkup(<AccessView t={getTranslator()} lang="ar" state="ok" me={ME_HEAD} rows={ROWS} />);
+    const a = renderToStaticMarkup(<AccessView t={await getTranslator()} lang="ar" state="ok" me={ME_HEAD} rows={ROWS} />);
     expect(a).toContain(esc(ar['gov1.access.signedIn'].replace('{authority}', 'Test Authority One').replace('{ends}', iso('2027-11-10 06:30 UTC'))));
     expect(a).toContain(esc(ar['gov1.access.removedOn'].replace('{at}', iso('2026-11-05 05:00 UTC'))));
     expect(a).toContain(`<td>${iso('2027-11-01 05:00 UTC')}</td>`);
     as({ cookie: 'en' });
-    const e = renderToStaticMarkup(<AccessView t={getTranslator()} lang="en" state="ok" me={ME_HEAD} rows={ROWS} />);
+    const e = renderToStaticMarkup(<AccessView t={await getTranslator()} lang="en" state="ok" me={ME_HEAD} rows={ROWS} />);
     expect(e).toContain(esc(en['gov1.access.removedOn'].replace('{at}', '2026-11-05 05:00 UTC')));
     expect(e).not.toMatch(/[⁦-⁩]/);
   });

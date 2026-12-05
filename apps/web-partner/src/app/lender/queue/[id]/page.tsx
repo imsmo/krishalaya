@@ -20,8 +20,8 @@ import { reviewAction, approveAction, rejectAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner4.application.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner4.application.title'), robots: { index: false, follow: false } };
 }
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -32,7 +32,7 @@ export default async function LenderApplicationPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   const persona = await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await lenderGate();
   const self = `/lender/queue/${encodeURIComponent(params.id)}`;
   const act = chain4State('application_act', searchParams);

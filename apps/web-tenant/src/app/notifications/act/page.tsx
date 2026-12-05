@@ -29,8 +29,8 @@ import { inboxActAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('mutate.notif.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('mutate.notif.title'), robots: { index: false, follow: false } };
 }
 
 const all = (v: string | string[] | undefined): string[] => (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []);
@@ -41,8 +41,8 @@ export default async function InboxActPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(ACT_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = mutateStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const actRaw = typeof searchParams.act === 'string' ? searchParams.act : null;
   const act = isAct(actRaw) ? actRaw : null;

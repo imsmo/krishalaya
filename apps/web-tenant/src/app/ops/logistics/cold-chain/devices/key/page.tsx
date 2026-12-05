@@ -10,16 +10,16 @@ import { COLD_SUBJECT_TYPES, DEVICES_HREF, SWE_CODES, isUuid } from '../../../..
 import { IssueKeyPanel } from './IssueKeyPanel';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.key.issue'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.key.issue'), robots: { index: false, follow: false } }; }
 const LABEL_KEYS = ['swe.key.issued', 'swe.key.once', 'swe.key.copy', 'swe.key.copied', 'swe.key.copyFailed', 'swe.key.hide', 'swe.key.replayed', 'swe.key.hint', 'swe.key.previousRevoked',
   'swe.key.rule', 'swe.key.working', 'swe.key.issue', 'swe.cold.col.kind', 'swe.cold.col.subject', 'swe.reason', 'mutate.failure.title', 'form.failure.untouched', 'form.backToScreen', 'mutate.cancel', 'swe.code.unknown'];
 
 export default async function IssueKeyPage(props: { searchParams: Promise<{ deviceId?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession(DEVICES_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   const deviceId = isUuid(searchParams.deviceId) ? searchParams.deviceId : null;
-  if (!tenantHasPerm('logistics.devices.manage')) return <section><h1>{t.t('swe.key.issue')}</h1><div className="kv-card kv-card--notice" role="alert"><strong>{t.t('swe.state.restricted.title')}</strong><p>{t.t('swe.state.restricted.body')}</p></div></section>;
+  if (!await tenantHasPerm('logistics.devices.manage')) return <section><h1>{t.t('swe.key.issue')}</h1><div className="kv-card kv-card--notice" role="alert"><strong>{t.t('swe.state.restricted.title')}</strong><p>{t.t('swe.state.restricted.body')}</p></div></section>;
   const labels: Record<string, string> = Object.fromEntries([...LABEL_KEYS, ...SWE_CODES.map((c) => `swe.code.${c}`)].map((k) => [k, t.t(k)]));
   return (
     <section>

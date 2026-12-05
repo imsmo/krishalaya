@@ -15,8 +15,8 @@ import { chain6State } from '../../../../features/partner6/refusals';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner6.regulatory.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner6.regulatory.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LenderRegulatoryPage(
@@ -24,7 +24,7 @@ export default async function LenderRegulatoryPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator();
+  const t = await getTranslator();
   await lenderGate();
   const form = chain6State('regulatory_form', searchParams);
   if (form) return <LenderChain6 t={t} chain="regulatory_form" state={form} mailbox={await partnersMailbox()} />;

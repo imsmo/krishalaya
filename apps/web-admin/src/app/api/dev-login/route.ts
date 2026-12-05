@@ -37,6 +37,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.redirect(new URL('/login?error=1', req.url), { status: 303 });
   }
 
-  setAdminSession(body.token, body.maxAgeSec);
+  await setAdminSession(body.token, body.maxAgeSec);
   return NextResponse.redirect(new URL('/dashboard', req.url), { status: 303 });
 }

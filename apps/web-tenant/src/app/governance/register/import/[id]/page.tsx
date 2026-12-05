@@ -16,8 +16,8 @@ import { AsOf } from '../../../../../components/AsOf';
 import { asOfLabels } from '../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swd.import.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swd.import.title'), robots: { index: false, follow: false } };
 }
 const actsFor = (s: string): ImportAct[] => (s === 'validated' ? ['propose', 'reject'] : s === 'proposed' ? ['confirm', 'reject'] : s === 'failed' || s === 'confirmed' ? ['retry'] : []);
 
@@ -27,7 +27,7 @@ export default async function RegisterImportPreviewPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(importHref(params.id));
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const status = (LINE_STATUSES as readonly string[]).includes(searchParams.status ?? '') ? (searchParams.status as RegisterImportLine['status']) : undefined;
   const after = Number(searchParams.after ?? 0);
   let imp: RegisterImport | null = null; let lines: RegisterImportLine[] = []; let nextAfter: number | null = null; let currency: string | null = null; let state: string | null = null;

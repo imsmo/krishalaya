@@ -20,8 +20,8 @@ import { AuditEntryCard } from '../../../../people/ambassadors/AuditEntryCard';
 import { pledgeAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('gl.pledgeTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('gl.pledgeTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function PledgePage(
@@ -31,8 +31,8 @@ export default async function PledgePage(
   const params = await props.params;
   const base = `${lotHref(params.id)}/pledge`;
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = carried(PLEDGE_KEYS, (k) => searchParams[k]);
   const v = (k: string) => values[k] ?? '';

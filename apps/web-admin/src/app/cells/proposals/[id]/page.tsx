@@ -54,7 +54,7 @@ export default async function ProposalPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let d: Detail | null = null; let notice: string | undefined;

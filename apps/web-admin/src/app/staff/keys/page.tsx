@@ -32,7 +32,7 @@ const ERR = new Set(['elevation', 'keyRevoke', 'reason', 'generic']);
 
 export default async function SecurityKeysPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const copy = authCopy((k) => t.t(k));
   const backHere = stepUpHref('/staff/keys', '');

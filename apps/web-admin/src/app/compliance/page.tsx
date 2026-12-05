@@ -28,7 +28,7 @@ export default async function ComplianceDsrPage(
   props: { searchParams: Promise<{ cursor?: string; status?: string; requestType?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   // W041's tiles. Fetched SEPARATELY from the queue and allowed to fail on its own (Law 12) — the queue is the work,

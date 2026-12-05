@@ -43,7 +43,7 @@ export default async function TranslationsPage(
   props: { searchParams: Promise<{ ok?: string; error?: string; why?: string; n?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let view: CoverageView | null = null; let runs: RunRow[] = []; let notice: string | undefined;

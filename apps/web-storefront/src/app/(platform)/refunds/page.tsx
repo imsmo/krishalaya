@@ -6,8 +6,8 @@ import { policyMetadata, renderPolicyRoute } from '../../../components/legal/Pol
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return policyMetadata('refunds');
+export async function generateMetadata(): Promise<Metadata> {
+  return await policyMetadata('refunds');
 }
 
 export default async function RefundsPage() {

@@ -13,13 +13,13 @@ import { failureOf } from '../../../features/partner1/dashboard';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner1.readiness.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner1.readiness.title'), robots: { index: false, follow: false } };
 }
 
 export default async function ReadinessPage() {
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   let r: PartnerReadiness | null = null; let state: ReadinessState = 'ok';
   try { r = await partnerClient().partner.readiness(); } catch (e) {
     const status = e instanceof SdkError ? e.status : undefined;

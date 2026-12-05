@@ -27,7 +27,7 @@ export default async function AnnouncementsPage(
   props: { searchParams: Promise<{ cursor?: string; status?: string; severity?: string; ok?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const status = (ANNOUNCEMENT_STATUSES as readonly string[]).includes(searchParams.status ?? '') ? searchParams.status : undefined;
   const severity = (SEVERITIES as readonly string[]).includes(searchParams.severity ?? '') ? searchParams.severity : undefined;

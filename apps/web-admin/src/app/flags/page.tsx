@@ -26,7 +26,7 @@ export default async function FlagsPage(
   props: { searchParams: Promise<{ cursor?: string; prefix?: string; enabled?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const enabled = searchParams.enabled === 'true' || searchParams.enabled === 'false' ? searchParams.enabled : undefined;
 

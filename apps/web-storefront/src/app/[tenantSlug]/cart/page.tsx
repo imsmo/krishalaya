@@ -35,8 +35,8 @@ import { updateCartLineAction, removeCartLineAction, acceptPriceAction } from '.
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('cart.title'), robots: { index: false, follow: false } };
 }
 
@@ -50,8 +50,8 @@ export default async function TenantCart(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const slug = params.tenantSlug;
   const self = cartHref(slug);
   const shell = await loadTenantShell(slug);
@@ -75,10 +75,10 @@ export default async function TenantCart(
   }
 
   // D3 · ONE STORE PER SESSION: signed in to another organisation → say so, with both doors (never another store's cart under this name)
-  const sessionTenant = getSessionTenant();
+  const sessionTenant = await getSessionTenant();
   if (shell.kind === 'ok' && sessionTenant && sessionTenant !== shell.tenant.tenantId) {
     let home: StorefrontTenant | null = null;
-    try { home = await sessionTenantClient().storefront.tenant(); } catch { home = null; }
+    try { home = await (await sessionTenantClient()).storefront.tenant(); } catch { home = null; }
     return (
       <section className="kv-cart">
         {head}
@@ -180,8 +180,8 @@ function statusGroup(s: string): 'price' | 'minimum' | 'line' {
   return 'line';
 }
 
-function CartLine({ item, photo, slug, org, chain, lang }: { item: CartItem; photo: string | null; slug: string; org: string; chain: CartChain; lang: string }) {
-  const t = getTranslator();
+async function CartLine({ item, photo, slug, org, chain, lang }: { item: CartItem; photo: string | null; slug: string; org: string; chain: CartChain; lang: string }) {
+  const t = await getTranslator();
   const id = item.listingId;
   const anchor = lineAnchor(id);
   const unit = item.unitCode ?? '';

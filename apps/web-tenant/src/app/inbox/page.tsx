@@ -12,15 +12,15 @@ import type { Conversation } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('inbox.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('inbox.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InboxPage(props: { searchParams: Promise<{ cursor?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/inbox');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let items: Conversation[] = []; let nextCursor: string | null = null; let failed = false;
   try {

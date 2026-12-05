@@ -7,8 +7,8 @@ import { LoginScreen } from '../../../components/LoginScreen';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('auth.title'), description: t.t('auth.lead'), robots: { index: false, follow: false } };
 }
 

@@ -24,8 +24,8 @@ import {
 import { postRequirementAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('rq.newTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('rq.newTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function NewRequirementPage(
@@ -33,8 +33,8 @@ export default async function NewRequirementPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(NEW_REQ_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string) => moneyText(m, 'INR', lang);
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = carried(FORM_KEYS, (k) => searchParams[k]);

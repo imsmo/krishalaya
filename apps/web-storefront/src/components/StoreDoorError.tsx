@@ -3,8 +3,8 @@
 import { getTranslator } from '../lib/i18n';
 import { reloadHref } from '../features/home/load-result';
 
-export function StoreDoorError({ titleKey, path, searchParams }: { titleKey: string; path: string; searchParams: Record<string, string | string[] | undefined> }) {
-  const t = getTranslator();
+export async function StoreDoorError({ titleKey, path, searchParams }: { titleKey: string; path: string; searchParams: Record<string, string | string[] | undefined> }) {
+  const t = await getTranslator();
   return (
     <section className="kv-checkout">
       <h1>{t.t(titleKey)}</h1>

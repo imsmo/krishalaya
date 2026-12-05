@@ -30,8 +30,8 @@ import { DirArrow } from '../../../../components/DirArrow'; // PC-56 TENANT-CLOS
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('kyc.doc.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('kyc.doc.title'), robots: { index: false, follow: false } };
 }
 
 export default async function KycDocumentPage(
@@ -40,8 +40,8 @@ export default async function KycDocumentPage(
   const searchParams = (await props.searchParams) ?? {};
   const params = await props.params;
   await requireSession(docHref(params.id));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   let rec: KycDeskRecord | null = null; let state: string | null = null;
   try { rec = await tenantClient().kyc.deskDocument(params.id); } catch (e) { const err = e instanceof SdkError ? e : null; state = deskState(err?.code, err?.status); }
   const day = (d: string | null) => (d ? formatDate(`${d}T12:00:00Z`, lang, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : null);

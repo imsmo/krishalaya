@@ -15,15 +15,15 @@ import type { Course, CourseLesson } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('studio.detailTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('studio.detailTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function StudioCoursePage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   await requireSession(`/studio/${params.id}`);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let course: Course & { lessons?: CourseLesson[] };
   try { course = await tenantClient().courses.get(params.id); }

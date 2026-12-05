@@ -19,12 +19,12 @@ import { STUDIO_INSIGHTS_HREF, asOfLabels, isUuid, sharePercent, swfPageState } 
 import { MethodLine, RefusedLine } from '../../insights/RefusedLine';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swf.learner.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swf.learner.title'), robots: { index: false, follow: false } }; }
 
 export default async function LearnerInsightsPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(STUDIO_INSIGHTS_HREF);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const course = isUuid(searchParams.course) ? searchParams.course : null;
   let list: { items: StudioCourse[]; nextCursor: string | null } | null = null; let one: StudioCourseInsights | null = null; let state: string | null = null;
   try {

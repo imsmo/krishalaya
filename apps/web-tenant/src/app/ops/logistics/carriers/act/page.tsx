@@ -18,13 +18,13 @@ import { StaleDiffChip } from '../../../../../components/StaleDiffChip';
 import { staleLabels } from '../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.carriers.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.carriers.title'), robots: { index: false, follow: false } }; }
 
 export default async function CarrierActPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   const base = `${CARRIERS_HREF}/act`;
   await requireSession(base);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const act = isCarrierAct(searchParams.act) ? searchParams.act : 'deactivate';
   const id = isUuid(searchParams.id) ? searchParams.id : null;
   const step = mutateStep(searchParams.step);

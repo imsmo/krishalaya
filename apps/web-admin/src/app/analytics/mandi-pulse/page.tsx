@@ -23,7 +23,7 @@ export function generateMetadata(): Metadata {
 interface Meta { guardState: string; ingestLagOwner: string; stalenessBasis: string }
 
 export default async function MandiPulsePage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let p: Pulse | undefined; let meta: Meta | undefined; let notice: string | undefined;

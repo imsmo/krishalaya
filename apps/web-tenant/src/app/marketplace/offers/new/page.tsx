@@ -22,8 +22,8 @@ import { ReviewTable } from '../ReviewTable';
 import { createPromotionAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('promo.new.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('promo.new.title'), robots: { index: false, follow: false } };
 }
 
 export default async function NewPromotionPage(
@@ -31,8 +31,8 @@ export default async function NewPromotionPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(NEW_PROMOTION_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = carried(PROMO_FORM_KEYS, (k) => searchParams[k]);
   const failed = (typeof searchParams.error === 'string' ? searchParams.error : '').split(',').filter((x) => /^[A-Za-z_]{2,40}$/.test(x));

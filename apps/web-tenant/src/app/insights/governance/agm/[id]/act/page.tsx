@@ -20,8 +20,8 @@ import { StaleDiffChip } from '../../../../../../components/StaleDiffChip';
 import { staleLabels } from '../../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swd.agm.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swd.agm.title'), robots: { index: false, follow: false } };
 }
 const NEEDS_REASON = new Set(['send_back', 'withdraw', 'addendum']);
 
@@ -31,7 +31,7 @@ export default async function AgmActPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(agmPackHref(params.id));
-  const t = getTranslator();
+  const t = await getTranslator();
   const act = isAgmAct(searchParams.act) ? searchParams.act : 'retry';
   const step = ['confirm', 'success', 'failure'].includes(searchParams.step ?? '') ? searchParams.step! : 'confirm';
   let pack: AgmPack | null = null; let state: string | null = null;

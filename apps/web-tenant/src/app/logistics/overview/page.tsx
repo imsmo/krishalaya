@@ -41,8 +41,8 @@ import { DEFAULT_WINDOW } from '../../../features/logistics/desk';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('logistics.overview.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('logistics.overview.title'), robots: { index: false, follow: false } };
 }
 
 const TONE: Record<'bad' | 'warn' | 'ok' | 'muted', string> = {
@@ -51,8 +51,8 @@ const TONE: Record<'bad' | 'warn' | 'ok' | 'muted', string> = {
 
 export default async function LogisticsOverviewPage() {
   await requireSession('/logistics/overview');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let ov: LogisticsOverview | null = null;
   let state = 'ok' as ReturnType<typeof deskState>;

@@ -73,7 +73,7 @@ async function page(who: Who, mount: () => Promise<React.ReactNode>): Promise<st
   as(who);
   const children = await mount();
   const store = await TenantLayout({ children, params: Promise.resolve({ tenantSlug: SLUG }) });
-  return renderResolved(RootLayout({ children: store as React.ReactElement }), [TenantHeader]);
+  return renderResolved(await RootLayout({ children: store as React.ReactElement }), [TenantHeader]);
 }
 const home = () => TenantStorefront({ params: Promise.resolve({ tenantSlug: SLUG }), searchParams: Promise.resolve({}) });
 const lot = () => ListingDetail({ params: Promise.resolve({ tenantSlug: SLUG, id: L1 }), searchParams: Promise.resolve({}) });
@@ -109,25 +109,25 @@ beforeEach(() => {
 
 // ---- 1 · resolution ----------------------------------------------------------------------------------------------------------------------
 describe('1 · the storefront serves Arabic only from an explicit choice (founder Q1 "opt-in only")', () => {
-  it('the kv_lang cookie `ar` (set by the picker, the language route or ?lang=ar) → ar, rtl, Western-digit Intl tag', () => {
+  it('the kv_lang cookie `ar` (set by the picker, the language route or ?lang=ar) → ar, rtl, Western-digit Intl tag', async () => {
     as({ cookie: 'ar' });
-    expect(getLang()).toBe('ar');
-    expect(getLanguageDef()).toMatchObject({ code: 'ar', dir: 'rtl', intlLocale: 'ar-AE-u-nu-latn' });
+    expect(await getLang()).toBe('ar');
+    expect(await getLanguageDef()).toMatchObject({ code: 'ar', dir: 'rtl', intlLocale: 'ar-AE-u-nu-latn' });
   });
-  it('an Accept-Language `ar` browser with no cookie gets ENGLISH — never Arabic from a browser preference', () => {
+  it('an Accept-Language `ar` browser with no cookie gets ENGLISH — never Arabic from a browser preference', async () => {
     for (const accept of ['ar', 'ar-AE', 'ar-AE,ar;q=0.9,en;q=0.8']) {
       as({ accept });
-      expect(getLang()).toBe('en');
-      expect(getLanguageDef().dir).toBe('ltr');
+      expect(await getLang()).toBe('en');
+      expect((await getLanguageDef()).dir).toBe('ltr');
     }
   });
-  it('en / hi / gu resolve exactly as before, from the cookie and from Accept-Language; a coming-soon code is still refused', () => {
+  it('en / hi / gu resolve exactly as before, from the cookie and from Accept-Language; a coming-soon code is still refused', async () => {
     for (const code of ['en', 'hi', 'gu']) {
-      as({ cookie: code }); expect(getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
-      as({ accept: code }); expect(getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
+      as({ cookie: code }); expect(await getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
+      as({ accept: code }); expect(await getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
     }
-    as({}); expect(getLang()).toBe('en');
-    as({ cookie: 'ur' }); expect(getLang()).toBe('en');
+    as({}); expect(await getLang()).toBe('en');
+    as({ cookie: 'ur' }); expect(await getLang()).toBe('en');
   });
 });
 

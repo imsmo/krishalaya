@@ -31,8 +31,8 @@ export async function TraceScreen({ chrome, qrToken, searchParams = {} }: { chro
   const r = await loadTrace(chrome, qrToken);
   if (r.kind === 'other_org') redirect(platformTraceHref(env.siteUrl, qrToken));
   if (r.kind === 'not_found') notFound();
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const path = traceHref(chrome, qrToken);
   if (r.kind !== 'ok') {
     return (

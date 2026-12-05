@@ -25,8 +25,8 @@ import type { OrderDetail, Shipment, InvoiceDownload } from '@krishalaya/sdk-js'
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('orderDetail.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('orderDetail.title'), robots: { index: false, follow: false } };
 }
 
 const ERR = new Set(['action', 'illegal', 'otp', 'deliver']);
@@ -37,8 +37,8 @@ export default async function OrderDetailPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(`/orders/${params.id}`);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let order: OrderDetail;
   try { order = await tenantClient().orders.get(params.id); }

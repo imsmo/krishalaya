@@ -18,15 +18,15 @@ const PAGE = 24;
 type SP = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => { const s = (Array.isArray(v) ? v[0] : v)?.trim(); return s ? s : undefined; };
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('discover.title'), description: t.t('discover.lead') };
 }
 
 export default async function DiscoverPage(props: { searchParams: Promise<SP> }) {
   const searchParams = await props.searchParams;
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const q = one(searchParams.q); const category = one(searchParams.category); const after = one(searchParams.after);
   const feed = await loadResult(() => publicClient().storefront.discover({ q, category, after, limit: PAGE }));
   const state = listState(feed);

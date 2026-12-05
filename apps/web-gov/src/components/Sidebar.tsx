@@ -6,7 +6,7 @@ import { getTranslator, getLang } from '../lib/i18n';
 import { LocaleSwitcher } from './LocaleSwitcher';
 import { GovSidebar } from './gov1/GovShell';
 
-export function Sidebar({ me }: { me: GovMe }) {
-  const t = getTranslator();
-  return <GovSidebar t={t} me={me} switcher={<LocaleSwitcher active={getLang()} label={t.t('lang.label')} draftLabel={t.t('lang.draft')} />} />;
+export async function Sidebar({ me }: { me: GovMe }) {
+  const t = await getTranslator();
+  return <GovSidebar t={t} me={me} switcher={<LocaleSwitcher active={await getLang()} label={t.t('lang.label')} draftLabel={t.t('lang.draft')} />} />;
 }

@@ -50,7 +50,7 @@ function Stat({ label, tile }: { label: string; tile: Tile }) {
 }
 
 export default async function ModerationOverviewPage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let o: Overview | undefined; let notice: string | undefined;

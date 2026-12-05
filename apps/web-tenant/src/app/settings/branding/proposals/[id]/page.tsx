@@ -20,8 +20,8 @@ import { AuditEntryCard } from '../../../../people/ambassadors/AuditEntryCard';
 import { proposalActAction } from '../../actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('br.prop.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('br.prop.title'), robots: { index: false, follow: false } };
 }
 
 export default async function BrandProposalPage(
@@ -30,8 +30,8 @@ export default async function BrandProposalPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(BRANDING_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string | null | undefined) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '');
   const step = mutateStep(searchParams.step);
   const act = searchParams.act === 'refuse' ? 'refuse' : 'confirm';

@@ -11,11 +11,11 @@ import { STALE_AFTER_MS } from '../../../features/offline/stale';
 import { HEARTBEAT_MS, NO_OFFLINE_WRITE_QUEUE } from '../../../features/offline/signal';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swf.canon.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swf.canon.title'), robots: { index: false, follow: false } }; }
 
 export default async function OfflineCanonPage() {
   await requireSession(OFFLINE_CANON_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   return (
     <section>
       <h1>{t.t('swf.canon.title')}</h1>

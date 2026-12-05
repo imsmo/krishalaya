@@ -61,7 +61,7 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
 }
 
 export default async function SchemePerformancePage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let r: Report | undefined; let notice: string | undefined;

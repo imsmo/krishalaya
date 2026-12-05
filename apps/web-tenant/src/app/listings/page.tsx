@@ -26,8 +26,8 @@ import { bulkListingsAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('listings.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('listings.title'), robots: { index: false, follow: false } };
 }
 
 const ERR = new Set(['bulk_none', 'bulk_toomany']);
@@ -39,10 +39,10 @@ export default async function ListingsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/listings');
-  const t = getTranslator();
-  const lang = getLang();
-  const isStaff = tenantHasPerm('listing.view_any');
-  const canApprove = tenantHasPerm('listing.approve');
+  const t = await getTranslator();
+  const lang = await getLang();
+  const isStaff = await tenantHasPerm('listing.view_any');
+  const canApprove = await tenantHasPerm('listing.approve');
 
   // ---------- owner view (unchanged path): my own listings, browse read ----------
   if (!isStaff) {

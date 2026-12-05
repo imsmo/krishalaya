@@ -34,7 +34,7 @@ const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 /** Author a new version. **NOTHING A RECIPIENT RECEIVES CHANGES HERE** — the draft lands beside the approved version and
  *  the serving pointer does not move until somebody approves it. */
 export async function authorVersionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const templateId = str(formData, 'templateId');
   const eventCode = str(formData, 'eventCode');
   const channel = str(formData, 'channel');
@@ -65,7 +65,7 @@ export async function authorVersionAction(formData: FormData): Promise<void> {
 /** Send for out-of-band provider review. **NOTHING IS SUBMITTED TO A PROVIDER BY THIS CALL** — there is no Meta or DLT
  *  client in this monorepo, and the state means "a human has taken this to them" (ADMIN-11b-Q1). */
 export async function submitVersionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const versionId = str(formData, 'versionId');
   const templateId = str(formData, 'templateId');
   const reason = str(formData, 'reason');
@@ -82,7 +82,7 @@ export async function submitVersionAction(formData: FormData): Promise<void> {
 /** **THE ONLY ACTION ON THIS PLANE A RECIPIENT CAN SEE.** It moves the serving pointer, supersedes the wording it
  *  replaces, and on security copy it refuses the author of the version. */
 export async function approveVersionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const versionId = str(formData, 'versionId');
   const templateId = str(formData, 'templateId');
   const reason = str(formData, 'reason');
@@ -98,7 +98,7 @@ export async function approveVersionAction(formData: FormData): Promise<void> {
 
 /** Rejecting is the restrictive direction and is deliberately NOT elevated — the safe act must never be the harder one. */
 export async function rejectVersionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const versionId = str(formData, 'versionId');
   const templateId = str(formData, 'templateId');
   const reason = str(formData, 'reason');
@@ -116,7 +116,7 @@ export async function rejectVersionAction(formData: FormData): Promise<void> {
 /** Record a DLT header / WhatsApp number / From address. **'recorded' MEANS AN OPERATOR TYPED IT IN** — no provider
  *  verifies it, because none is wired (ADMIN-11b-Q2), and the console says so on every row. */
 export async function registerSenderAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const channel = str(formData, 'channel');
   const sender = str(formData, 'sender');
   const countryCode = str(formData, 'countryCode').toUpperCase();

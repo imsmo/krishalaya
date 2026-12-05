@@ -4,13 +4,13 @@
 import type { Metadata } from 'next';
 import { getTranslator } from '../../../lib/i18n';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('blog.title'), description: t.t('blog.lead') };
 }
 
-export default function BlogPage() {
-  const t = getTranslator();
+export default async function BlogPage() {
+  const t = await getTranslator();
   return (
     <article className="kv-prose">
       <h1>{t.t('blog.title')}</h1>

@@ -14,8 +14,8 @@ import { KIOSK_START } from '../../../features/ops1/kiosk';
 import { createAccountAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops1.kiosk.start.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops1.kiosk.start.title'), robots: { index: false, follow: false } };
 }
 
 export default async function KioskStartPage(
@@ -23,7 +23,7 @@ export default async function KioskStartPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(KIOSK_START);
-  const t = getTranslator();
+  const t = await getTranslator();
   const act = chain1State('kiosk_act', searchParams);
   if (act === 'confirm') return <KioskStartView t={t} mode="confirm" action={createAccountAction} languages={KIOSK_LANGUAGES} />;
   if (act === 'failure') return <KioskFailureView t={t} searchParams={searchParams} />;   // the reason is parsed (parseKioskReason) — nothing else is read

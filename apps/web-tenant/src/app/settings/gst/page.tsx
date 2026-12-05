@@ -30,8 +30,8 @@ import type { ProfilePreview, TaxIdentityForm } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('tax.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('tax.title'), robots: { index: false, follow: false } };
 }
 
 /** The submitted values travel in the query string so W2424 can preserve them without a client component. */
@@ -40,10 +40,10 @@ const SUBMITTED_KEYS = ['gstin', 'pan', 'cinOrRegNo', 'fssaiLicense', 'legalName
 export default async function GstPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession('/settings/gst');
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = stepOf(searchParams.step);
 
-  if (!tenantHasPerm('tenant.settings')) {
+  if (!await tenantHasPerm('tenant.settings')) {
     return (
       <section>
         <h1>{t.t('tax.title')}</h1>

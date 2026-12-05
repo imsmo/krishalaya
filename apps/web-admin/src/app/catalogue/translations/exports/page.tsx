@@ -24,7 +24,7 @@ export function generateMetadata(): Metadata {
 
 export default async function TaxonomyExportsPage(props: { searchParams: Promise<{ error?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let languages: LanguageRow[] = [];

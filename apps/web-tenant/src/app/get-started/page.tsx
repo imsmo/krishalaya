@@ -20,8 +20,8 @@ import { stepBadge, nextStep } from '../../features/console/home';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('golive.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('golive.title'), robots: { index: false, follow: false } };
 }
 
 /** Where each step sends somebody. Kept beside the page rather than in the API: a route is a console fact. */
@@ -36,8 +36,8 @@ const STEP_HREF: Record<string, string> = {
 
 export default async function GetStartedPage() {
   await requireSession('/get-started');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let s: GoLiveState | null = null;
   let restricted = false;

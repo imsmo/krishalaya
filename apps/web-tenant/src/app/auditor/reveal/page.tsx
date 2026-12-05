@@ -12,8 +12,8 @@ import { AUDITOR_HREF } from '../../../features/auditor/realm';
 import { revealAuditEntryAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('auditor.reveal.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('auditor.reveal.title'), robots: { index: false, follow: false } };
 }
 
 const REVEAL_ERRORS = ['NO_PERMISSION', 'REVEAL_REASON_TOO_SHORT', 'AUDIT_ENTRY_NOT_FOUND', 'AUDITOR_READ_ONLY', 'reveal'] as const;
@@ -21,10 +21,10 @@ const REVEAL_ERRORS = ['NO_PERMISSION', 'REVEAL_REASON_TOO_SHORT', 'AUDIT_ENTRY_
 export default async function RevealPage(props: { searchParams: Promise<{ entry?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/auditor');
-  const t = getTranslator();
+  const t = await getTranslator();
   const id = typeof searchParams.entry === 'string' && /^\d{1,19}$/.test(searchParams.entry) ? searchParams.entry : null;
   const err = (REVEAL_ERRORS as readonly string[]).includes(searchParams.error ?? '') ? searchParams.error! : null;
-  const can = tenantHasPerm('member.pii.reveal');
+  const can = await tenantHasPerm('member.pii.reveal');
   return (
     <section>
       <h1>{t.t('auditor.reveal.title')}</h1>

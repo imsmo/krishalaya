@@ -24,7 +24,7 @@ export default async function SupportPage(
   props: { searchParams: Promise<{ cursor?: string; status?: string; severity?: string; slaBreached?: string; assigned?: string; tenantId?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const status = (TICKET_STATUSES as readonly string[]).includes(searchParams.status ?? '') ? searchParams.status : undefined;
   const severity = (SEVERITIES as readonly string[]).includes(searchParams.severity ?? '') ? searchParams.severity : undefined;

@@ -12,13 +12,13 @@ import { AuditEntryCard } from '../../../people/ambassadors/AuditEntryCard';
 import { rerunWastageAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swf.wastage.rerun'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swf.wastage.rerun'), robots: { index: false, follow: false } }; }
 
 export default async function WastageActPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   const base = `${WASTAGE_HREF}/act`;
   await requireSession(base);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const step = mutateStep(searchParams.step);
   const reason = (searchParams.reason ?? '').trim().slice(0, 500);
   const reasonOk = reason.length >= REASON_MIN;

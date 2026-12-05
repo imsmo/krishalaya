@@ -31,16 +31,16 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('notif.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('notif.title'), robots: { index: false, follow: false } };
 }
 
 const SUMMARY_LIMIT = 10;
 
 export default async function NotificationsPage() {
   await requireSession(INBOX_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const c = tenantClient().notifications;
 
   let page: InboxPage | null = null; let state: InboxPageState | null = null;

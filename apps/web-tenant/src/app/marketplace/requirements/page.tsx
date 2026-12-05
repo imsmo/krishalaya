@@ -27,8 +27,8 @@ import {
 } from '../../../features/requirements/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('rq.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('rq.title'), robots: { index: false, follow: false } };
 }
 const PAGE = 25;
 
@@ -37,8 +37,8 @@ export default async function RequirementsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(REQUIREMENTS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const n = (v: number) => formatNumber(v, lang);
   const money = (m: string) => moneyText(m, 'INR', lang);
   const day = (d: string) => formatDate(`${d}T00:00:00+05:30`, lang, { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' });

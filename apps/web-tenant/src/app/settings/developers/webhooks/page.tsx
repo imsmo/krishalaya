@@ -24,14 +24,14 @@ import {
 } from '../../../../features/webhooks/webhooks';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('wh.list.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('wh.list.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 export default async function WebhooksPage() {
   await requireSession(WEBHOOKS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
   let data: WebhookEndpointList | null = null; let state: string | null = null;

@@ -10,14 +10,14 @@ import { sessionStoreSlug } from '../../../../lib/store-door';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('store3c.gl.badge'), robots: { index: false, follow: true } };
 }
 
 export default async function PlatformGroupLotDoor(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
-  const t = getTranslator();
+  const t = await getTranslator();
   const id = /^[0-9a-fA-F-]{36}$/.test(params.id) ? params.id : null;
   if (id && (await resolveSessionToken())) {
     const slug = await sessionStoreSlug();

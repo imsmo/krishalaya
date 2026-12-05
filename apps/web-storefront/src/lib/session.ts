@@ -26,24 +26,24 @@ export function safeNext(next: string | undefined | null): string {
  * null (clearing the dead cookies) when there is no refresh token / no tenant, or the API rejects it.
  */
 export async function refreshSession(): Promise<string | null> {
-  const refreshToken = getRefreshToken();
-  const tenantId = getSessionTenant();
-  if (!refreshToken || !tenantId) { if (refreshToken) clearSession(); return null; }
+  const refreshToken = await getRefreshToken();
+  const tenantId = await getSessionTenant();
+  if (!refreshToken || !tenantId) { if (refreshToken) await clearSession(); return null; }
   try {
     const tokens = await publicClient().auth.refresh(refreshToken, tenantId);
-    setSession(tokens, tenantId);
+    await setSession(tokens, tenantId);
     return tokens.accessToken;
   } catch {
     // Expired/rotated/invalid refresh token, or a transient auth-API failure — drop the session and let the
     // caller send the user back through login. Never surface the underlying error to the client.
-    clearSession();
+    await clearSession();
     return null;
   }
 }
 
 /** Resolve a usable access token (refreshing silently if needed) or `null` if the visitor is anonymous. */
 export async function resolveSessionToken(): Promise<string | null> {
-  return getSessionToken() ?? (await refreshSession());
+  return await getSessionToken() ?? (await refreshSession());
 }
 
 /**

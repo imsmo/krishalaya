@@ -26,7 +26,7 @@ export function generateMetadata(): Metadata {
 
 export default async function AiModelsPage(props: { searchParams: Promise<{ cursor?: string; status?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let rows: ModelRow[] = [];

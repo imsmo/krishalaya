@@ -23,8 +23,8 @@ import type { TradeInvoiceDetail } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('invd.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('invd.title'), robots: { index: false, follow: false } };
 }
 
 const ERR = new Set(['reason', 'reasonShort', 'approval', 'noApproval', 'notApproved', 'exceeds', 'noBreakdown', 'alreadyIssued', 'forbidden', 'generic']);
@@ -35,10 +35,10 @@ export default async function InvoiceDetailPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(`/invoices/${params.id}`);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   // PC-56 TENANT-9c: issuing is its own money verb now (was report.view, which the auditor holds).
-  const canFinance = tenantHasPerm('payments.credit_note.issue');
+  const canFinance = await tenantHasPerm('payments.credit_note.issue');
 
   let inv: TradeInvoiceDetail;
   try { inv = await tenantClient().payments.invoices.detail(params.id); }

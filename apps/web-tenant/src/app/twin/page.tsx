@@ -25,14 +25,14 @@ import {
 } from '../../features/twin/twin';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('twin.overview.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('twin.overview.title'), robots: { index: false, follow: false } };
 }
 
 export default async function TwinOverviewPage() {
   await requireSession(TWIN_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const fmt = (n: number) => formatNumber(n, lang);
   const day = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium' }) : '');
   const when = (iso: string | null, zone: string) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }) : '');

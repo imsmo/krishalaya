@@ -4,18 +4,18 @@
 // token). admin-api independently re-enforces owner-RBAC + hardware-key + step-up on every call, so this cookie
 // is convenience, never the authority. requireAdmin() gates server components.
 import 'server-only';
-import { cookies, type UnsafeUnwrappedCookies } from 'next/headers';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { env } from './env';
 
 export const ADMIN_COOKIE = 'kva_session';
 const OPTS = { httpOnly: true, secure: env.isProduction, sameSite: 'strict' as const, path: '/' };
 
-export function getAdminToken(): string | undefined { return (cookies() as unknown as UnsafeUnwrappedCookies).get(ADMIN_COOKIE)?.value; }
-export function setAdminSession(token: string, maxAgeSec: number): void { (cookies() as unknown as UnsafeUnwrappedCookies).set(ADMIN_COOKIE, token, { ...OPTS, maxAge: maxAgeSec }); }
-export function clearAdminSession(): void { (cookies() as unknown as UnsafeUnwrappedCookies).delete(ADMIN_COOKIE); }
-export function isAdminAuthenticated(): boolean { return !!getAdminToken(); }
-export function requireAdmin(): void { if (!isAdminAuthenticated()) redirect('/login'); }
+export async function getAdminToken(): Promise<string | undefined> { return (await cookies()).get(ADMIN_COOKIE)?.value; }
+export async function setAdminSession(token: string, maxAgeSec: number): Promise<void> { (await cookies()).set(ADMIN_COOKIE, token, { ...OPTS, maxAge: maxAgeSec }); }
+export async function clearAdminSession(): Promise<void> { (await cookies()).delete(ADMIN_COOKIE); }
+export async function isAdminAuthenticated(): Promise<boolean> { return !!await getAdminToken(); }
+export async function requireAdmin(): Promise<void> { if (!await isAdminAuthenticated()) redirect('/login'); }
 
 /**
  * The operator's own user id, read from the UNVERIFIED `sub` claim of the session token (PC-56 ADMIN-1b).
@@ -34,8 +34,8 @@ export function requireAdmin(): void { if (!isAdminAuthenticated()) redirect('/l
  * for this control means showing the buttons and letting the server decide. That is the safe direction: a redundant
  * refusal is recoverable, a hidden control that should have been offered blocks legitimate work.
  */
-export function adminUserId(): string | null {
-  const token = getAdminToken();
+export async function adminUserId(): Promise<string | null> {
+  const token = await getAdminToken();
   if (!token) return null;
   const parts = token.split('.');
   if (parts.length < 2) return null;

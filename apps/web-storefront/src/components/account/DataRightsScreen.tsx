@@ -27,8 +27,8 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export async function DataRightsScreen({ chrome, searchParams }: { chrome: AccountChrome; searchParams: SP }) {
   await requireSession(accountHref(chrome, 'data'));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const api = serverClient(chrome.kind === 'tenant' ? chrome.slug : undefined);
   let requests: PrivacyRequest[] = []; let failed = false;
   try { requests = await api.privacy.myRequests(); } catch { failed = true; }

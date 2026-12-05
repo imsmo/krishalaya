@@ -19,15 +19,15 @@ import { getLang, getTranslator } from '../../../../lib/i18n';
 import { RESULTS_HREF, SCENARIOS_HREF, TWIN_HREF, bandShown, cellKey, factLine, isUuid, resultsHref, seasonKey, statusKey, twinState } from '../../../../features/twin/twin';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('twin.results.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('twin.results.title'), robots: { index: false, follow: false } };
 }
 
 export default async function TwinResultsPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(RESULTS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const fmt = (n: number) => formatNumber(n, lang);
   const a = isUuid(searchParams.a) ? searchParams.a : null;
   const b = isUuid(searchParams.b) && searchParams.b !== a ? searchParams.b : null;

@@ -14,8 +14,8 @@ import { cartHref } from '../../../features/store2b/cart';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('cart.title'), robots: { index: false, follow: false } };
 }
 
@@ -23,13 +23,13 @@ export default async function PlatformCartDoor(props: { searchParams: Promise<SP
   const searchParams = await props.searchParams;
   await requireSession('/cart');
   let slug: string | null = null;
-  try { slug = (await sessionTenantClient().storefront.tenant()).slug ?? null; } catch { slug = null; }
+  try { slug = (await (await sessionTenantClient()).storefront.tenant()).slug ?? null; } catch { slug = null; }
   if (slug) {
     const q: Record<string, string> = {};
     for (const [k, v] of Object.entries(searchParams)) { const s = Array.isArray(v) ? v[0] : v; if (typeof s === 'string') q[k] = s; }
     redirect(cartHref(slug, q));
   }
-  const t = getTranslator();
+  const t = await getTranslator();
   return (
     <section className="kv-cart">
       <h1>{t.t('cart.title')}</h1>

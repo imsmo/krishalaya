@@ -11,8 +11,8 @@ import { disputesState } from '../../../features/sweep/quality-rules';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('sweep.quality.title'), description: t.t('sweep.quality.lead') };
 }
 

@@ -15,7 +15,7 @@
 //                          the review again with the failure BY NAME and the same key (W3144).
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { cookies, type UnsafeUnwrappedCookies } from 'next/headers';
+import { cookies } from 'next/headers';
 import { SdkError } from '@krishalaya/sdk-js';
 import { serverClient, publicClient } from '../../../../../lib/api-client';
 import { requireSession } from '../../../../../lib/session';
@@ -32,17 +32,18 @@ function ids(fd: FormData): { slug: string; id: string } {
 }
 const cookieOpts = (slug: string, id: string, maxAge: number) => ({ httpOnly: true, sameSite: 'lax' as const, secure: true, path: reviewBase(slug, id), maxAge });
 /** Hold the draft (≤ 3 cookies); false when it cannot be carried (the caller refuses by name — the words are never cut). */
-function keep(slug: string, id: string, d: ReviewDraft): boolean {
+async function keep(slug: string, id: string, d: ReviewDraft): Promise<boolean> {
   const parts = encodeReviewDraft(d);
   if (!parts) return false;
-  for (let i = 0; i < REVIEW_DRAFT_CHUNKS; i++) (cookies() as unknown as UnsafeUnwrappedCookies).set(draftCookieName(i), parts[i] ?? '', cookieOpts(slug, id, parts[i] ? 900 : 0));
+  for (let i = 0; i < REVIEW_DRAFT_CHUNKS; i++) (await cookies()).set(draftCookieName(i), parts[i] ?? '', cookieOpts(slug, id, parts[i] ? 900 : 0));
   return true;
 }
-function spend(slug: string, id: string): void {
-  for (let i = 0; i < REVIEW_DRAFT_CHUNKS; i++) (cookies() as unknown as UnsafeUnwrappedCookies).set(draftCookieName(i), '', cookieOpts(slug, id, 0));
+async function spend(slug: string, id: string): Promise<void> {
+  for (let i = 0; i < REVIEW_DRAFT_CHUNKS; i++) (await cookies()).set(draftCookieName(i), '', cookieOpts(slug, id, 0));
 }
-function draftOf(id: string, key: string | null): ReviewDraft | null {
-  const chunks = Array.from({ length: REVIEW_DRAFT_CHUNKS }, (_, i) => (cookies() as unknown as UnsafeUnwrappedCookies).get(draftCookieName(i))?.value);
+async function draftOf(id: string, key: string | null): Promise<ReviewDraft | null> {
+  const jar = await cookies();
+  const chunks = Array.from({ length: REVIEW_DRAFT_CHUNKS }, (_, i) => jar.get(draftCookieName(i))?.value);
   return decodeReviewDraft(chunks, key, id);
 }
 async function vocabulary(slug: string): Promise<string[] | null> {
@@ -58,20 +59,20 @@ export async function previewReviewAction(fd: FormData): Promise<void> {
   if (!key) redirect(reviewHref(slug, id));
   const { values, errors } = readReviewForm((n) => fd.get(n), names(fd), await vocabulary(slug));
   const draft: ReviewDraft = { v: 1, mode: 'submit', key: key!, orderId: id, reviewId: null, stars: values.stars, subRatings: values.subRatings, body: values.body };
-  const back = (error: ReviewFormError | null, failure?: string): never => {
-    const kept = keep(slug, id, draft);
+  const back = async (error: ReviewFormError | null, failure?: string): Promise<never> => {
+    const kept = await keep(slug, id, draft);
     redirect(reviewHref(slug, id, { k: key!, error: kept ? error : 'body_long', failure }));
   };
-  if (errors.length > 0) back(errors[0]);
+  if (errors.length > 0) await back(errors[0]);
   try {
     await serverClient(slug).reviews.preview({ orderId: id, stars: values.stars!, subRatings: values.subRatings, ...(values.body ? { body: values.body } : {}) });
   } catch (e) {
     const f = submitFailureOf(err(e).code, err(e).status);
-    if (f === 'dimension') back('dimension');
-    if (f === 'invalid') back('stars');
-    back(null, f);
+    if (f === 'dimension') await back('dimension');
+    if (f === 'invalid') await back('stars');
+    await back(null, f);
   }
-  if (!keep(slug, id, draft)) redirect(reviewHref(slug, id, { k: key!, error: 'body_long' }));
+  if (!await keep(slug, id, draft)) redirect(reviewHref(slug, id, { k: key!, error: 'body_long' }));
   redirect(reviewHref(slug, id, { step: 'confirm', k: key! }));                                     // W3145
 }
 
@@ -79,7 +80,7 @@ export async function submitReviewAction(fd: FormData): Promise<void> {
   const { slug, id } = ids(fd);
   await requireSession(reviewHref(slug, id));
   const key = readKey(fd.get('key'), SUBMIT_KEY_RE);
-  const draft = draftOf(id, key);
+  const draft = await draftOf(id, key);
   if (!key || !draft || draft.mode !== 'submit' || draft.stars === null) redirect(reviewHref(slug, id, key ? { k: key } : {}));
   let failure: string | null = null;
   try {
@@ -87,7 +88,7 @@ export async function submitReviewAction(fd: FormData): Promise<void> {
   } catch (e) { failure = submitFailureOf(err(e).code, err(e).status); }
   revalidatePath(orderHref(slug, id));
   if (failure) redirect(reviewHref(slug, id, { step: 'confirm', k: key!, failure }));            // W3147 — the same key on Retry
-  spend(slug, id);
+  await spend(slug, id);
   redirect(orderHref(slug, id, { status: 'reviewed' }));                                          // W3146
 }
 
@@ -102,10 +103,10 @@ export async function editReviewAction(fd: FormData): Promise<void> {
   if (!mine) redirect(reviewEditHref(slug, id));
   const { values, errors } = readReviewForm((n) => fd.get(n), names(fd), await vocabulary(slug));
   const draft: ReviewDraft = { v: 1, mode: 'edit', key: key!, orderId: id, reviewId: mine!.id, stars: values.stars, subRatings: values.subRatings, body: values.body };
-  const back = (error: ReviewFormError): never => { const kept = keep(slug, id, draft); redirect(reviewEditHref(slug, id, { k: key!, error: kept ? error : 'body_long' })); };
-  if (errors.length > 0) back(errors[0]);                                                          // W3141 — the values kept
-  if (!editPatch(mine!, { stars: values.stars!, subRatings: values.subRatings, body: values.body })) back('nothing');
-  if (!keep(slug, id, draft)) redirect(reviewEditHref(slug, id, { k: key!, error: 'body_long' }));
+  const back = async (error: ReviewFormError): Promise<never> => { const kept = await keep(slug, id, draft); redirect(reviewEditHref(slug, id, { k: key!, error: kept ? error : 'body_long' })); };
+  if (errors.length > 0) await back(errors[0]);                                                          // W3141 — the values kept
+  if (!editPatch(mine!, { stars: values.stars!, subRatings: values.subRatings, body: values.body })) await back('nothing');
+  if (!await keep(slug, id, draft)) redirect(reviewEditHref(slug, id, { k: key!, error: 'body_long' }));
   redirect(reviewEditHref(slug, id, { step: 'review', k: key! }));                                // W3142
 }
 
@@ -113,7 +114,7 @@ export async function saveReviewEditAction(fd: FormData): Promise<void> {
   const { slug, id } = ids(fd);
   await requireSession(reviewEditHref(slug, id));
   const key = readKey(fd.get('key'), EDIT_KEY_RE);
-  const draft = draftOf(id, key);
+  const draft = await draftOf(id, key);
   if (!key || !draft || draft.mode !== 'edit' || draft.stars === null || !draft.reviewId) redirect(reviewEditHref(slug, id, key ? { k: key } : {}));
   let failure: string | null = null;
   try {
@@ -122,6 +123,6 @@ export async function saveReviewEditAction(fd: FormData): Promise<void> {
   } catch (e) { failure = editFailureOf(err(e).code, err(e).status); }
   revalidatePath(reviewHref(slug, id));
   if (failure) redirect(reviewEditHref(slug, id, { step: 'review', k: key!, failure }));          // W3144 — the same key on Retry
-  spend(slug, id);
+  await spend(slug, id);
   redirect(reviewHref(slug, id, { ok: 'updated' }));                                              // W3143
 }

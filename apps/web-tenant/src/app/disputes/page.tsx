@@ -30,8 +30,8 @@ import { canFlagReview } from '../../features/reviews/respond';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dsp.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dsp.title'), robots: { index: false, follow: false } };
 }
 
 export default async function DisputesPage(
@@ -39,12 +39,12 @@ export default async function DisputesPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/disputes');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const now = new Date();
   const tab: DisputeTab = isDisputeTab(searchParams.view) ? searchParams.view : 'all';
-  const canResolve = tenantHasPerm('dispute.resolve');
-  const canRefundPerm = tenantHasPerm('order.refund');
+  const canResolve = await tenantHasPerm('dispute.resolve');
+  const canRefundPerm = await tenantHasPerm('order.refund');
 
   let kpis: DisputeKpis | null = null;
   let counts: Record<string, number> | null = null;

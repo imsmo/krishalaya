@@ -16,14 +16,14 @@ import { sessionStoreSlug, carryQuery } from '../../../lib/store-door';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('auctions.title'), robots: { index: false, follow: true } };
 }
 
 export default async function PlatformAuctionsDoor(props: { searchParams: Promise<SP> }) {
   const searchParams = await props.searchParams;
-  const t = getTranslator();
+  const t = await getTranslator();
   if (await resolveSessionToken()) {
     const slug = await sessionStoreSlug();
     if (slug) redirect(`/${encodeURIComponent(slug)}/auctions${carryQuery(searchParams, ['tab', 'cursor'])}`);

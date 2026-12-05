@@ -42,7 +42,7 @@ export default async function TemplatesPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const channel = (CHANNELS as readonly string[]).includes(searchParams.channel ?? '') ? searchParams.channel : undefined;
   const lang = (searchParams.languageCode ?? '').trim().slice(0, 8) || undefined;

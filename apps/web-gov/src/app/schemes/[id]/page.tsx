@@ -16,8 +16,8 @@ import { diffVersion, schemeState, type ReadError } from '../../../features/gov2
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('gov2.detail.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('gov2.detail.title'), robots: { index: false, follow: false } };
 }
 
 const errOf = (e: unknown): ReadError => (e instanceof SdkError ? { status: e.status, code: e.code } : { status: 500, code: 'UNKNOWN' });
@@ -29,7 +29,7 @@ export default async function SchemePage(
   const params = await props.params;
   const id = params.id;
   await requireGov(isSchemeId(id) ? `/schemes/${id}` : '/schemes');
-  const t = getTranslator();
+  const t = await getTranslator();
   const tab = schemeTab(searchParams);
   const chain = chain2For(searchParams, true);
   const act = chain ? chain2State(chain, searchParams) : null;
@@ -51,5 +51,5 @@ export default async function SchemePage(
       try { diff = await client.gov.schemes.diff(id, n); diffState = 'ok'; } catch { diffState = 'error'; }
     }
   }
-  return <SchemeDetailView t={t} lang={getLang()} state={state} id={id} tab={tab} scheme={scheme} versions={versions} diff={diff} diffState={diffState} />;
+  return <SchemeDetailView t={t} lang={await getLang()} state={state} id={id} tab={tab} scheme={scheme} versions={versions} diff={diff} diffState={diffState} />;
 }

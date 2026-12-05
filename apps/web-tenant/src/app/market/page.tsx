@@ -12,15 +12,15 @@ import type { MandiPulse, ProductCard } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('market.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('market.title'), robots: { index: false, follow: false } };
 }
 
 export default async function MarketPage(props: { searchParams: Promise<{ productId?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/market');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const client = tenantClient();
 
   let products: ProductCard[] = [];

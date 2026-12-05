@@ -27,8 +27,8 @@ import {
 import { createAuctionAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('auc.new.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('auc.new.title'), robots: { index: false, follow: false } };
 }
 
 export default async function NewAuctionPage(
@@ -36,8 +36,8 @@ export default async function NewAuctionPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(NEW_AUCTION_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null | undefined) => moneyText(m ?? '0', 'INR', lang);
   const when = (iso: string) => formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);

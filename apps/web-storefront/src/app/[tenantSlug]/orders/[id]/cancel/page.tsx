@@ -39,8 +39,8 @@ type SP = Record<string, string | string[] | undefined>;
 const KEY = /^[A-Za-z0-9:_-]{8,120}$/;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('store3a.cancel.title'), robots: { index: false, follow: false } };
 }
 
@@ -51,8 +51,8 @@ export default async function TenantCancelPage(
   const params = await props.params;
   const slug = params.tenantSlug;
   await requireSession(cancelHref(slug, params.id));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const api = serverClient(slug);
 
   let order: OrderDetail | null = null;

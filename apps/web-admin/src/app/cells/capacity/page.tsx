@@ -55,7 +55,7 @@ interface Board {
 
 export default async function CapacityPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let b: Board | null = null; let notice: string | undefined;

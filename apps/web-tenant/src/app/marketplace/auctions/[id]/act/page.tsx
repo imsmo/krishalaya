@@ -27,8 +27,8 @@ import { AuditEntryCard } from '../../../../people/ambassadors/AuditEntryCard';
 import { auctionActAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('auc.actTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('auc.actTitle'), robots: { index: false, follow: false } };
 }
 const AUDIT_ACTION = { approve: 'auction.approved', cancel: 'auction.cancelled', pause: 'auction.entry_paused', resume: 'auction.entry_resumed' } as const;
 
@@ -39,8 +39,8 @@ export default async function AuctionActPage(
   const params = await props.params;
   const base = `${AUCTIONS_HREF}/${encodeURIComponent(params.id)}/act`;
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null | undefined) => moneyText(m ?? '0', 'INR', lang);
   const when = (iso: string) => formatDate(iso, lang, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
   const act = isAct(searchParams.act) ? searchParams.act : 'cancel';

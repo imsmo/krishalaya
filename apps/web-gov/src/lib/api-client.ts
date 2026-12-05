@@ -11,7 +11,7 @@ import { getAccessToken } from './auth';
 export function govClient(token?: string): KrishalayaClient {
   return createClient({
     baseUrl: env.serverApiUrl,
-    getToken: () => token ?? getAccessToken(),
+    getToken: async () => token ?? await getAccessToken(),
     userAgent: 'kv-web-gov',
     timeoutMs: 8000,
   });

@@ -17,8 +17,8 @@ import { shelfState } from '../../../features/partner2/figures';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner2.loanProducts.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner2.loanProducts.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LenderProductsPage(
@@ -26,7 +26,7 @@ export default async function LenderProductsPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await lenderGate();
   const form = chain2State('lender_form', searchParams);
   if (form) return <InsurerChain t={t} chain="lender_form" state={form} mailbox={await partnersMailbox()} />;

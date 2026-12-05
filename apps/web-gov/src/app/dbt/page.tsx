@@ -17,8 +17,8 @@ import { chain3For, chain3State } from '../../features/gov3/refusals';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('gov3.dbt.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('gov3.dbt.title'), robots: { index: false, follow: false } };
 }
 
 export default async function DbtPage(
@@ -26,7 +26,7 @@ export default async function DbtPage(
 ) {
   const searchParams = await props.searchParams;
   const me = await requireGov('/dbt');
-  const t = getTranslator();
+  const t = await getTranslator();
   const chain = chain3For(searchParams);
   const act = chain ? chain3State(chain, searchParams) : null;
   if (chain && act) return <Gov3Chain t={t} chain={chain} state={act} />;
@@ -35,5 +35,5 @@ export default async function DbtPage(
   let errorStatus: number | null = null;
   try { overview = await govClient().gov.overview(); }
   catch (e) { errorStatus = e instanceof SdkError ? e.status : 500; }
-  return <DbtView t={t} state={dashState(overview, errorStatus)} me={me} overview={overview} lang={getLang()} />;
+  return <DbtView t={t} state={dashState(overview, errorStatus)} me={me} overview={overview} lang={await getLang()} />;
 }

@@ -27,8 +27,8 @@ export async function TraceVerifyScreen({ chrome, qrToken, searchParams = {} }: 
   const r = await loadVerification(chrome, qrToken);
   if (r.kind === 'other_org') redirect(platformTraceHref(env.siteUrl, qrToken, 'verify'));
   if (r.kind === 'not_found') notFound();
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const crumb = (
     <nav aria-label={t.t('store4a.crumb.label')}>
       <ol className="kv-crumb">

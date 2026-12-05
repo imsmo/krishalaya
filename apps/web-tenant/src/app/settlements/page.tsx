@@ -28,16 +28,16 @@ import type { SettlementOverview } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('stl.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('stl.title'), robots: { index: false, follow: false } };
 }
 
 export default async function SettlementsPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/settlements');
-  const t = getTranslator();
-  const lang = getLang();
-  const canClose = tenantHasPerm('settlement.close');
+  const t = await getTranslator();
+  const lang = await getLang();
+  const canClose = await tenantHasPerm('settlement.close');
   const now = new Date();
 
   if (!canClose) {

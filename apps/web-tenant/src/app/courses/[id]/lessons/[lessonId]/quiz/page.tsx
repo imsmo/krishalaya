@@ -21,8 +21,8 @@ import { saveQuestionFromChainAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('form.question.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('form.question.title'), robots: { index: false, follow: false } };
 }
 
 type Q = { q: string; options: string[]; answer: number; explanations?: string[] };
@@ -34,7 +34,7 @@ export default async function QuizFormPage(
   const params = await props.params;
   const PATH = quizFormPath(params.id, params.lessonId);
   await requireSession(PATH);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   let values = readCarried(searchParams, QUESTION_FORM_FIELDS);
   const failed = typeof searchParams.error === 'string' ? searchParams.error : null;

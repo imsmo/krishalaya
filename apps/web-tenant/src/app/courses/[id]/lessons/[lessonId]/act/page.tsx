@@ -27,8 +27,8 @@ export const dynamic = 'force-dynamic';
 const MODULE = 'lesson';
 const FIELDS = ['act', 'reason'] as const;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('mutate.lesson.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('mutate.lesson.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LessonActPage(
@@ -38,7 +38,7 @@ export default async function LessonActPage(
   const params = await props.params;
   const PATH = lessonActPath(params.id, params.lessonId);
   await requireSession(PATH);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = mutateStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = readCarried(searchParams, FIELDS);
   const carried = carryValues(step, values);

@@ -20,14 +20,14 @@ import {
 import { proposeDomainAction, recheckDomainAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dom.actPage.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dom.actPage.title'), robots: { index: false, follow: false } };
 }
 
 export default async function DomainActPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(DOMAIN_ACT_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = mutateStep(searchParams.step);
   const kind = searchParams.kind === 'remove' ? 'remove' : searchParams.kind === 'recheck' ? 'recheck' : 'make_primary';
   const failed = parseCodes(searchParams.error);

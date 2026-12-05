@@ -5,11 +5,11 @@ import { getTranslator } from '../../../../../lib/i18n';
 import { DairyTraceScreen } from '../../../../../components/trace/DairyTraceScreen';
 import { tenantChrome } from '../../../../../features/store4a/account';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('store5b.dairy.title'), robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('store5b.dairy.title'), robots: { index: false } };
 }
 
 export default async function Page(props: { params: Promise<{ tenantSlug: string; qrToken: string }> }) {
   const params = await props.params;
-  return DairyTraceScreen({ chrome: tenantChrome(params.tenantSlug), qrToken: params.qrToken });
+  return await DairyTraceScreen({ chrome: tenantChrome(params.tenantSlug), qrToken: params.qrToken });
 }

@@ -42,8 +42,8 @@ import { closeFreightAction, reconcileFreightAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('freight.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('freight.title'), robots: { index: false, follow: false } };
 }
 
 /** The cycle W241's footer counts over ("3 of 3 invoices (Jun cycle)"). Computed as the current calendar month
@@ -64,8 +64,8 @@ export default async function FreightPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/logistics/freight');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const tab = tabOf(searchParams.tab);
   const cycle = cycleOf(searchParams.cycleFrom, searchParams.cycleTo);
 

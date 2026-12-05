@@ -44,7 +44,7 @@ export default async function ReportQueuePage(
   props: { searchParams: Promise<{ subjectType?: string; cursor?: string; ok?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const subjectType = searchParams.subjectType && (SUBJECT_TYPES as readonly string[]).includes(searchParams.subjectType) ? searchParams.subjectType : undefined;
 

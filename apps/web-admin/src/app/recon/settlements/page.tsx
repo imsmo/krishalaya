@@ -58,7 +58,7 @@ export default async function SettlementQueuePage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const arrow = rangeArrow(getAdminDir());
   const cycle = searchParams.cycle?.trim() || undefined;

@@ -13,8 +13,8 @@ import { chain3State } from '../../../../features/partner3/refusals';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner3.fraud.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner3.fraud.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InsurerFraudPage(
@@ -22,7 +22,7 @@ export default async function InsurerFraudPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator();
+  const t = await getTranslator();
   await insurerGate();
   const act = chain3State('fraud_act', searchParams);
   if (act) return <InsurerClaimsChain t={t} chain="fraud_act" state={act} />;

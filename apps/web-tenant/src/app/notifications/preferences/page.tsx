@@ -38,8 +38,8 @@ function lockReasonKey(c: string | null): string {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('notif.prefsTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('notif.prefsTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function PreferencesPage(
@@ -47,8 +47,8 @@ export default async function PreferencesPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(PREFS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   let m: NotificationMatrix | null = null; let state: InboxPageState | null = null;
   try { m = await tenantClient().notifications.matrix(); }
   catch (e) { state = e instanceof SdkError ? inboxTransportState(e.code, e.status) : 'error'; }

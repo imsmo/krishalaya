@@ -29,9 +29,9 @@ import { chipLabels } from '../lib/drafts-labels';
 const STRIP_MAX = 8;
 
 export async function SiteHeader() {
-  const t = getTranslator();
-  const lang = getLang();
-  const signedIn = hasSessionCookie();
+  const t = await getTranslator();
+  const lang = await getLang();
+  const signedIn = await hasSessionCookie();
   const cartCount = await getCartItemCount(); // 0 for anonymous / on failure (degrade)
   let cats: ReturnType<typeof flattenCategoryNav> = [];
   try { cats = flattenCategoryNav((await publicClient().lookups.categories()) as CategoryNode[]).filter((c) => c.depth === 0).slice(0, STRIP_MAX); }
@@ -39,10 +39,10 @@ export async function SiteHeader() {
   let offersOn = false; let auctionsOn = false; let messagesOn = false; let messagesHref = '/messages';
   if (signedIn) {
     // PC-56 STORE-4c · C1 (founder Q12): "Messages" only when the session store's `communication` flag is ON (chat stays behind it; fail-closed)
-    try { const f = await sessionTenantClient().storefront.flags(); offersOn = f.offers === true; auctionsOn = f.auctions === true; messagesOn = f.communication === true; }
+    try { const f = await (await sessionTenantClient()).storefront.flags(); offersOn = f.offers === true; auctionsOn = f.auctions === true; messagesOn = f.communication === true; }
     catch { offersOn = false; auctionsOn = false; messagesOn = false; }
     if (messagesOn) {
-      try { const slug = (await sessionTenantClient().storefront.tenant()).slug; if (slug) messagesHref = `/${encodeURIComponent(slug)}/messages`; }
+      try { const slug = (await (await sessionTenantClient()).storefront.tenant()).slug; if (slug) messagesHref = `/${encodeURIComponent(slug)}/messages`; }
       catch { messagesHref = '/messages'; }
     }
   }
@@ -79,7 +79,7 @@ export async function SiteHeader() {
           {signedIn && <Link href="/notifications" className="kv-header__link" data-kv-nav="notifications">{t.t('nav.notifications')}</Link>}
           {signedIn && <Link href="/account" className="kv-header__link">{t.t('nav.account')}</Link>}
           {/* PC-56 STORE-6b · B8: the unsent drafts on this phone (all stores on this host) — read by the phone, never by the server */}
-          <DraftsChip slug={null} href="/sync" labels={chipLabels()} lang={lang} />
+          <DraftsChip slug={null} href="/sync" labels={await chipLabels()} lang={lang} />
           {/* PC-56 STORE-1a (survey F-19): the count is IN the accessible name ("Cart, 3 items"), not a hidden badge only sighted people see. */}
           <Link href="/cart" className="kv-header__cart" aria-label={cartCount > 0 ? t.t('nav.cartCount', { count: cartCount }) : t.t('nav.cart')}>
             {t.t('nav.cart')}{cartCount > 0 && <span className="kv-header__badge" aria-hidden="true">{cartCount}</span>}

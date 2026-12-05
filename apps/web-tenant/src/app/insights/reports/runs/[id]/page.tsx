@@ -15,12 +15,12 @@ import { REPORTS_HREF, asOfLabels, insightExportHref, isUuid, swfCodeKey, swfPag
 import { DirArrow } from '../../../../../components/DirArrow'; // PC-56 TENANT-CLOSE · RTL: the range arrow flips under dir="rtl"
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swf.reports.runTitle'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swf.reports.runTitle'), robots: { index: false, follow: false } }; }
 
 export default async function ReportRunPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   await requireSession(`${REPORTS_HREF}/runs/${params.id}`);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   let r: ReportRun | null = null; let state: string | null = isUuid(params.id) ? null : 'notFound';
   if (!state) { try { r = await tenantClient().reports.run(params.id); } catch (e) { state = swfPageState(e instanceof SdkError ? e.status : undefined); if (state === 'flaggedOff' && e instanceof SdkError && e.code === 'REPORT_RUN_NOT_FOUND') state = 'notFound'; } }
   const when = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : t.t('common.dash'));

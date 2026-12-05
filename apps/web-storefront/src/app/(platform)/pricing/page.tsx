@@ -20,8 +20,8 @@ import { countryName, planPrice, pricingCountry, showsSetupFee } from '../../../
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('pricing.title'), description: t.t('pricing.buyersFree') };
 }
 
@@ -29,8 +29,8 @@ export default async function PricingPage(
   props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }
 ) {
   const searchParams = (await props.searchParams) ?? {};
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const intl = resolveServable(lang, 'explicit').intlLocale;   // PC-56 RTL-1c: `lang` is already served (an `ar` here was chosen) — its own pinned tag
   const country = pricingCountry(searchParams.country, env.platformCountry);
   const res = country ? await loadResult<StorefrontPlans>(() => publicClient().storefront.plans(country)) : null;

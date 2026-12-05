@@ -10,8 +10,8 @@ import { chain1State } from '../../../features/gov1/refusals';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('gov1.chrome.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('gov1.chrome.title'), robots: { index: false, follow: false } };
 }
 
 export default async function ChromeCanonPage(
@@ -19,7 +19,7 @@ export default async function ChromeCanonPage(
 ) {
   const searchParams = await props.searchParams;
   const me = await requireGov('/canon/chrome');
-  const t = getTranslator();
+  const t = await getTranslator();
   const act = chain1State('chrome_reread', searchParams);
   if (act) return <Gov1Chain t={t} chain="chrome_reread" state={act} />;
   return <ChromeCanonView t={t} me={me} />;

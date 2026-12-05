@@ -44,7 +44,7 @@ export default async function PayoutBatchesPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const status = (STATUSES as readonly string[]).includes(searchParams.status ?? '') ? searchParams.status : undefined;
   const batchType = searchParams.batchType?.trim() || undefined;

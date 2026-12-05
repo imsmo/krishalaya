@@ -13,7 +13,11 @@
 // add it, and Hard Rule "no new deps" applies to this batch regardless). This uses `testEnvironment: 'node'`
 // + `react-dom/server`'s `renderToStaticMarkup` instead — zero new dependencies, same substitution already
 // established as this monorepo's convention for "render" test classes that don't need live DOM interaction.
+// PC-56 ASYNC-1: server components that read the request are async now; react-dom 18 cannot render them, so the render tests use the
+// harness in tools/jest/async-server-components (header of its config.js says exactly what it does).
+const asyncServerComponents = require('../../tools/jest/async-server-components/config')(__dirname);
 module.exports = {
+  ...asyncServerComponents,
   preset: 'ts-jest',
   testEnvironment: 'node',
   rootDir: 'src',

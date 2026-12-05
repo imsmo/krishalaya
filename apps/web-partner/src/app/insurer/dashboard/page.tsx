@@ -16,8 +16,8 @@ import { insurerDashboardState, type InsurerFailure } from '../../../features/pa
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner2.dash.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner2.dash.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InsurerDashboardPage(
@@ -25,7 +25,7 @@ export default async function InsurerDashboardPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const org = await insurerGate();
   const chain = chain2State('ins_retry', searchParams);
   if (chain) return <InsurerChain t={t} chain="ins_retry" state={chain} />;

@@ -76,9 +76,9 @@ describe('STORE-SWEEP-b · the ribbon in both chromes', () => {
 });
 
 describe('STORE-SWEEP-b · the kill-switch pages say "our side" (founder D2 a)', () => {
-  it('browsing off and buying off: our side; buying off: nothing was charged', () => {
-    const b = text(renderToStaticMarkup(<BrowseOff />));
-    const c = text(renderToStaticMarkup(<CartOff />));
+  it('browsing off and buying off: our side; buying off: nothing was charged', async () => {
+    const b = text(await renderToStaticMarkup(<BrowseOff />));
+    const c = text(await renderToStaticMarkup(<CartOff />));
     expect(b).toContain('our side'); expect(b).toContain(en['store2a.browseOff.body']);
     expect(c).toContain('our side'); expect(c).toContain('Nothing was charged');
   });

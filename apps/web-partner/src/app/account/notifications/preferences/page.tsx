@@ -20,8 +20,8 @@ import { chooseLanguageAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner6.notificationPrefs.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner6.notificationPrefs.title'), robots: { index: false, follow: false } };
 }
 
 export default async function AccountNotificationPrefsPage(
@@ -29,7 +29,7 @@ export default async function AccountNotificationPrefsPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator();
+  const t = await getTranslator();
   const form = chain6State('notification_form', searchParams);
   if (form) {
     const raw = searchParams?.lang;
@@ -37,9 +37,9 @@ export default async function AccountNotificationPrefsPage(
     // PC-56 RTL-1d: a preview code (Arabic) is named too — and its review button posts to the preview act (AccountChain6), never the live one.
     const chosen = form === 'review' ? pickLanguage(code) ?? pickPreviewLanguage(code) : null;
     const state = form === 'review' && !chosen ? 'error' : form;
-    return <AccountChain6 t={t} chain="notification_form" state={state} chosen={chosen} current={getLanguageDef()} act={chooseLanguageAction} />;
+    return <AccountChain6 t={t} chain="notification_form" state={state} chosen={chosen} current={await getLanguageDef()} act={chooseLanguageAction} />;
   }
   const act = chain6State('notification_act', searchParams);
   if (act) return <AccountChain6 t={t} chain="notification_act" state={act} />;
-  return <AccountNotificationPrefsView t={t} state={await partnerConsoleSwitch()} current={getLanguageDef()} choices={LANGUAGE_CHOICES} previews={PREVIEW_CHOICES} />;
+  return <AccountNotificationPrefsView t={t} state={await partnerConsoleSwitch()} current={await getLanguageDef()} choices={LANGUAGE_CHOICES} previews={PREVIEW_CHOICES} />;
 }

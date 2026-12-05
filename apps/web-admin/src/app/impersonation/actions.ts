@@ -32,7 +32,7 @@ function errorKey(e: unknown): string {
 const enc = encodeURIComponent;
 
 export async function startGrantAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const built = buildStartGrant({
     targetTenantId: String(formData.get('targetTenantId') ?? ''), targetUserId: String(formData.get('targetUserId') ?? ''),
     reason: String(formData.get('reason') ?? ''), ttlSec: String(formData.get('ttlSec') ?? ''), scope: String(formData.get('scope') ?? 'read_only'),
@@ -50,7 +50,7 @@ export async function startGrantAction(formData: FormData): Promise<void> {
 }
 
 export async function endGrantAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/impersonation');
   const built = buildReason({ reason: String(formData.get('reason') ?? '') });
@@ -63,7 +63,7 @@ export async function endGrantAction(formData: FormData): Promise<void> {
 }
 
 export async function revokeGrantAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/impersonation');
   const built = buildReason({ reason: String(formData.get('reason') ?? '') });

@@ -47,8 +47,8 @@ import { recordBmcReadingAction, reportBmcLevelAction, setBmcBandAction, stateBm
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dairy.bmc.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dairy.bmc.title'), robots: { index: false, follow: false } };
 }
 
 const TONE: Record<'ok' | 'bad' | 'warn' | 'muted', string> = {
@@ -62,8 +62,8 @@ export default async function DairyBmcPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/dairy/bmc');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const unitId = /^[0-9a-f-]{36}$/i.test(searchParams.unit ?? '') ? searchParams.unit : undefined;
   const hours = Math.min(Math.max(Number(searchParams.hours ?? 6) || 6, 1), 168);
 

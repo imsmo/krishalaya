@@ -10,8 +10,8 @@ import { chain1State } from '../../../features/ops1/refusals';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops1.withdrawal.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops1.withdrawal.title'), robots: { index: false, follow: false } };
 }
 
 export default async function WithdrawalPage(
@@ -19,7 +19,7 @@ export default async function WithdrawalPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/warehouse/withdrawal');
-  const t = getTranslator();
+  const t = await getTranslator();
   const act = chain1State('withdrawal_act', searchParams);
   if (act) return <Ops1Chain t={t} chain="withdrawal_act" state={act} />;
   return <WithdrawalView t={t} />;

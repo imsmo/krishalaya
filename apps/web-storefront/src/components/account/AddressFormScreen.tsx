@@ -35,7 +35,7 @@ const FIELD_KEYS: Record<keyof AccountAddressValues, string> = {
 export async function AddressFormScreen({ chrome, id, searchParams }: { chrome: AccountChrome; id: string | null; searchParams: SP }) {
   const self = id ? accountHref(chrome, { edit: id }) : accountHref(chrome, 'addresses/new');
   await requireSession(self);
-  const t = getTranslator();
+  const t = await getTranslator();
   const api = serverClient(chrome.kind === 'tenant' ? chrome.slug : undefined);
   const mode = id ? 'edit' : 'create';
   let currentRow: Address | null = null; let missing = false;
@@ -47,7 +47,7 @@ export async function AddressFormScreen({ chrome, id, searchParams }: { chrome: 
   if (!id) {
     try { defaultCountry = String(((await api.auth.me()) as UserProfile).countryCode ?? '').toUpperCase(); } catch { defaultCountry = ''; }
     if (!/^[A-Z]{2}$/.test(defaultCountry)) {
-      try { defaultCountry = String((await (chrome.kind === 'tenant' ? publicClient(chrome.slug) : sessionTenantClient()).storefront.tenant()).countryCode ?? '').toUpperCase(); } catch { defaultCountry = ''; }
+      try { defaultCountry = String((await (chrome.kind === 'tenant' ? publicClient(chrome.slug) : await sessionTenantClient()).storefront.tenant()).countryCode ?? '').toUpperCase(); } catch { defaultCountry = ''; }
     }
     if (!/^[A-Z]{2}$/.test(defaultCountry)) defaultCountry = '';
   }
@@ -154,7 +154,7 @@ export async function AddressFormScreen({ chrome, id, searchParams }: { chrome: 
         <input id="ad-cn" name="contactName" className="kv-field__input" defaultValue={values.contactName} autoComplete="name" />
         <label htmlFor="ad-cp" className="kv-form__label">{t.t('account.contactPhone')}</label>
         <input id="ad-cp" name="contactPhone" className="kv-field__input" inputMode="tel" defaultValue={values.contactPhone} autoComplete="tel" />
-        {current?.contactPhone && <p className="kv-detail__muted" data-kv-phone-kept>{t.t('store4a.form.phoneKept', { masked: ltrText(maskForDisplay(current.contactPhone), getLang()) })}</p>}
+        {current?.contactPhone && <p className="kv-detail__muted" data-kv-phone-kept>{t.t('store4a.form.phoneKept', { masked: ltrText(maskForDisplay(current.contactPhone), await getLang()) })}</p>}
         {err('contactPhone')}
         <label htmlFor="ad-note" className="kv-form__label">{t.t('store4a.form.note')}</label>
         <textarea id="ad-note" name="deliveryNote" className="kv-field__input" maxLength={DELIVERY_NOTE_MAX + 20} defaultValue={values.deliveryNote} />

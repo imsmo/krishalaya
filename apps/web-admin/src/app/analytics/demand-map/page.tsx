@@ -54,7 +54,7 @@ export default async function DemandMapPage(
   props: { searchParams: Promise<{ week?: string; ok?: string; error?: string; receipt?: string; suppressed?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const sp = searchParams;
 

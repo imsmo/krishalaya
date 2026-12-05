@@ -116,12 +116,12 @@ describe('STORE-5a · W3075 / W3076 the save chain (no confirm — a device pref
 describe('STORE-5a · the modes STACK (the root layout)', () => {
   it('senior + contrast + calm motion together: three attributes on <html>; none without the cookies', async () => {
     C.cookies.set('kvs_senior', 'on'); C.cookies.set('kvs_contrast', 'on'); C.cookies.set('kvs_motion', 'calm');
-    const h = renderToStaticMarkup(RootLayout({ children: <main id="main">x</main> }));
+    const h = renderToStaticMarkup(await RootLayout({ children: <main id="main">x</main> }));
     expect(h).toMatch(/<html[^>]*data-senior="true"/);
     expect(h).toMatch(/<html[^>]*data-contrast="true"/);
     expect(h).toMatch(/<html[^>]*data-motion="calm"/);
     reset();
-    const plain = renderToStaticMarkup(RootLayout({ children: <main id="main">x</main> }));
+    const plain = renderToStaticMarkup(await RootLayout({ children: <main id="main">x</main> }));
     expect(plain).not.toMatch(/data-senior=|data-contrast=|data-motion=/);
   });
 });

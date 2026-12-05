@@ -14,20 +14,20 @@ import { AuditEntryCard } from '../../../../people/ambassadors/AuditEntryCard';
 import { proposeSlotsAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.slots.propose'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.slots.propose'), robots: { index: false, follow: false } }; }
 
 export default async function ProposeSlotsPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   const base = `${SLOTS_HREF}/propose`;
   await requireSession(base);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const step = chainStep(searchParams.step);
   const d = readProposalDraft(searchParams);
   const refusals = proposalRefusals(d);
   const err = (f: string) => refusals.filter((r) => r.field === f).map((r) => t.t(`swe.slots.form.err.${r.code}`)).join(' ');
   const carried = proposalCarry(d);
   const proposalId = isUuid(searchParams.proposalId) ? searchParams.proposalId : null;
-  if (!tenantHasPerm('logistics.manage')) {
+  if (!await tenantHasPerm('logistics.manage')) {
     return <section><h1>{t.t('swe.slots.propose')}</h1><div className="kv-card kv-card--notice" role="alert"><strong>{t.t('swe.state.restricted.title')}</strong><p>{t.t('swe.state.restricted.body')}</p></div></section>;
   }
   const rows = Array.from({ length: MAX_WINDOWS }, (_, i) => d.windows[i] ?? { weekday: '', start: '', end: '' });

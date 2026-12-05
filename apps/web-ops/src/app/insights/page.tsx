@@ -21,13 +21,13 @@ import {
 import { enqueueInsightsExportAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('ops5.ins.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('ops5.ins.title'), robots: { index: false, follow: false } }; }
 type SP = Record<string, string | string[] | undefined>;
 
 export default async function InsightsPage(props: { searchParams?: Promise<SP> }) {
   const searchParams = await props.searchParams;
   await requireSession('/insights');
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const w = windowParam(searchParams?.window);
   const back = insightsHref(w);
 

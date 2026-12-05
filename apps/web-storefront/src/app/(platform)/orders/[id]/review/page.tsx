@@ -12,8 +12,8 @@ import { StoreDoorError } from '../../../../../components/StoreDoorError';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('review.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('review.title'), robots: { index: false, follow: false } };
 }
 
 export default async function PlatformReviewDoor(props: { params: Promise<{ id: string }>; searchParams: Promise<SP> }) {

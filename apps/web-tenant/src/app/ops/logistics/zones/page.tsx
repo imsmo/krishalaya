@@ -19,13 +19,13 @@ import { AsOf } from '../../../../components/AsOf';
 import { asOfLabels } from '../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swa.zone.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swa.zone.title'), robots: { index: false, follow: false } }; }
 
 export default async function ZonesPage(props: { searchParams: Promise<{ pincode?: string; cursor?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession(ZONES_HREF);
-  const t = getTranslator(); const lang = getLang();
-  const canPropose = tenantHasPerm('logistics.zones.manage');
+  const t = await getTranslator(); const lang = await getLang();
+  const canPropose = await tenantHasPerm('logistics.zones.manage');
   let zones: DeliveryZone[] = []; let next: string | null = null; let state: string | null = null;
   try { const p = await tenantClient().tenantConfig.deliveryZones({ activeOnly: false, limit: 50, cursor: searchParams.cursor }); zones = p.items; next = p.nextCursor; }
   catch (e) { state = pageState(e instanceof SdkError ? e.status : undefined, true); }

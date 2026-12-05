@@ -41,15 +41,15 @@ import { LOGISTICS_NAV, navLabelKey } from '../../../features/logistics/nav';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('logistics.insights.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('logistics.insights.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LogisticsInsightsPage(props: { searchParams: Promise<{ window?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/logistics/insights');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const window = windowOf(searchParams.window);
 
   let ins: LogisticsInsights | null = null;

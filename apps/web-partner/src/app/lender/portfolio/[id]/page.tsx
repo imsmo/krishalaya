@@ -20,8 +20,8 @@ import type { LenderFailure } from '../../../../features/partner4/figures';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner4.loan.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner4.loan.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LenderLoanPage(
@@ -30,7 +30,7 @@ export default async function LenderLoanPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await lenderGate();
   const self = `/lender/portfolio/${encodeURIComponent(params.id)}`;
   const exp = chain4State('loan_export', searchParams);

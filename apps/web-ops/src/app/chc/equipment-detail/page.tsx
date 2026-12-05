@@ -16,8 +16,8 @@ import { CHC, DASH_LIMIT, asMaintenance, chcState, idParam, type MaintenanceEntr
 export const dynamic = 'force-dynamic';
 const MAX_PAGES = 20;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops4.detail.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops4.detail.title'), robots: { index: false, follow: false } };
 }
 
 export default async function ChcEquipmentPage(
@@ -27,7 +27,7 @@ export default async function ChcEquipmentPage(
   const id = idParam(searchParams?.id);
   const self = id ? `${CHC.detail}?id=${encodeURIComponent(id)}` : CHC.detail;
   await requireSession(self);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const act = chain4State('equipment_act', searchParams);
   if (act) return <Ops4Chain t={t} chain="equipment_act" state={act} page={self} />;
   if (!id) return <ChcEquipmentView t={t} lang={lang} state="notFound" asset={null} categories={[]} rates={null} maintenance={null} />;

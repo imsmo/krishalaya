@@ -36,8 +36,8 @@ async function load<T>(p: Promise<T>): Promise<Loaded<T>> {
 
 export async function AccountScreen({ chrome, searchParams }: { chrome: AccountChrome; searchParams: SP }) {
   await requireSession(accountHref(chrome));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const api = serverClient(chrome.kind === 'tenant' ? chrome.slug : undefined);
   const [meR, addrR, kycR, instR, reqR, comR] = await Promise.all([
     load<UserProfile>(api.auth.me()), load<Address[]>(api.addresses.list()), load(api.kyc.businessStatus()),
@@ -46,7 +46,7 @@ export async function AccountScreen({ chrome, searchParams }: { chrome: AccountC
   // the wallet line's currency (founder D8): the person's own money's currency, else the store's — named; never a literal
   let storeCurrency: string | null = null;
   if (!(comR.ok && comR.value.currencyCode)) {
-    try { storeCurrency = (await (chrome.kind === 'tenant' ? publicClient(chrome.slug) : sessionTenantClient()).storefront.profile()).currencyCode ?? null; } catch { storeCurrency = null; }
+    try { storeCurrency = (await (chrome.kind === 'tenant' ? publicClient(chrome.slug) : await sessionTenantClient()).storefront.profile()).currencyCode ?? null; } catch { storeCurrency = null; }
   }
   const wc = walletCurrency(comR.ok ? comR.value.currencyCode : null, storeCurrency);
   const balR: Loaded<WalletBalance> | null = wc ? await load(api.wallet.balance(wc.currency)) : null;

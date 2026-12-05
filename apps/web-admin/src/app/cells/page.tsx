@@ -29,7 +29,7 @@ export default async function CellsPage(
   props: { searchParams: Promise<{ cursor?: string; countryCode?: string; status?: string; ok?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const status = isNodeStatus(searchParams.status ?? '') ? searchParams.status : undefined;
   const countryCode = (searchParams.countryCode ?? '').trim().toUpperCase() || undefined;

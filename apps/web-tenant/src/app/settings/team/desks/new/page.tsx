@@ -22,8 +22,8 @@ import { AuditEntryCard } from '../../../../people/ambassadors/AuditEntryCard';
 import { proposeDeskAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dk.form.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dk.form.title'), robots: { index: false, follow: false } };
 }
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v.find((x) => x.trim()) : v)?.trim() ?? '';
 
@@ -32,8 +32,8 @@ export default async function DeskFormPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(NEW_DESK_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string | null | undefined) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '');
   const step = chainStep(one(searchParams.step) || undefined);
   const deskId = isUuid(one(searchParams.deskId)) ? one(searchParams.deskId) : '';

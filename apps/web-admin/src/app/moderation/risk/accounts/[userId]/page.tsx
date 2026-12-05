@@ -49,7 +49,7 @@ export default async function RiskProfilePage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let p: Profile | undefined; let notice: string | undefined;

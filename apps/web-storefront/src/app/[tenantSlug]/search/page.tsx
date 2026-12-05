@@ -23,7 +23,7 @@ type SP = Record<string, string | string[] | undefined>;
 
 export async function generateMetadata(props: { searchParams: Promise<SP> }): Promise<Metadata> {
   const searchParams = await props.searchParams;
-  const t = getTranslator();
+  const t = await getTranslator();
   const q = readBrowse(searchParams).q;
   return { title: q ? t.t('search.resultsFor', { q }) : t.t('search.title'), robots: { index: false } };
 }
@@ -33,8 +33,8 @@ export default async function TenantSearch(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const slug = params.tenantSlug;
   const base = `/${slug}/search`;
   const api = publicClient(slug);

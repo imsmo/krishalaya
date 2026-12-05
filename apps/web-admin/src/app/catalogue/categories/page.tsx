@@ -25,7 +25,7 @@ export default async function CategoriesPage(
   props: { searchParams: Promise<{ cursor?: string; commerceKind?: string; active?: string; ok?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const commerceKind = isCommerceKind(searchParams.commerceKind) ? searchParams.commerceKind : undefined;
   const active = searchParams.active === 'true' ? 'true' : searchParams.active === 'false' ? 'false' : undefined;

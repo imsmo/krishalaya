@@ -22,9 +22,9 @@ import { getTranslator, getLang } from '../lib/i18n';
 import { env } from '../lib/env';
 import { LocaleSwitcher } from './LocaleSwitcher';
 
-export function Sidebar({ me }: { me: UserProfile | null }) {
-  const t = getTranslator();
-  const lang = getLang();
+export async function Sidebar({ me }: { me: UserProfile | null }) {
+  const t = await getTranslator();
+  const lang = await getLang();
 
   const sections: SidebarNavSection[] = [
     {

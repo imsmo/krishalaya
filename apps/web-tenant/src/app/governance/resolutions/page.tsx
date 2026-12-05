@@ -27,8 +27,8 @@ import {
 import { castVoteAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('res.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('res.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['voted', 'changed']);
@@ -39,8 +39,8 @@ export default async function ResolutionsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(RESOLUTIONS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const filters = listFilters(searchParams);
   const sp = (k: string) => (typeof searchParams[k] === 'string' ? (searchParams[k] as string) : '');
 

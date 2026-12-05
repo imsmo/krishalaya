@@ -31,8 +31,8 @@ import { DirArrow } from '../../../components/DirArrow';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('offers.title'), robots: { index: false, follow: false } };
 }
 
@@ -45,8 +45,8 @@ export default async function TenantOffersPage(
   const tab = readOfferTab(searchParams.status);
   const cursor = typeof searchParams.cursor === 'string' ? searchParams.cursor.slice(0, 512) : undefined;
   await requireSession(offersHref(slug, tab));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   // THE FLAG FIRST (F-11): an OFF store never calls the offers API
   let flags: StorefrontFlags | null = null;

@@ -102,13 +102,13 @@ describe('STORE-SWEEP-b · the platform\'s boundaries, the root 404 and global-e
     expect(b).toContain('href="/orders"');
     expect(b).toContain('Back to the bazaar');
   });
-  it('the root 404 (an unknown organisation\'s /<slug>): its own landmark, the platform\'s words', () => {
-    const h = renderToStaticMarkup(<RootNotFound />);
+  it('the root 404 (an unknown organisation\'s /<slug>): its own landmark, the platform\'s words', async () => {
+    const h = await renderToStaticMarkup(<RootNotFound />);
     expect(h).toContain('<main class="kv-container" id="main">');
     expect(h).toContain('data-kv-boundary-chrome="platform"');
   });
-  it('global-error: its own <html lang dir>, no chrome, the three questions', () => {
-    const h = renderToStaticMarkup(<GlobalError error={err} reset={() => undefined} />);
+  it('global-error: its own <html lang dir>, no chrome, the three questions', async () => {
+    const h = await renderToStaticMarkup(<GlobalError error={err} reset={() => undefined} />);
     expect(h.startsWith('<html lang="en" dir="ltr">')).toBe(true);
     expect(h).not.toMatch(/<header|<footer|kv-header|kv-footer/);
     expect(h).not.toContain(PLATFORM_BRAND.platformStoreName);

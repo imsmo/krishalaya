@@ -39,7 +39,7 @@ export default async function SafetyCasePage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let c: CaseView | undefined; let notice: string | undefined;

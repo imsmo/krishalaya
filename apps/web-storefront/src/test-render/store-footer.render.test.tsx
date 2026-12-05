@@ -59,8 +59,8 @@ describe('STORE-SWEEP-a · the store\'s footer (the real layout)', () => {
     expect(f).not.toContain(PLATFORM_BRAND.poweredByMark);
     expect(f).toContain('href="/trust-data#grievances"');
   });
-  it('the component alone: no platform name in the store footer\'s own words', () => {
-    const f = renderToStaticMarkup(<TenantFooter name="Anand FPO" slug={SLUG} showPoweredBy={false} />);
+  it('the component alone: no platform name in the store footer\'s own words', async () => {
+    const f = await renderToStaticMarkup(<TenantFooter name="Anand FPO" slug={SLUG} showPoweredBy={false} />);
     expect(text(f)).not.toContain(PLATFORM_BRAND.name);
   });
 });

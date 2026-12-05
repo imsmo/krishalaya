@@ -18,9 +18,9 @@ import { ASK_DAYS, EXPIRE_DAYS } from '../../features/store6b/drafts';
 import { syncHref, type SyncState } from '../../features/store6b/paths';
 import { formatNumber } from '@krishalaya/i18n';
 
-export function syncLabels(): SyncLabels {
-  const t = getTranslator();
-  const lang = getLang();
+export async function syncLabels(): Promise<SyncLabels> {
+  const t = await getTranslator();
+  const lang = await getLang();
   const days = formatNumber(ASK_DAYS, lang); const expire = formatNumber(EXPIRE_DAYS, lang);
   return {
     noscript: t.t('store6b.sync.noscript'), empty: t.t('store6b.sync.empty'), off: t.t('store6b.sync.off'), unavailable: t.t('store6b.sync.unavailable'),
@@ -33,9 +33,9 @@ export function syncLabels(): SyncLabels {
   };
 }
 
-export function SyncScreen({ chrome, state, renderedAt }: { chrome: AccountChrome; state: SyncState; renderedAt: string }) {
-  const t = getTranslator();
-  const lang = getLang();
+export async function SyncScreen({ chrome, state, renderedAt }: { chrome: AccountChrome; state: SyncState; renderedAt: string }) {
+  const t = await getTranslator();
+  const lang = await getLang();
   const days = formatNumber(ASK_DAYS, lang); const expire = formatNumber(EXPIRE_DAYS, lang);
   const asOf = {
     asOf: t.t('store6b.sync.loadedAt'), now: t.t('asOf.now'), minutes: t.t('asOf.minutes'), hours: t.t('asOf.hours'), days: t.t('asOf.days'),
@@ -74,7 +74,7 @@ export function SyncScreen({ chrome, state, renderedAt }: { chrome: AccountChrom
 
       <section data-kv-sync-section="drafts" aria-labelledby="kv-s-list">
         <h2 id="kv-s-list">{t.t('store6b.sync.listTitle')}</h2>
-        <SyncList chrome={chrome} state={state} labels={syncLabels()} />
+        <SyncList chrome={chrome} state={state} labels={await syncLabels()} />
         {state.kind !== 'list' && <p><a href={list} className="kv-btn--link" data-kv-back="list">{t.t('store6b.sync.back')}</a></p>}
       </section>
 

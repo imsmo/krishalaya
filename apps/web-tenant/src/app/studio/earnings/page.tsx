@@ -36,8 +36,8 @@ import { enqueueEarningsExportAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('earnings.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('earnings.title'), robots: { index: false, follow: false } };
 }
 
 const STATEMENT_PAGE = 25;
@@ -50,8 +50,8 @@ export default async function EarningsPage(
   const instructorParam = typeof searchParams.instructor === 'string' && searchParams.instructor.length ? searchParams.instructor : null;
   const cursor = typeof searchParams.cursor === 'string' && searchParams.cursor.length ? searchParams.cursor : null;
   await requireSession(earningsHref({ instructor: instructorParam }));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let view: EarningsView | null = null; let code: string | null = null; let status: number | undefined;
   let statement: { items: EarningsStatementLine[]; nextCursor: string | null } = { items: [], nextCursor: null };

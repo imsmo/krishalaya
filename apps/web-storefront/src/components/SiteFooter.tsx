@@ -15,8 +15,8 @@ import { PLATFORM_BRAND } from '../features/branding/brand-theme';
 import { PLATFORM_CHROME } from '../features/store4a/account';
 import { POLICY_SLUGS, policyHref } from '../features/legal/pages';
 
-export function SiteFooter() {
-  const t = getTranslator();
+export async function SiteFooter() {
+  const t = await getTranslator();
   return (
     <footer className="kv-footer">
       <div className="kv-container">

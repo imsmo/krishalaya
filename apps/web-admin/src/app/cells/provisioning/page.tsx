@@ -47,7 +47,7 @@ interface Provisioning {
 
 export default async function ProvisioningPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let p: Provisioning | null = null; let notice: string | undefined;

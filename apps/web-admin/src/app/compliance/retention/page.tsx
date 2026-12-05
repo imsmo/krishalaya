@@ -23,7 +23,7 @@ const ERR = new Set(['tableName', 'activeMonths', 'archiveMonths', 'action', 're
 
 export default async function RetentionPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let rows: RetentionRow[] = []; let notice: string | undefined;

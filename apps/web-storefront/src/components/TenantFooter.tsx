@@ -17,8 +17,8 @@ import { tenantChrome } from '../features/store4a/account';
 import { grievancesHref, platformAboutHref, sweepHref } from '../features/sweep/paths';
 import { POLICY_SLUGS, policyHref } from '../features/legal/pages';
 
-export function TenantFooter({ name, slug, showPoweredBy, platformOrigin = '' }: { name: string; slug: string; showPoweredBy: boolean; platformOrigin?: string }) {
-  const t = getTranslator();
+export async function TenantFooter({ name, slug, showPoweredBy, platformOrigin = '' }: { name: string; slug: string; showPoweredBy: boolean; platformOrigin?: string }) {
+  const t = await getTranslator();
   const chrome = tenantChrome(slug);
   return (
     <footer className="kv-footer" data-kv-footer="tenant">

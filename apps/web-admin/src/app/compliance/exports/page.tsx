@@ -27,7 +27,7 @@ export default async function ExportApprovalsPage(
   props: { searchParams: Promise<{ cursor?: string; approvalStatus?: string; ok?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const approvalStatus = (EXPORT_APPROVAL_STATUSES as readonly string[]).includes(searchParams.approvalStatus ?? '') ? searchParams.approvalStatus : undefined;
 

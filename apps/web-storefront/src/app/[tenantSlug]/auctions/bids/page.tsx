@@ -34,8 +34,8 @@ import { RefusalList } from '../../../../components/RefusalList';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('store3c.bids.title'), robots: { index: false, follow: false } };
 }
 
@@ -47,8 +47,8 @@ export default async function TenantMyBidsPage(
   const slug = params.tenantSlug;
   const cursor = typeof searchParams.cursor === 'string' ? searchParams.cursor.slice(0, 512) : undefined;
   await requireSession(myBidsHref(slug, cursor));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const shell = await loadTenantShell(slug);
   const org = (shell.kind === 'ok' ? shell.tenant.displayName : '') || slug;
 

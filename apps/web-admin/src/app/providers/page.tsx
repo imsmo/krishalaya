@@ -24,7 +24,7 @@ export default async function ProvidersPage(
   props: { searchParams: Promise<{ cursor?: string; category?: string; active?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const category = isValidCategory(searchParams.category) ? searchParams.category : undefined;
   const active = searchParams.active === 'true' ? 'true' : searchParams.active === 'false' ? 'false' : undefined;

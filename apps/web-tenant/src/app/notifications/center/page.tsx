@@ -28,8 +28,8 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('notif.center.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('notif.center.title'), robots: { index: false, follow: false } };
 }
 
 const one = (v: string | string[] | undefined) => (typeof v === 'string' && v.trim().length > 0 ? v.trim() : null);
@@ -40,8 +40,8 @@ export default async function CenterPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(CENTER_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const c = tenantClient().notifications;
   const f = { state: one(searchParams.state), tier: one(searchParams.tier), module: one(searchParams.module), channel: one(searchParams.channel) };
   const cursor = one(searchParams.cursor);

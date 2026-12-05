@@ -51,7 +51,7 @@ function Stat({ label, t: tile_, t2 }: { label: string; t: Tile; t2: ReturnType<
 }
 
 export default async function CompliancePosturePage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let p: Posture | undefined; let notice: string | undefined;

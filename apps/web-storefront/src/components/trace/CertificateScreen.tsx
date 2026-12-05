@@ -30,8 +30,8 @@ const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a
 type Loaded = { kind: 'ok'; c: PublicCertificate } | { kind: 'none' } | { kind: CertLoad };
 
 export async function CertificateScreen({ chrome, id, searchParams, orgName }: { chrome: AccountChrome; id?: string; searchParams: SP; orgName?: string | null }) {
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const lot = one(searchParams.lot);
   const input = lookupInput(searchParams);
   let r: Loaded;

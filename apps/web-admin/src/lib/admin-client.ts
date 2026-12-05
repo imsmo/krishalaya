@@ -19,7 +19,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 async function once<T>(method: string, path: string, query?: Record<string, string | number | undefined>): Promise<Envelope<T>> {
   const url = new URL(`${env.serverAdminApiUrl.replace(/\/+$/, '')}/v1/${path.replace(/^\/+/, '')}`);
   if (query) for (const [k, v] of Object.entries(query)) if (v !== undefined) url.searchParams.append(k, String(v));
-  const token = getAdminToken();
+  const token = await getAdminToken();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {
@@ -49,7 +49,7 @@ type MutateOpts = { body?: unknown; idempotencyKey?: string; query?: Record<stri
 async function mutate<T>(method: 'POST' | 'PATCH' | 'PUT' | 'DELETE', path: string, opts: MutateOpts = {}): Promise<Envelope<T>> {
   const url = new URL(`${env.serverAdminApiUrl.replace(/\/+$/, '')}/v1/${path.replace(/^\/+/, '')}`);
   if (opts.query) for (const [k, v] of Object.entries(opts.query)) if (v !== undefined) url.searchParams.append(k, String(v));
-  const token = getAdminToken();
+  const token = await getAdminToken();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 8000);
   try {

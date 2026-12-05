@@ -25,8 +25,8 @@ import {
 import { resolutionActAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('res.actTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('res.actTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function ResolutionActPage(
@@ -36,8 +36,8 @@ export default async function ResolutionActPage(
   const params = await props.params;
   const base = `${RESOLUTIONS_HREF}/${encodeURIComponent(params.id)}/act`;
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const act = isResolutionAct(searchParams.act) ? searchParams.act : 'open';
   const step = mutateStep(searchParams.step);
   const reasonCode = (searchParams.reasonCode ?? '').trim().slice(0, 60);

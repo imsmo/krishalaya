@@ -35,7 +35,7 @@ export default async function ApplicationDetailPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let a: AppDetail | undefined; let notice: string | undefined;

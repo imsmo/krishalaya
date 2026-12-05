@@ -21,8 +21,8 @@ import { AuditEntryCard } from '../../../../people/ambassadors/AuditEntryCard';
 import { promotionActAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('promo.actTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('promo.actTitle'), robots: { index: false, follow: false } };
 }
 const AUDIT_ACTION = { pause: 'promotion.paused', resume: 'promotion.resumed' } as const;
 
@@ -33,8 +33,8 @@ export default async function PromotionActPage(
   const params = await props.params;
   const base = `${OFFERS_HREF}/${encodeURIComponent(params.id)}/act`;
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const act = isPromoAct(searchParams.act) ? searchParams.act : 'pause';
   const step = mutateStep(searchParams.step);
   const reason = (searchParams.reason ?? '').trim().slice(0, MAX_REASON + 50);

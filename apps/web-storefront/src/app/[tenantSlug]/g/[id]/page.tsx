@@ -27,8 +27,8 @@ import { RefusalList } from '../../../../components/RefusalList';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('store3c.gl.badge'), robots: { index: false, follow: true } };
 }
 
@@ -37,8 +37,8 @@ export default async function TenantGroupLotPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const slug = params.tenantSlug;
   const shell = await loadTenantShell(slug);
   const org = (shell.kind === 'ok' ? shell.tenant.displayName : '') || slug;

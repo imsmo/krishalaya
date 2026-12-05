@@ -21,14 +21,14 @@ import { StaleDiffChip } from '../../../../components/StaleDiffChip';
 import { staleLabels } from '../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swa.com.actTitle'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swa.com.actTitle'), robots: { index: false, follow: false } }; }
 const AUDIT: Record<string, string> = { confirm: 'payments.commission_rule_confirmed', refuse: 'payments.commission_rule_refused', deactivate: 'payments.commission_rule_deactivation_proposed' };
 
 export default async function CommissionActPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   const base = `${COMMISSION_HREF}/act`;
   await requireSession(base);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const day = (ymd: string) => formatDate(`${ymd}T00:00:00+05:30`, lang, { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
   const act = isCommissionAct(searchParams.act) ? searchParams.act : 'confirm';
   const id = isUuid(searchParams.id) ? searchParams.id : null;

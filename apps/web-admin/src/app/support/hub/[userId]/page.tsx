@@ -31,7 +31,7 @@ interface Thread {
 
 export default async function HubPrincipalPage(props: { params: Promise<{ userId: string }> }) {
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let d: Thread | undefined; let notice: string | undefined;

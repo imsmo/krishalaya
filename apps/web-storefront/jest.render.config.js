@@ -7,7 +7,11 @@
 // (lib/i18n, lib/session, lib/api-client, lib/login-flow, lib/tenant-context — `server-only` + `next/headers`) are replaced with
 // deterministic fixtures by jest.mock in each test (the seam web-tenant's rtl-sweep test documents); the async page/component is awaited
 // for its element tree and rendered. Every later STORE wave adds its render tests here.
+// PC-56 ASYNC-1: server components that read the request are async now; react-dom 18 cannot render them, so the render tests use the
+// harness in tools/jest/async-server-components (header of its config.js says exactly what it does).
+const asyncServerComponents = require('../../tools/jest/async-server-components/config')(__dirname);
 module.exports = {
+  ...asyncServerComponents,
   preset: 'ts-jest',
   testEnvironment: 'node',
   rootDir: 'src',

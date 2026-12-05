@@ -25,8 +25,8 @@ import type { SaasInvoiceDetail, SaasPayQuote } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('bill.detailTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('bill.detailTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function SaasInvoicePage(
@@ -35,10 +35,10 @@ export default async function SaasInvoicePage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession('/billing');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
-  if (!tenantHasPerm('tenant.settings')) {
+  if (!await tenantHasPerm('tenant.settings')) {
     return (
       <section>
         <h1>{t.t('bill.detailTitle')}</h1>

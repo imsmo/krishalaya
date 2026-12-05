@@ -21,7 +21,7 @@ import { AsOf } from '../../../../../components/AsOf';
 import { asOfLabels } from '../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.run.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.run.title'), robots: { index: false, follow: false } }; }
 
 export default async function VillageRunRoutePage(
   props: { params: Promise<{ id: string }>; searchParams: Promise<{ run?: string }> }
@@ -30,8 +30,8 @@ export default async function VillageRunRoutePage(
   const params = await props.params;
   const id = isUuid(params.id) ? params.id : '';
   await requireSession(routeHref(params.id));
-  const t = getTranslator(); const lang = getLang();
-  const canManage = tenantHasPerm('logistics.manage');
+  const t = await getTranslator(); const lang = await getLang();
+  const canManage = await tenantHasPerm('logistics.manage');
   let page: VillageRunPage | null = null; let state: string | null = id ? null : 'notFound';
   if (id) { try { page = await tenantClient().villageRun.route(id); } catch (e) { state = swePageState(e instanceof SdkError ? e.status : undefined, false); } }
   const runId = isUuid(searchParams.run) ? searchParams.run : page?.current?.id ?? null;

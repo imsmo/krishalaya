@@ -85,7 +85,7 @@ function as(who: Who) {
 async function page(who: Who, mount: () => Promise<React.ReactNode>): Promise<string> {
   as(who);
   const children = await mount();
-  return renderToStaticMarkup(<>{await resolveTree(RootLayout({ children: children as React.ReactElement }), [Sidebar])}</>);
+  return renderToStaticMarkup(<>{await resolveTree(await RootLayout({ children: children as React.ReactElement }), [Sidebar])}</>);
 }
 const home = () => PartnerDashboard({ searchParams: Promise.resolve({}) });
 const book = () => LenderPortfolioPage({ searchParams: Promise.resolve({}) });
@@ -118,24 +118,24 @@ beforeEach(() => { as({}); });
 
 // ---- 1 · resolution ----------------------------------------------------------------------------------------------------------------------
 describe('1 · the partner console serves Arabic only from an explicit choice (founder Q1 "opt-in only")', () => {
-  it('the kv_lang cookie `ar` (set by the language choice) → ar, rtl, Western-digit Intl tag', () => {
+  it('the kv_lang cookie `ar` (set by the language choice) → ar, rtl, Western-digit Intl tag', async () => {
     as({ cookie: 'ar' });
-    expect(getLang()).toBe('ar');
-    expect(getLanguageDef()).toMatchObject({ code: 'ar', dir: 'rtl', intlLocale: 'ar-AE-u-nu-latn' });
+    expect(await getLang()).toBe('ar');
+    expect(await getLanguageDef()).toMatchObject({ code: 'ar', dir: 'rtl', intlLocale: 'ar-AE-u-nu-latn' });
   });
-  it('an Accept-Language `ar` browser with no cookie gets ENGLISH — never Arabic from a browser preference', () => {
+  it('an Accept-Language `ar` browser with no cookie gets ENGLISH — never Arabic from a browser preference', async () => {
     for (const accept of ['ar', 'ar-AE', 'ar-AE,ar;q=0.9,en;q=0.8']) {
       as({ accept });
-      expect(getLang()).toBe('en');
-      expect(getLanguageDef().dir).toBe('ltr');
+      expect(await getLang()).toBe('en');
+      expect((await getLanguageDef()).dir).toBe('ltr');
     }
   });
-  it('en / hi / gu resolve exactly as before; a coming-soon code is still refused', () => {
+  it('en / hi / gu resolve exactly as before; a coming-soon code is still refused', async () => {
     for (const code of ['en', 'hi', 'gu']) {
-      as({ cookie: code }); expect(getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
-      as({ accept: code }); expect(getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
+      as({ cookie: code }); expect(await getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
+      as({ accept: code }); expect(await getLanguageDef()).toMatchObject({ code, dir: 'ltr' });
     }
-    as({ cookie: 'ur' }); expect(getLang()).toBe('en');
+    as({ cookie: 'ur' }); expect(await getLang()).toBe('en');
   });
 });
 
@@ -160,7 +160,7 @@ describe('2 · the shell under Arabic: <html dir>, the machine-draft banner, the
   });
   it('the banner is drawn on the bare (signed-out) surface too', async () => {
     mockReq.cookies = { kv_lang: 'ar' }; mockReq.headers = {};
-    const html = renderToStaticMarkup(<>{await resolveTree(RootLayout({ children: <p>x</p> }), [Sidebar])}</>);
+    const html = renderToStaticMarkup(<>{await resolveTree(await RootLayout({ children: <p>x</p> }), [Sidebar])}</>);
     expect(html).toMatch(BANNER);
     expect(html).toContain('kv-content--bare');
   });
@@ -258,34 +258,34 @@ describe('4 · under en / hi / gu every page is BYTE-IDENTICAL to the bare b77c7
 
 // ---- 5 · the language choice, and a code inside an Arabic sentence ------------------------------------------------------------------------
 describe('5 · the language choice offers Arabic as a labelled machine draft; codes in Arabic sentences are isolated', () => {
-  const view = (cookie: string) => { as({ cookie }); return renderToStaticMarkup(
-    <AccountNotificationPrefsView t={getTranslator()} state="on" current={getLanguageDef()} choices={LANGUAGE_CHOICES} previews={PREVIEW_CHOICES} />); };
-  it('under en: the live radios as before, then Arabic named in Arabic with "(machine draft)", not checked', () => {
-    const html = view('en');
+  const view = async (cookie: string) => { as({ cookie }); return renderToStaticMarkup(
+    <AccountNotificationPrefsView t={await getTranslator()} state="on" current={await getLanguageDef()} choices={LANGUAGE_CHOICES} previews={PREVIEW_CHOICES} />); };
+  it('under en: the live radios as before, then Arabic named in Arabic with "(machine draft)", not checked', async () => {
+    const html = await view('en');
     expect(html).toContain('<label class="kv-lang-choice__option kv-lang-choice__option--draft" data-kv-lang-option="ar" data-kv-lang-draft="true"><input type="radio" name="lang" value="ar"/><span><bdi lang="ar" dir="rtl">العربية</bdi> <span class="kv-lang-choice__draft">(machine draft)</span></span></label>');
     expect((html.match(/type="radio"/g) ?? []).length).toBe(LANGUAGE_CHOICES.length + 1);
   });
-  it('under ar: Arabic is the checked option, its tag in Arabic', () => {
-    const html = view('ar');
+  it('under ar: Arabic is the checked option, its tag in Arabic', async () => {
+    const html = await view('ar');
     expect(html).toContain('<input type="radio" name="lang" checked="" value="ar"/><span><bdi lang="ar" dir="rtl">العربية</bdi> <span class="kv-lang-choice__draft">(مسودة آلية)</span>');
   });
-  it('the review state names Arabic as a machine draft and posts to the PREVIEW act; a live choice keeps the live act and no tag', () => {
+  it('the review state names Arabic as a machine draft and posts to the PREVIEW act; a live choice keeps the live act and no tag', async () => {
     as({ cookie: 'en' });
     const live = jest.fn(); const preview = jest.fn();
-    const r = (chosen: (typeof PREVIEW_CHOICES)[number]) => renderToStaticMarkup(<AccountChain6 t={getTranslator()} chain="notification_form" state="review" chosen={chosen} act={live as never} previewAct={preview as never} />);
-    const a = r(PREVIEW_CHOICES[0]);
+    const r = async (chosen: (typeof PREVIEW_CHOICES)[number]) => renderToStaticMarkup(<AccountChain6 t={await getTranslator()} chain="notification_form" state="review" chosen={chosen} act={live as never} previewAct={preview as never} />);
+    const a = await r(PREVIEW_CHOICES[0]);
     expect(a).toContain('data-kv-lang-draft="true">(machine draft)</span>');
-    const b = r(LANGUAGE_CHOICES[1]);
+    const b = await r(LANGUAGE_CHOICES[1]);
     expect(b).not.toContain('data-kv-lang-draft');
     expect(b).not.toContain('machine draft');
   });
-  it('the verify step\'s masked phone inside the Arabic sentence is one isolated run; under en the sentence is unchanged', () => {
+  it('the verify step\'s masked phone inside the Arabic sentence is one isolated run; under en the sentence is unchanged', async () => {
     as({ cookie: 'ar' });
     const actions = { requestOtp: '/a', verifyOtp: '/b', choosePartner: '/c', verify2fa: '/d' } as never;
-    const html = renderToStaticMarkup(<LoginSteps t={getTranslator()} lang="ar" step="verify" phoneMasked="••••••318" actions={actions} />);
+    const html = renderToStaticMarkup(<LoginSteps t={await getTranslator()} lang="ar" step="verify" phoneMasked="••••••318" actions={actions} />);
     expect(html).toContain(esc(ar['partner.login.verifyLead'].replace('{phone}', `${LRI}••••••318${PDI}`)));
     as({ cookie: 'en' });
-    const e = renderToStaticMarkup(<LoginSteps t={getTranslator()} step="verify" phoneMasked="••••••318" actions={actions} />);
+    const e = renderToStaticMarkup(<LoginSteps t={await getTranslator()} step="verify" phoneMasked="••••••318" actions={actions} />);
     expect(e).toContain(esc(en['partner.login.verifyLead'].replace('{phone}', '••••••318')));
     expect(e).not.toMatch(/[⁦-⁩]/);
   });

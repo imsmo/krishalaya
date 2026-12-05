@@ -20,13 +20,13 @@ import { ENTRY_COOKIE, MAINT, MAINT_MACHINES, asAlerts, checkDraft, decodeRecord
 import { recordMaintenanceAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('ops4.upkeep.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('ops4.upkeep.title'), robots: { index: false, follow: false } }; }
 type SP = Record<string, string | string[] | undefined>;
 
 export default async function ChcMaintenancePage(props: { searchParams?: Promise<SP> }) {
   const searchParams = await props.searchParams;
   await requireSession(MAINT);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const act = chain4State('chc_act', searchParams);
   if (act) return <Ops4Chain t={t} chain="chc_act" state={act} page={MAINT} />;
   const form = chain4State('chc_form', searchParams);

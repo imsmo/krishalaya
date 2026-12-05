@@ -22,15 +22,15 @@ import { asOfLabels } from '../../../features/swf/console';
 import { DirArrow } from '../../../components/DirArrow'; // PC-56 TENANT-CLOSE · RTL: the range arrow flips under dir="rtl"
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swa.com.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swa.com.title'), robots: { index: false, follow: false } }; }
 
 export default async function CommissionPage(props: { searchParams: Promise<{ source?: string; history?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession(COMMISSION_HREF);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const day = (ymd: string | null) => (ymd ? formatDate(`${ymd}T00:00:00+05:30`, lang, { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '—');
   const money = (m: string | null) => (m ? moneyText(m, 'INR', lang) : t.t('common.dash'));
-  const canManage = tenantHasPerm('commission.manage');
+  const canManage = await tenantHasPerm('commission.manage');
   const history = searchParams.history === '1';
   const source = (COMMISSION_SOURCES as readonly string[]).includes(searchParams.source ?? '') ? searchParams.source : undefined;
 
@@ -146,7 +146,7 @@ export default async function CommissionPage(props: { searchParams: Promise<{ so
   );
 }
 
-function rateLabel(t: ReturnType<typeof getTranslator>, p: CommissionRuleProposal): string {
+function rateLabel(t: Awaited<ReturnType<typeof getTranslator>>, p: CommissionRuleProposal): string {
   const r = p.rule!;
   return `${t.t('swa.com.bps', { n: String(r.rateBps ?? 0) })} (${bpsPercent(r.rateBps ?? 0)}) · ${t.t(`swa.com.charged.${r.chargedTo ?? 'seller'}`)} · ${r.source ? t.t(`swa.com.source.${r.source}`) : t.t('swa.com.source.all')}`;
 }

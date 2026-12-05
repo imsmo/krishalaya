@@ -54,7 +54,7 @@ interface Me {
 
 export default async function MySecurityPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let m: Me | null = null; let notice: string | undefined;

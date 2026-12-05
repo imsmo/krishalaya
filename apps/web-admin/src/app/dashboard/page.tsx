@@ -64,7 +64,7 @@ interface Alerts {
 // response and simply never read. Replaced every call with the canonical `formatMoneyMinor` (`@krishalaya/i18n`),
 // passed the REAL `d.currency` from the response instead of assuming INR, and deleted the local helper entirely.
 export default async function AdminDashboard() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let d: Dashboard | null = null; let meta: Meta | undefined; let notice: string | undefined;

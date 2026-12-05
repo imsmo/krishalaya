@@ -27,16 +27,16 @@ function languageName(code: string | null | undefined): string {
 }
 
 /** "Version N · published <date>" — the date in the page's language; a date the API sent unreadable prints the version alone. */
-function versionLine(p: PolicyPage, lang: string): string {
-  const t = getTranslator();
+async function versionLine(p: PolicyPage, lang: string): Promise<string> {
+  const t = await getTranslator();
   const d = new Date(p.publishedAt);
   const version = String(p.version);
   return Number.isNaN(d.getTime()) ? t.t('legal.versionOnly', { version }) : t.t('legal.versionLine', { version, date: formatDate(d, lang, { dateStyle: 'long' }) });
 }
 
-export function PolicyScreen({ slug, chrome, read }: { slug: PolicySlug; chrome: AccountChrome; read: PolicyRead }) {
-  const t = getTranslator();
-  const lang = getLang();
+export async function PolicyScreen({ slug, chrome, read }: { slug: PolicySlug; chrome: AccountChrome; read: PolicyRead }) {
+  const t = await getTranslator();
+  const lang = await getLang();
   const title = t.t(`legal.${slug}.title`);
   const r = read.policy;
   if (!r.ok) {
@@ -60,7 +60,7 @@ export function PolicyScreen({ slug, chrome, read }: { slug: PolicySlug; chrome:
   return (
     <article className="kv-prose" data-kv-policy={slug} data-kv-chrome={chrome.kind} data-kv-policy-state="published" data-kv-policy-source={p.source}>
       <h1 lang={p.language ?? undefined}>{p.title}</h1>
-      <p className="kv-prose__lead" data-kv-policy-version={String(p.version)}>{versionLine(p, lang)}</p>
+      <p className="kv-prose__lead" data-kv-policy-version={String(p.version)}>{await versionLine(p, lang)}</p>
       {p.fallbackLanguage && (
         <p className="kv-state" role="note" data-kv-state="policy-fallback" data-kv-fallback-language={p.fallbackLanguage}>
           {t.t('legal.fallbackNotice', { requested: languageName(p.requestedLanguage ?? lang), shown: languageName(p.fallbackLanguage) })}
@@ -75,14 +75,14 @@ export function PolicyScreen({ slug, chrome, read }: { slug: PolicySlug; chrome:
 }
 
 /** The route's `<title>` and description, in the page's language. */
-export function policyMetadata(slug: PolicySlug): Metadata {
-  const t = getTranslator();
+export async function policyMetadata(slug: PolicySlug): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t(`legal.${slug}.title`), description: t.t(`legal.${slug}.description`) };
 }
 
 /** A whole policy route: the platform's (`tenantSlug` absent) or a store's. */
 export async function renderPolicyRoute(slug: PolicySlug, tenantSlug?: string): Promise<JSX.Element> {
   const chrome = tenantSlug ? tenantChrome(tenantSlug) : PLATFORM_CHROME;
-  const read = await loadPolicy(slug, getLang(), chrome.kind === 'tenant' ? chrome.slug : undefined);
+  const read = await loadPolicy(slug, await getLang(), chrome.kind === 'tenant' ? chrome.slug : undefined);
   return <PolicyScreen slug={slug} chrome={chrome} read={read} />;
 }

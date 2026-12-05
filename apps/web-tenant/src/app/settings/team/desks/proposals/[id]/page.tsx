@@ -16,8 +16,8 @@ import { AuditEntryCard } from '../../../../../people/ambassadors/AuditEntryCard
 import { deskProposalAction } from '../../actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dk.proposal.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dk.proposal.title'), robots: { index: false, follow: false } };
 }
 
 export default async function DeskProposalPage(
@@ -26,8 +26,8 @@ export default async function DeskProposalPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(DESKS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string | null | undefined) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '');
   const act: 'confirm' | 'refuse' = searchParams.act === 'refuse' ? 'refuse' : 'confirm';
   const step = mutateStep(searchParams.step);

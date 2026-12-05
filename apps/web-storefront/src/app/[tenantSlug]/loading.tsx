@@ -2,7 +2,7 @@
 // the tenant's own chrome (the layout's header stays while the page's reads resolve). Server component; localized.
 import { getTranslator } from '../../lib/i18n';
 
-export default function TenantLoading() {
-  const t = getTranslator();
+export default async function TenantLoading() {
+  const t = await getTranslator();
   return <div className="kv-loading" role="status" aria-live="polite">{t.t('common.loading')}</div>;
 }

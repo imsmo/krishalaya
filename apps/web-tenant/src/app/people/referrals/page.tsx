@@ -26,8 +26,8 @@ import {
 } from '../../../features/ambassadors/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ref.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ref.title'), robots: { index: false, follow: false } };
 }
 
 export default async function ReferralsPage(
@@ -35,8 +35,8 @@ export default async function ReferralsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(REFERRALS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const f = referralFilters(searchParams);
   const n = (v: number) => formatNumber(v, lang);
   const crumbs = (

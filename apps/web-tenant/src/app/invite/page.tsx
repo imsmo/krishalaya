@@ -15,8 +15,8 @@ import { getTranslator } from '../../lib/i18n';
 import { INVITE_ACCEPT_HREF, swcCodeKey } from '../../features/swc/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swc.inviteAccept.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swc.inviteAccept.title'), robots: { index: false, follow: false } };
 }
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const back = (o: Record<string, string>) => `${INVITE_ACCEPT_HREF}?${new URLSearchParams(o).toString()}`;
@@ -34,7 +34,7 @@ async function accept(formData: FormData) {
   let err: string | null = null; let challenge: string | null = null;
   try {
     const tk = await anonClient().auth.acceptInvite({ tenantId: env.tenantId ?? '', token, phone, code, ...(fullName ? { fullName } : {}) });
-    setSession(tk.accessToken, tk.refreshToken, tk.expiresInSec);
+    await setSession(tk.accessToken, tk.refreshToken, tk.expiresInSec);
   } catch (e) {
     err = e instanceof SdkError ? e.code : 'unknown';
     const c = e instanceof SdkError && e.code === 'TWO_FACTOR_PENDING' ? (e.details as { challengeToken?: unknown } | undefined)?.challengeToken : null;
@@ -50,7 +50,7 @@ async function accept(formData: FormData) {
 
 export default async function InviteAcceptPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
-  const t = getTranslator();
+  const t = await getTranslator();
   const token = TOKEN.test(searchParams.t ?? '') ? (searchParams.t as string) : '';
   let info: { organisation: string; roleCode: string; phoneMasked: string; status: string; expiresAt: string } | null = null; let lookupErr: string | null = null;
   if (token) { try { info = await anonClient().auth.lookupInvite(env.tenantId ?? '', token); } catch (e) { lookupErr = e instanceof SdkError ? e.code : 'unknown'; } }

@@ -36,7 +36,7 @@ interface Account { userId: string; tenantId: string | null; score: number | nul
 
 export default async function RiskOpsPage(props: { searchParams: Promise<{ band?: string; cursor?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const band = searchParams.band && (RISK_BANDS as readonly string[]).includes(searchParams.band) ? searchParams.band : undefined;
 

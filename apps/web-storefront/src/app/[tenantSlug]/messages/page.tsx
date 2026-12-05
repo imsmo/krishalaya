@@ -24,8 +24,8 @@ import { DirArrow } from '../../../components/DirArrow';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('messages.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('messages.title'), robots: { index: false, follow: false } };
 }
 
 export default async function TenantMessagesPage(
@@ -36,8 +36,8 @@ export default async function TenantMessagesPage(
   const slug = params.tenantSlug;
   const { cursor, openFailure } = readMessagesQuery(searchParams);
   await requireSession(messagesHref(slug, { cursor }));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let flags: StorefrontFlags | null = null;
   try { flags = await publicClient(slug).storefront.flags(); } catch { flags = null; }

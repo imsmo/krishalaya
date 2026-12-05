@@ -15,8 +15,8 @@ import { schemesState, type ReadError } from '../../features/gov2/schemes';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('gov2.list.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('gov2.list.title'), robots: { index: false, follow: false } };
 }
 
 export default async function SchemesPage(
@@ -24,7 +24,7 @@ export default async function SchemesPage(
 ) {
   const searchParams = await props.searchParams;
   const me = await requireGov('/schemes');
-  const t = getTranslator();
+  const t = await getTranslator();
   const chain = chain2For(searchParams, false);
   const act = chain ? chain2State(chain, searchParams) : null;
   if (chain && act) return <Gov2Chain t={t} chain={chain} state={act} back={chain2Back(chain, null)} />;

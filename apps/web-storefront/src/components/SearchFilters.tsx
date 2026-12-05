@@ -17,8 +17,8 @@ import type { RegionOption } from '../features/discovery/regions';
 // PC-56 STORE-1b: `exponent` = the store currency's minor-unit exponent (features/discovery/money.ts); null = unknown → nothing is guessed:
 // the price fields start empty and the band is not applied, rather than re-read with a guessed two decimals.
 // `hideSaleTypes` (PC-56 STORE-1b): a sale type the store has switched off (group lots, from storefront.flags()) is not offered as a facet.
-export function SearchFilters({ basePath, sp, categories = [], exponent = LEGACY_DEFAULT_EXPONENT, hideSaleTypes = [] }: { basePath: string; sp: RawSearchParams; categories?: CategoryOption[]; regions?: RegionOption[]; exponent?: number | null; hideSaleTypes?: readonly string[] }) {
-  const t = getTranslator();
+export async function SearchFilters({ basePath, sp, categories = [], exponent = LEGACY_DEFAULT_EXPONENT, hideSaleTypes = [] }: { basePath: string; sp: RawSearchParams; categories?: CategoryOption[]; regions?: RegionOption[]; exponent?: number | null; hideSaleTypes?: readonly string[] }) {
+  const t = await getTranslator();
   const cur = (k: string) => (Array.isArray(sp[k]) ? (sp[k] as string[])[0] : (sp[k] as string | undefined)) ?? '';
   const saleType = cur('saleType');
   const sort = cur('sort');

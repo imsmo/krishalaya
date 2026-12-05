@@ -15,13 +15,13 @@ import { DEVELOPERS_HREF, NEW_KEY_HREF, formKeysWithRefusals, pageState } from '
 import { CreateKeyChain } from './CreateKeyChain';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ak.form.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ak.form.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 export default async function NewKeyPage() {
   await requireSession(NEW_KEY_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   let data: ApiKeyList | null = null; let state: string | null = null;
   try { data = await tenantClient().apiKeys.list({ limit: 1 }); }
   catch (e) { const err = e instanceof SdkError ? e : null; state = pageState(err?.code, err?.status); }

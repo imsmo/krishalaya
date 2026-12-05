@@ -40,8 +40,8 @@ import { tenantChrome } from '../../../../../../features/store4a/account';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('store5a.edit.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('store5a.edit.title'), robots: { index: false, follow: false } };
 }
 
 export default async function ReviewEditPage(
@@ -51,8 +51,8 @@ export default async function ReviewEditPage(
   const params = await props.params;
   const { tenantSlug: slug, id } = params;
   await requireSession(reviewEditHref(slug, id));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const date = (v: string | null | undefined) => (v ? formatDate(v, lang, { dateStyle: 'medium' }) : t.t('store5a.noDate'));
   const toReview = <Link href={reviewHref(slug, id)} className="kv-btn--link" data-kv-back="review">{t.t('store5a.edit.backToReview')}</Link>;
   const toOrder = <Link href={orderHref(slug, id)} className="kv-btn--link" data-kv-back="order">{t.t('store5a.backToOrder')}</Link>;
@@ -141,7 +141,7 @@ export default async function ReviewEditPage(
           <button type="submit" className="kv-btn" data-kv-act="review-edit">{t.t('store5a.edit.continue')}</button>{' '}
           {toReview}
         </div>
-        <DraftKeeper kind="review" slug={slug} refId={id} edit labels={keeperLabels(tenantChrome(slug))} />
+        <DraftKeeper kind="review" slug={slug} refId={id} edit labels={await keeperLabels(tenantChrome(slug))} />
       </form>
     </>
   ));

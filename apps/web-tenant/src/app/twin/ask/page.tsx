@@ -17,15 +17,15 @@ import { ASK_HREF, PLAN_HREF, TWIN_HREF, isUuid, refusalKey, twinState } from '.
 import { askDeskAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('twin.ask.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('twin.ask.title'), robots: { index: false, follow: false } };
 }
 
 export default async function TwinAskPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(ASK_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = mutateStep(searchParams.step);
   const failed = (searchParams.error ?? '').split(',').filter((x) => /^[A-Za-z_]{2,40}$/.test(x));
   let access: TwinAccess | null = null; let state: string | null = null;

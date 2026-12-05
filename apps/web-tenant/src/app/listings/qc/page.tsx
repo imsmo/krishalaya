@@ -16,15 +16,15 @@ import { waitingAge, QC_TARGET_HOURS } from '../../../features/listings/console'
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('qc.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('qc.title'), robots: { index: false, follow: false } };
 }
 
 export default async function QcQueuePage(props: { searchParams: Promise<{ ok?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/listings/qc');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let d: QcQueuePayload | undefined; let failed = false; let denied = false;
   try { d = await tenantClient().listings.qcQueue(); }

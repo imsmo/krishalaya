@@ -26,7 +26,7 @@ interface ExportEnvelope {
 }
 
 export async function GET(req: NextRequest): Promise<Response> {
-  if (!isAdminAuthenticated()) redirect('/login');
+  if (!await isAdminAuthenticated()) redirect('/login');
   const q = req.nextUrl.searchParams;
 
   const built = buildSupportExport({

@@ -12,20 +12,20 @@ import { AuditEntryCard } from '../../../../people/ambassadors/AuditEntryCard';
 import { setThresholdAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.cold.setBand'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.cold.setBand'), robots: { index: false, follow: false } }; }
 
 export default async function ThresholdPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   const base = `${COLD_HREF}/threshold`;
   await requireSession(base);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const step = chainStep(searchParams.step);
   const g = (k: string, n: number) => (searchParams[k] ?? '').trim().slice(0, n);
   const v = { subjectType: g('subjectType', 20), subjectId: g('subjectId', 36), minC: g('minC', 6), maxC: g('maxC', 6), reason: g('reason', 500) };
   const problem = !isColdSubjectType(v.subjectType) ? 'type' : v.subjectType === 'bmc_unit' ? 'bmc' : !isUuid(v.subjectId) ? 'subject' : thresholdRefusal(v.minC, v.maxC, v.reason);
   const carried = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== ''));
   const thresholdId = isUuid(searchParams.thresholdId) ? searchParams.thresholdId : null;
-  if (!tenantHasPerm('logistics.manage')) return <section><h1>{t.t('swe.cold.setBand')}</h1><div className="kv-card kv-card--notice" role="alert"><strong>{t.t('swe.state.restricted.title')}</strong><p>{t.t('swe.state.restricted.body')}</p></div></section>;
+  if (!await tenantHasPerm('logistics.manage')) return <section><h1>{t.t('swe.cold.setBand')}</h1><div className="kv-card kv-card--notice" role="alert"><strong>{t.t('swe.state.restricted.title')}</strong><p>{t.t('swe.state.restricted.body')}</p></div></section>;
   return (
     <section>
       <nav className="kv-breadcrumb" aria-label={t.t('swe.cold.title')}><Link href={COLD_HREF}>{t.t('swe.cold.title')}</Link> / <span aria-current="page">{t.t('swe.cold.setBand')}</span></nav>

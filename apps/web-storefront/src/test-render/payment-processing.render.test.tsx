@@ -51,8 +51,8 @@ function payButtonOf(node: React.ReactNode): El | null {
   return found;
 }
 const pay = async (sp: Record<string, string> = {}) => TenantPayPage({ params: Promise.resolve({ tenantSlug: 'anand-fpo' }), searchParams: Promise.resolve({ o: O.a, ...sp }) });
-const html = async (sp: Record<string, string> = {}) => renderToStaticMarkup(await pay(sp));
-const confirm = async (sp: Record<string, string>) => renderToStaticMarkup(await TenantConfirmPage({ params: Promise.resolve({ tenantSlug: 'anand-fpo' }), searchParams: Promise.resolve(sp) }));
+const html = async (sp: Record<string, string> = {}) => await renderToStaticMarkup(await pay(sp));
+const confirm = async (sp: Record<string, string>) => await renderToStaticMarkup(await TenantConfirmPage({ params: Promise.resolve({ tenantSlug: 'anand-fpo' }), searchParams: Promise.resolve(sp) }));
 const form = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
 const attempt = (latest: Record<string, unknown> | null, n = latest ? 1 : 0) => ({ latest, attempts: n, nextAttempt: n + 1, liveAttempt: latest?.status === 'initiated', ttlSeconds: 900 });
 beforeEach(() => { reset(); C.orders[O.a] = ORDER(O.a, 'pending'); });
@@ -65,7 +65,7 @@ describe('STORE-2c · W286 payment processing (the real attempt states)', () => 
     expect((b.props.labels as Record<string, string>).sheetName).toBe('Anand FPO');
     expect((b.props.labels as Record<string, string>).sheetDescription).toBe(`Order KV2026-${O.a.slice(-4).toUpperCase()}`);
     expect(JSON.stringify(b.props.labels)).not.toMatch(/Krishalaya|0209e000/);
-    const h = renderToStaticMarkup(node);
+    const h = await renderToStaticMarkup(node);
     expect(h).toContain(`>${en['checkout.payNow']}</button>`);
     expect(text(h)).toMatch(/Amount due ₹\s?61,728\.75/);
     expect(text(h)).toContain(en['store2c.pay.closeSafe']);
@@ -75,7 +75,7 @@ describe('STORE-2c · W286 payment processing (the real attempt states)', () => 
     C.attempts[O.a] = attempt({ id: 'p1', status: 'initiated', amountMinor: '6172875', currencyCode: 'INR', expiresAt: '2099-10-15T10:15:00.000Z', attempt: 1 });
     const node = await pay();
     expect(payButtonOf(node)!.props.attempt).toBe(1);
-    const h = renderToStaticMarkup(node);
+    const h = await renderToStaticMarkup(node);
     expect(h).toContain('data-kv-processing="live"');
     expect(text(h)).toMatch(/A payment attempt is open until \d{2}:\d{2}/);
     expect(h).toContain(`>${en['store2c.pay.continue']}</button>`);
@@ -84,14 +84,14 @@ describe('STORE-2c · W286 payment processing (the real attempt states)', () => 
     C.attempts[O.a] = attempt({ id: 'p1', status: 'failed', failureCode: 'BAD_REQUEST_ERROR', failureReason: 'timed_out', chargedNothing: true, attempt: 1 });
     let node = await pay();
     expect(payButtonOf(node)!.props.attempt).toBe(2);
-    let h = renderToStaticMarkup(node);
+    let h = await renderToStaticMarkup(node);
     expect(h).toContain('data-kv-failure="timed_out"');
     expect(text(h)).toContain(en['store2c.fail.timed_out']);
     expect(text(h)).toContain(en['store2c.pay.notCharged']);
     expect(h).toContain(`>${en['store2c.pay.sendAgain']}</button>`);
     expect(text(h)).toContain(en['store2c.pay.sendAgainNote']);
     C.attempts[O.a] = attempt({ id: 'p1', status: 'failed', failureReason: 'gateway_error', chargedNothing: false, attempt: 1 });
-    node = await pay(); h = renderToStaticMarkup(node);
+    node = await pay(); h = await renderToStaticMarkup(node);
     expect(text(h)).toContain(en['store2c.fail.gateway_error']);
     expect(text(h)).toContain(en['store2c.pay.mayReverse']);
     expect(text(h)).not.toContain(en['store2c.pay.notCharged']);
@@ -99,13 +99,13 @@ describe('STORE-2c · W286 payment processing (the real attempt states)', () => 
   it('EXPIRED (or a live attempt past its expiresAt) → "lapsed" + Send again with the next attempt', async () => {
     C.attempts[O.a] = attempt({ id: 'p1', status: 'initiated', expiresAt: '2000-01-01T00:00:00.000Z', attempt: 1 });
     const node = await pay();
-    expect(renderToStaticMarkup(node)).toContain('data-kv-lapsed=""');
+    expect(await renderToStaticMarkup(node)).toContain('data-kv-lapsed=""');
     expect(payButtonOf(node)!.props.attempt).toBe(2);
   });
   it('AUTHORIZED (cards) → said as the API has it, no second Pay; SUCCESS → the confirmation', async () => {
     C.attempts[O.a] = attempt({ id: 'p1', status: 'authorized', attempt: 1 });
     const node = await pay();
-    expect(text(renderToStaticMarkup(node))).toContain(en['store2c.pay.authorized']);
+    expect(text(await renderToStaticMarkup(node))).toContain(en['store2c.pay.authorized']);
     expect(payButtonOf(node)).toBeNull();
     C.attempts[O.a] = attempt({ id: 'p1', status: 'success', attempt: 1 });
     await expect(pay()).rejects.toThrow(`REDIRECT /anand-fpo/checkout/confirm?o=${O.a}`);

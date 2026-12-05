@@ -29,8 +29,8 @@ import { Ltr, rich } from '../../../components/Bidi';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('limport.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('limport.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['validated', 'confirmed', 'cancelled']);
@@ -39,8 +39,8 @@ const ERR = new Set(['validate', 'confirm', 'cancel', 'notValidatable', 'changed
 export default async function ListingImportPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/listings/import');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let jobs: BulkImportJob[] = []; let failed = false;
   try { jobs = (await tenantClient().bulkImports.list({ limit: 10 })).items.filter((j) => j.importType === 'listings'); }

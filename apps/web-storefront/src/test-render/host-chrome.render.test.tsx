@@ -31,7 +31,7 @@ beforeEach(() => { reset(); });
 
 describe('STORE-5b · the host chrome', () => {
   it('the slug route renders the store chrome with the store\'s paths', async () => {
-    const html = renderToStaticMarkup(await TenantTracePage({ params: Promise.resolve({ tenantSlug: SLUG, qrToken: TOKEN }), searchParams: Promise.resolve({}) }));
+    const html = await renderToStaticMarkup(await TenantTracePage({ params: Promise.resolve({ tenantSlug: SLUG, qrToken: TOKEN }), searchParams: Promise.resolve({}) }));
     expect(html).toContain(`data-kv-chrome="${SLUG}"`);
     expect(html).toContain(`href="/${SLUG}/trace/${TOKEN}/verify"`);
     expect(html).toContain(`href="/${SLUG}/certificates/${CERT_ID}?lot=${TOKEN}"`);

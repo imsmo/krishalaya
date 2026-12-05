@@ -35,8 +35,8 @@ import { RefusalList } from '../../../components/RefusalList';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('auctions.title'), robots: { index: false, follow: true } };
 }
 
@@ -64,8 +64,8 @@ export default async function TenantAuctionsPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const slug = params.tenantSlug;
   const tab = readAuctionTab(searchParams.tab);
   const cursor = typeof searchParams.cursor === 'string' ? searchParams.cursor.slice(0, 512) : undefined;
@@ -91,7 +91,7 @@ export default async function TenantAuctionsPage(
 
   // a session of THIS organisation sees "With my bids" (one store per session — W278's rule)
   const token = await resolveSessionToken();
-  const ownStore = !!token && shell.kind === 'ok' && getSessionTenant() === shell.tenant.tenantId;
+  const ownStore = !!token && shell.kind === 'ok' && await getSessionTenant() === shell.tenant.tenantId;
   if (tab === 'mine' && !ownStore) await requireSession(auctionsHref(slug, 'mine'));
 
   let cards: CardView[] = [];

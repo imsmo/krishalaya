@@ -16,8 +16,8 @@ import { listState, policiesQuery, type InsurerFailure } from '../../../features
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner2.policies.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner2.policies.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InsurerPoliciesPage(
@@ -25,7 +25,7 @@ export default async function InsurerPoliciesPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await insurerGate();
   const exp = chain2State('policies_export', searchParams);
   if (exp) return <InsurerChain t={t} chain="policies_export" state={exp} mailbox={await partnersMailbox()} />;   // PC-56 PARTNER-2b (founder 2b-1)

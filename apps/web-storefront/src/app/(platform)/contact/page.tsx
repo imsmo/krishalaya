@@ -10,8 +10,8 @@ import { ContactScreen } from '../../../components/sweep/ContactScreen';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('sweep.contact.title'), description: t.t('sweep.contact.lead') };
 }
 

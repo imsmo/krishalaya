@@ -142,11 +142,11 @@ describe('codes, masked phones and instants inside Arabic text are isolated (ltr
     ['components/gov1/AccessViews.tsx', "ends: ltrOrNull(atUtc(me.person.accessEndsAt), lang) ?? t.t('common.dash')"],
     ['components/gov1/AccessViews.tsx', "t.t('gov1.access.removedOn', { at: ltrOrNull(atUtc(m.removedAt), lang) ?? '' })"],
     ['components/gov1/AccessViews.tsx', "return ltrOrNull(atUtc(m.expiresAt), lang) ?? t.t('common.dash');"],
-    ['app/login/page.tsx', 'lang={getLang()}'],
-    ['app/dashboard/page.tsx', 'overview={overview} lang={getLang()} />'],
-    ['app/dbt/page.tsx', 'overview={overview} lang={getLang()} />'],
-    ['app/applications/page.tsx', 'nextCursor={nextCursor} lang={getLang()} />'],
-    ['app/access/page.tsx', 'rows={rows} lang={getLang()} />'],
+    ['app/login/page.tsx', 'lang={await getLang()}'],
+    ['app/dashboard/page.tsx', 'overview={overview} lang={await getLang()} />'],
+    ['app/dbt/page.tsx', 'overview={overview} lang={await getLang()} />'],
+    ['app/applications/page.tsx', 'nextCursor={nextCursor} lang={await getLang()} />'],
+    ['app/access/page.tsx', 'rows={rows} lang={await getLang()} />'],
   ];
   it.each(SITES)('%s: %s', (f, needle) => { expect(readFileSync(join(SRC, f), 'utf8')).toContain(needle); });
   it('the helper isolates only under a preview language', () => {

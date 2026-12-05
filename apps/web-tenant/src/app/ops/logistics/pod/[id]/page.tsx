@@ -18,13 +18,13 @@ import { AsOf } from '../../../../../components/AsOf';
 import { asOfLabels } from '../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swa.pod.detailTitle'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swa.pod.detailTitle'), robots: { index: false, follow: false } }; }
 
 export default async function PodDetailPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const href = `${POD_HREF}/${params.id}`;
   await requireSession(href);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   let r: PodReview | null = null; let state: string | null = isUuid(params.id) ? null : 'notFound';
   if (!state) {
     try { r = await tenantClient().shipments.podReview(params.id); }

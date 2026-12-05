@@ -15,21 +15,21 @@ import { gateDecision, partnerPersona, NOT_A_PARTNER_PATH, type PartnerClaims } 
 
 /** Mint a new access token from the refresh cookie. Returns the new access token, or null (clearing dead cookies where allowed). */
 export async function refreshSession(): Promise<string | null> {
-  const refreshToken = getRefreshToken();
+  const refreshToken = await getRefreshToken();
   if (!refreshToken) return null;
   try {
     const tokens = await anonClient().partner.auth.refresh(refreshToken);
-    try { setSession(tokens.accessToken, tokens.refreshToken, tokens.expiresInSec); } catch { /* a page render cannot write cookies; the next action will */ }
+    try { await setSession(tokens.accessToken, tokens.refreshToken, tokens.expiresInSec); } catch { /* a page render cannot write cookies; the next action will */ }
     return tokens.accessToken;
   } catch {
-    try { clearSession(); } catch { /* idem — the gate below sends the person through /login */ }
+    try { await clearSession(); } catch { /* idem — the gate below sends the person through /login */ }
     return null;
   }
 }
 
 /** Resolve a usable access token (refreshing silently if needed), or null when the visitor is anonymous. */
 export async function resolveSessionToken(): Promise<string | null> {
-  return getAccessToken() ?? (await refreshSession());
+  return await getAccessToken() ?? (await refreshSession());
 }
 
 /** Server-only gate for protected pages + Server Actions: the partner persona, else /login (or the NOT_A_PARTNER door). */

@@ -21,8 +21,8 @@ import { INTEGRATIONS_HREF, isUuid, pageState, parseCodes, proposalHref, refusal
 import { integrationProposalAction } from '../../actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('int.proposal.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('int.proposal.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 export default async function IntegrationProposalPage(
@@ -32,8 +32,8 @@ export default async function IntegrationProposalPage(
   const params = await props.params;
   const base = proposalHref(params.id);
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : '—');
   const step = mutateStep(searchParams.step);
   const act = searchParams.act === 'refuse' ? 'refuse' : 'confirm';

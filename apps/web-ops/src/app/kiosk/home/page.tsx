@@ -12,14 +12,14 @@ import { KioskHomeView, type KioskEarningView, type KioskProfileView } from '../
 import { KIOSK_HOME, kioskReadState } from '../../../features/ops1/kiosk';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops1.kiosk.home.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops1.kiosk.home.title'), robots: { index: false, follow: false } };
 }
 const answer = (e: unknown) => (e instanceof SdkError ? { status: e.status, code: e.code } : 'failed' as const);
 
 export default async function KioskHomePage() {
   await requireSession(KIOSK_HOME);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const client = opsClient();
   let profile: KioskProfileView | null = null; let earnings: KioskEarningView[] = [];
   let result: 'ok' | { status: number; code?: string } | 'failed' = 'ok';

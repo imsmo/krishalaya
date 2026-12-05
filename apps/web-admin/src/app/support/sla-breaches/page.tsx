@@ -24,7 +24,7 @@ export default async function SlaBreachesPage(
   props: { searchParams: Promise<{ cursor?: string; severity?: string; tenantId?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const severity = (SEVERITIES as readonly string[]).includes(searchParams.severity ?? '') ? searchParams.severity : undefined;
   const tenantId = searchParams.tenantId?.trim() || undefined;

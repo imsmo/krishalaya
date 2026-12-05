@@ -14,8 +14,8 @@ import { AEPS_RECORD, parseAepsReason } from '../../../features/ops1/aeps';
 import { recordAepsEventAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops1.aeps.record.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops1.aeps.record.title'), robots: { index: false, follow: false } };
 }
 
 export default async function AepsRecordPage(
@@ -23,7 +23,7 @@ export default async function AepsRecordPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(AEPS_RECORD);
-  const t = getTranslator();
+  const t = await getTranslator();
   const act = chain1State('aeps_act', searchParams);
   if (act === 'confirm') return <AepsRecordView t={t} mode="confirm" action={recordAepsEventAction} />;
   if (act === 'failure') {

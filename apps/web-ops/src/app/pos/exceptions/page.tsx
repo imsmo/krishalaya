@@ -8,9 +8,9 @@ import { PosExceptionsView } from '../../../components/ops3/CounterViews';
 import { POS } from '../../../features/ops3/counter';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('ops3.pos.ex.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('ops3.pos.ex.title'), robots: { index: false, follow: false } }; }
 
 export default async function PosExceptionsPage() {
   await requireSession(POS.exceptions);
-  return <PosExceptionsView t={getTranslator()} />;
+  return <PosExceptionsView t={await getTranslator()} />;
 }

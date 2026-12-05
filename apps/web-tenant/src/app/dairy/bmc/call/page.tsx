@@ -39,8 +39,8 @@ const MODULE = 'bmc';
 /** The two things this chain carries. `unitId` identifies the object; `reason` is what the audit row will hold. */
 const FIELDS = ['unitId', 'reason'] as const;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('mutate.bmc.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('mutate.bmc.title'), robots: { index: false, follow: false } };
 }
 
 export default async function CallOperatorPage(
@@ -48,8 +48,8 @@ export default async function CallOperatorPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(PATH);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = mutateStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = readCarried(searchParams, FIELDS);
   const carried = carryValues(step, values);

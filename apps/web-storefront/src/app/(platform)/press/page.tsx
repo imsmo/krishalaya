@@ -12,13 +12,13 @@ import { FactItem, FactsError } from '../../../components/sweep/Facts';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('press.title'), description: t.t('press.lead') };
 }
 
 export default async function PressPage() {
-  const t = getTranslator();
+  const t = await getTranslator();
   const facts = await loadResult<PlatformFacts>(() => publicClient().storefront.platformFacts());
   return (
     <article className="kv-prose" data-kv-press="">

@@ -19,8 +19,8 @@ import { safeNext } from '../../features/nav/safe-next';
 import { getTranslator } from '../../lib/i18n';
 import { SdkError } from '@krishalaya/sdk-js';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('login.title'), robots: { index: false, follow: false } };
 }
 
@@ -38,7 +38,7 @@ async function verifyOtp(formData: FormData) {
   const next = safeNext(String(formData.get('next') ?? '/dashboard'));
   try {
     const tk = await anonClient().auth.verifyOtp(phone, code, randomUUID(), env.tenantId);
-    setSession(tk.accessToken, tk.refreshToken, tk.expiresInSec);
+    await setSession(tk.accessToken, tk.refreshToken, tk.expiresInSec);
   } catch (e) {
     const msg = e instanceof SdkError ? e.code : 'LOGIN_FAILED';
     const challenge = e instanceof SdkError && e.code === 'TWO_FACTOR_PENDING' ? (e.details as { challengeToken?: unknown } | undefined)?.challengeToken : null;
@@ -58,7 +58,7 @@ async function verifySecondFactor(formData: FormData) {
   let msg: string | null = null;
   try {
     const tk = await anonClient().auth.verifyTwoFactor({ tenantId: env.tenantId ?? '', challengeToken: challenge, ...(/^\d{6}$/.test(code) ? { code } : { recoveryCode }) });
-    setSession(tk.accessToken, tk.refreshToken, tk.expiresInSec);
+    await setSession(tk.accessToken, tk.refreshToken, tk.expiresInSec);
     (await cookies()).delete(TFA_COOKIE);
   } catch (e) { msg = e instanceof SdkError ? e.code : 'LOGIN_FAILED'; }
   if (msg) redirect(`/login?step=2fa&next=${encodeURIComponent(next)}&error=${encodeURIComponent(msg)}`);
@@ -69,7 +69,7 @@ export default async function LoginPage(
   props: { searchParams: Promise<{ step?: string; phone?: string; error?: string; next?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  const t = getTranslator();
+  const t = await getTranslator();
   const verifying = searchParams.step === 'verify';
   const secondFactor = searchParams.step === '2fa';
   const next = safeNext(searchParams.next);

@@ -28,8 +28,8 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('courses.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('courses.title'), robots: { index: false, follow: false } };
 }
 
 export default async function CoursesPage(
@@ -37,8 +37,8 @@ export default async function CoursesPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(COURSES_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const status = statusTab(typeof searchParams.status === 'string' ? searchParams.status : null);
   const cursor = typeof searchParams.cursor === 'string' ? searchParams.cursor : null;
 

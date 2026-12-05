@@ -14,8 +14,8 @@ import { PLATFORM_BRAND_COLOURS } from '@krishalaya/tokens';
 import { PREVIEW_LANGUAGES } from '@krishalaya/i18n';
 import { en } from '../i18n/en';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   const store = PLATFORM_BRAND.platformStoreName;
   return {
     // Absolute base for canonical/OpenGraph URLs (the per-page metadata uses relative paths) when the site origin
@@ -38,17 +38,17 @@ export function generateMetadata(): Metadata {
 // PC-56 STORE-6a (survey F-16): the platform's theme colour is the token (`#1e6f3f`, the manifest's) — it was a second green literal.
 export const viewport = { themeColor: PLATFORM_BRAND_COLOURS.primary };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const lang = getLanguageDef();
-  const t = getTranslator();
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const lang = await getLanguageDef();
+  const t = await getTranslator();
   // DEV-19: theme + senior-mode attrs, resolved server-side from cookies (see lib/mechanism.ts) — same
   // SSR-safe, zero-client-JS convention as web-tenant's own wiring. Density (DELTA-001) deliberately NOT
   // applied here — see lib/mechanism.ts's own header comment (storefront is not an ops/B2B console realm).
-  const themeAttrs = getThemeHtmlAttrs();
-  const senior = getSeniorMode();
+  const themeAttrs = await getThemeHtmlAttrs();
+  const senior = await getSeniorMode();
   // PC-56 STORE-5a · D4: High contrast and Calm motion per device — one attribute each, so the modes STACK (senior + contrast + motion)
-  const contrast = getContrastMode();
-  const calm = getCalmMotion();
+  const contrast = await getContrastMode();
+  const calm = await getCalmMotion();
   // PC-56 RTL-1c (founder Q1 "Draft all, opt-in only"): while a PREVIEW language (Arabic — a machine draft nobody has reviewed) is the chosen
   // language, every page says so, in that language AND in English (canon lang-ar/W128 `.md-banner-ar`) — above both chromes (the platform's and
   // a store's) and the session-free shell. Under en/hi/gu nothing is drawn. The English line reads the en catalogue directly.

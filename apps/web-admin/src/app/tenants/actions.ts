@@ -22,7 +22,7 @@ function errorKey(e: unknown): string {
 }
 
 async function lifecycle(action: 'approve' | 'suspend' | 'archive', formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const reason = String(formData.get('reason') ?? '');
   if (!id) redirect('/tenants');
@@ -38,7 +38,7 @@ export async function suspendTenantAction(formData: FormData): Promise<void> { r
 export async function archiveTenantAction(formData: FormData): Promise<void> { return lifecycle('archive', formData); }
 
 export async function overrideLimitAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/tenants');
   const built = buildLimitOverride({
@@ -61,7 +61,7 @@ export async function overrideLimitAction(formData: FormData): Promise<void> {
 // been issued — re-pricing a document a tenant may have paid is not an edit, it is a dispute.
 
 export async function changePlanAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const tenantId = String(formData.get('tenantId') ?? '').trim();
   if (!tenantId) redirect('/tenants');
   const back: (qs: string) => never = (qs) => redirect(`/tenants/${encodeURIComponent(tenantId)}/subscription?${qs}`);
@@ -81,7 +81,7 @@ export async function changePlanAction(formData: FormData): Promise<void> {
 }
 
 export async function addAddonAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const tenantId = String(formData.get('tenantId') ?? '').trim();
   if (!tenantId) redirect('/tenants');
   const back: (qs: string) => never = (qs) => redirect(`/tenants/${encodeURIComponent(tenantId)}/subscription?${qs}`);
@@ -103,7 +103,7 @@ export async function addAddonAction(formData: FormData): Promise<void> {
 /** Schedule — or REVOKE — a cancellation at period end. One action, both directions: a tenant who changes their mind
  *  must not need a new subscription. */
 export async function setCancelAtPeriodEndAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const tenantId = String(formData.get('tenantId') ?? '').trim();
   if (!tenantId) redirect('/tenants');
   const back: (qs: string) => never = (qs) => redirect(`/tenants/${encodeURIComponent(tenantId)}/subscription?${qs}`);

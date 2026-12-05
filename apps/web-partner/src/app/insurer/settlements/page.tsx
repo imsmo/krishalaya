@@ -18,8 +18,8 @@ import type { InsurerFailure } from '../../../features/partner3/figures';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner6.settlements.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner6.settlements.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InsurerSettlementsPage(
@@ -27,7 +27,7 @@ export default async function InsurerSettlementsPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await insurerGate();
   const act = chain6State('settlement_act', searchParams);
   if (act) return <InsurerChain6 t={t} chain="settlement_act" state={act} />;

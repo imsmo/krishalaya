@@ -24,8 +24,8 @@ import { chain6For, chain6State } from '../../features/gov6/refusals';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('gov1.access.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('gov1.access.title'), robots: { index: false, follow: false } };
 }
 
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -35,7 +35,7 @@ export default async function AccessPage(
 ) {
   const searchParams = await props.searchParams;
   const me = await requireGov('/access');
-  const t = getTranslator();
+  const t = await getTranslator();
   // PC-56 GOV-4b · W3262–W3266: the sign-ins chains (`?do=signins-file|signins-reread&act=`) read nothing; they are answered first.
   const chain4 = chain4For(searchParams, 'access');
   const state4 = chain4 ? chain4State(chain4, searchParams) : null;
@@ -51,7 +51,7 @@ export default async function AccessPage(
     return (
       <Gov1Chain t={t} chain={chain} state={act}>
         {chain === 'access_act' && act === 'success'
-          ? <AccessDoneNote t={t} lang={getLang()} done={accessDone(searchParams.done)} expiresAt={one(searchParams.ends) ?? null} sessionsEnded={Number(one(searchParams.ended)) || 0} /> : null}
+          ? <AccessDoneNote t={t} lang={await getLang()} done={accessDone(searchParams.done)} expiresAt={one(searchParams.ends) ?? null} sessionsEnded={Number(one(searchParams.ended)) || 0} /> : null}
         {chain === 'access_act' && act === 'failure' ? <AccessFailureNote t={t} error={accessErrorCode(searchParams.error)} /> : null}
       </Gov1Chain>
     );
@@ -69,10 +69,10 @@ export default async function AccessPage(
     return (
       <Gov1Chain t={t} chain="access_act" state="confirm">
         {doing === 'request' ? <RequestForm t={t} idemKey={key} action={requestRoleAction} /> : null}
-        {doing === 'approve' ? <ApproveConfirm t={t} lang={getLang()} row={row} rows={rows} me={me} idemKey={key} action={approveRoleAction} /> : null}
-        {doing === 'remove' ? <RemoveForm t={t} lang={getLang()} row={row} rows={rows} me={me} idemKey={key} action={removeRoleAction} /> : null}
+        {doing === 'approve' ? <ApproveConfirm t={t} lang={await getLang()} row={row} rows={rows} me={me} idemKey={key} action={approveRoleAction} /> : null}
+        {doing === 'remove' ? <RemoveForm t={t} lang={await getLang()} row={row} rows={rows} me={me} idemKey={key} action={removeRoleAction} /> : null}
       </Gov1Chain>
     );
   }
-  return <AccessView t={t} state={state} me={me} rows={rows} lang={getLang()} />;
+  return <AccessView t={t} state={state} me={me} rows={rows} lang={await getLang()} />;
 }

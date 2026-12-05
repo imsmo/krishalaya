@@ -32,8 +32,8 @@ import { enqueueBroadcastsExportAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('bc.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('bc.title'), robots: { index: false, follow: false } };
 }
 
 export default async function CommsPage(
@@ -41,8 +41,8 @@ export default async function CommsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/comms');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const status = isHistoryStatus(searchParams.status) ? searchParams.status : undefined;
   let page: BroadcastPage | null = null;
   let state: ReturnType<typeof transportState> | 'data' = 'data';

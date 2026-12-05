@@ -57,7 +57,7 @@ export default async function ReportBuilderPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let v: Vocabulary | null = null; let saved: Saved[] = []; let notice: string | undefined;

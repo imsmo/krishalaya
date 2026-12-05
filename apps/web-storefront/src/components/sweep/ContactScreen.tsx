@@ -13,8 +13,8 @@ import { reloadHref, type LoadResult } from '../../features/home/load-result';
 import { legalLines, mailboxLines } from '../../features/sweep/facts';
 import { FactItem, FactsError } from './Facts';
 
-export function ContactScreen({ facts }: { facts: LoadResult<PlatformFacts> }) {
-  const t = getTranslator();
+export async function ContactScreen({ facts }: { facts: LoadResult<PlatformFacts> }) {
+  const t = await getTranslator();
   return (
     <article className="kv-prose" data-kv-contact="platform">
       <h1>{t.t('sweep.contact.title')}</h1>

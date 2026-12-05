@@ -16,8 +16,8 @@ import { countsState, type InsurerFailure } from '../../../../features/partner3/
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner3.insights.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner3.insights.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InsurerClaimsInsightsPage(
@@ -25,7 +25,7 @@ export default async function InsurerClaimsInsightsPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await insurerGate();
   const exp = chain3State('insights_export', searchParams);
   if (exp) return <InsurerClaimsChain t={t} chain="insights_export" state={exp} mailbox={await partnersMailbox()} />;

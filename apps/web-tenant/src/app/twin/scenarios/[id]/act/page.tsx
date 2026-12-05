@@ -20,8 +20,8 @@ import { SCENARIOS_HREF, actBase, isAct, isUuid, refusalKey, resultsHref, scenar
 import { scenarioActAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('twin.act.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('twin.act.title'), robots: { index: false, follow: false } };
 }
 
 export default async function ScenarioActPage(
@@ -31,8 +31,8 @@ export default async function ScenarioActPage(
   const params = await props.params;
   const base = actBase(params.id);
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const act = isAct(searchParams.act) ? searchParams.act : 'run';
   const step = mutateStep(searchParams.step);
   const reason = (searchParams.reason ?? '').trim().slice(0, MAX_REASON + 50);

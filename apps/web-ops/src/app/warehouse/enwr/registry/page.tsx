@@ -14,8 +14,8 @@ import { parseCursor } from '../../../../features/ops2/billing';
 import { parsePageSize, registryState } from '../../../../features/ops2/receipts';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops2.enwrRegistry.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops2.enwrRegistry.title'), robots: { index: false, follow: false } };
 }
 
 export default async function EnwrRegistryPage(
@@ -23,7 +23,7 @@ export default async function EnwrRegistryPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/warehouse/enwr/registry');
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const exp = chain2State('enwr_export', searchParams);
   if (exp) return <Ops2Chain t={t} chain="enwr_export" state={exp} />;
   const size = parsePageSize(searchParams?.size);

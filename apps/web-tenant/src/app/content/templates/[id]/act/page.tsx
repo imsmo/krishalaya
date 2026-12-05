@@ -29,8 +29,8 @@ import { templateActAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('mutate.template.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('mutate.template.title'), robots: { index: false, follow: false } };
 }
 
 export default async function TemplateActPage(
@@ -40,7 +40,7 @@ export default async function TemplateActPage(
   const params = await props.params;
   const PATH = `${templateHref(params.id)}/act`;
   await requireSession(PATH);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = mutateStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = readCarried(searchParams, MUTATE_FIELDS);
   const carried = carryValues(step, values);

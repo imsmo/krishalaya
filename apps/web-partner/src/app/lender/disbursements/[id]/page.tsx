@@ -16,8 +16,8 @@ import { batchHref } from '../../../../features/partner4/figures';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner4.batch.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner4.batch.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LenderBatchPage(
@@ -26,7 +26,7 @@ export default async function LenderBatchPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requirePartner();
-  const t = getTranslator();
+  const t = await getTranslator();
   await lenderGate();
   const act = chain4State('disbursement_act', searchParams);
   if (act) return <LenderChain t={t} chain="disbursement_act" state={act} back={batchHref(params.id)} />;

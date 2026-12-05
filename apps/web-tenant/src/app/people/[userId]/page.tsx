@@ -36,8 +36,8 @@ import { DirArrow } from '../../../components/DirArrow'; // PC-56 RTL-1b-1: the 
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('member.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('member.title'), robots: { index: false, follow: false } };
 }
 
 const roleName = (code: string, t: Translator) => (hasRoleLabel(code) ? t.t(`people.role.${code}`) : code);
@@ -52,8 +52,8 @@ export default async function MemberPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(`/people/${params.userId}`);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let m: MemberDetail | null = null;
   let live: SuspensionRecord | null = null;

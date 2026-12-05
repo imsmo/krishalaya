@@ -25,8 +25,8 @@ import { env } from '../../../lib/env';
 import { COUPONS_HREF, MARKETPLACE_HREF, NEW_PROMOTION_HREF, OFFERS_HREF, actHref, actsFor, consoleState, cursorFrom, pageHref, promoStatusKey, typeLabel } from '../../../features/promos/offers';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('promo.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('promo.title'), robots: { index: false, follow: false } };
 }
 const PAGE = 25;
 
@@ -35,8 +35,8 @@ export default async function OffersPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(OFFERS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null) => moneyText(m ?? '0', 'INR', lang);
   const n = (v: number) => formatNumber(v, lang);
   const day = (iso: string) => formatDate(iso, lang, { day: '2-digit', month: 'short' });

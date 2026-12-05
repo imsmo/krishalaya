@@ -24,8 +24,8 @@ import { broadcastActAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('bc.act.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('bc.act.title'), robots: { index: false, follow: false } };
 }
 
 export default async function BroadcastActPage(
@@ -34,8 +34,8 @@ export default async function BroadcastActPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(broadcastActPath(params.id));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const act = isBroadcastAct(searchParams.act) ? searchParams.act : 'send';
   const step = mutateStep(searchParams.step);
   const reason = (searchParams.reason ?? '').trim();

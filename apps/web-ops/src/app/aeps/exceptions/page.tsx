@@ -12,8 +12,8 @@ import { AepsExceptionsView, type AepsEventView } from '../../../components/ops1
 import { AEPS_EXCEPTIONS, exceptionsState, exceptionsView, isException } from '../../../features/ops1/aeps';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops1.aeps.exceptions.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops1.aeps.exceptions.title'), robots: { index: false, follow: false } };
 }
 
 export default async function AepsExceptionsPage(
@@ -21,7 +21,7 @@ export default async function AepsExceptionsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(AEPS_EXCEPTIONS);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const view = exceptionsView(searchParams);
   let rows: AepsEventView[] = []; let result: 'ok' | number | 'failed' = 'ok';
   try {

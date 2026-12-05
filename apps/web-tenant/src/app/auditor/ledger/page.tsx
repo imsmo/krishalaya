@@ -25,16 +25,16 @@ import {
 } from '../../../features/auditor/realm';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('auditor.ledger.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('auditor.ledger.title'), robots: { index: false, follow: false } };
 }
 
 export default async function AuditorLedgerPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   if (!env.featureAuditor) notFound();
   await requireSession(LEDGER_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const f = windowFilters(searchParams);
   let page: AuditorLedgerPage | null = null; let state: RealmState | null = null; let wcode: unknown = null;
   try { page = await tenantClient().auditor.ledger({ from: f.from, to: f.to, cursor: f.cursor, txnType: f.txnType, limit: 20 }); }

@@ -52,9 +52,9 @@ const NAV: ReadonlyArray<{ href: string; labelKey: string; sub?: boolean; group?
   // are appended here by their waves (OPS_BUILD_BACKLOG.md) — never linked before they exist.
 ];
 
-export function Sidebar() {
-  const t = getTranslator();
-  const lang = getLang();
+export async function Sidebar() {
+  const t = await getTranslator();
+  const lang = await getLang();
   return (
     <nav className="kv-sidebar" aria-label={t.t('nav.primary')}>
       <a href="/dashboard" className="kv-brand">{t.t('nav.brand')}</a>

@@ -28,15 +28,15 @@ import { enqueueBroadcastsExportAction } from '../../comms/actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('wa.hub.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('wa.hub.title'), robots: { index: false, follow: false } };
 }
 
 export default async function WhatsAppHubPage(props: { searchParams: Promise<{ error?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession(WA_HUB_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   let hub: WhatsAppHub | null = null; let state = 'data';
   try { hub = await tenantClient().notifications.whatsappHub(); }
   catch (e) { const err = e instanceof SdkError ? e : null; state = transportState(err?.code, err?.status); }

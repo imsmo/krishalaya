@@ -24,8 +24,8 @@ import type { ListingCard, BoostTier, PriceHistoryEntry, ListingAnalytics } from
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('listingManage.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('listingManage.title'), robots: { index: false, follow: false } };
 }
 
 const ERROR_KEYS = new Set(['publish', 'price', 'conflict', 'failed', 'boost', 'boostfunds', 'boostfrozen', 'boosttier', 'inqc', 'archivereason', 'raced', 'held', 'inauction']);
@@ -37,8 +37,8 @@ export default async function ListingDetailPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(`/listings/${params.id}`);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let listing: ListingCard;
   try { listing = await tenantClient().listings.getOwn(params.id); }

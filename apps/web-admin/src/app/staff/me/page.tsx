@@ -45,7 +45,7 @@ interface Me {
 }
 
 export default async function MyWorkPage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let m: Me | null = null; let notice: string | undefined;

@@ -27,8 +27,8 @@ import { DirArrow } from '../../components/DirArrow'; // PC-56 RTL-1b-1: the arr
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('chg.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('chg.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['proposed', 'approved', 'rejected', 'applied']);
@@ -38,11 +38,11 @@ const ERR = new Set(['note', 'noteShort', 'effective', 'effectivePast', 'effecti
 export default async function ChargesPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/charges');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
-  const canManage = tenantHasPerm('tenant.settings');
+  const canManage = await tenantHasPerm('tenant.settings');
 
   let data: ChargeOverview | null = null;
   let failed = false;

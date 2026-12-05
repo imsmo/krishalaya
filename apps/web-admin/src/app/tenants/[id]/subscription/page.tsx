@@ -61,7 +61,7 @@ export default async function SubscriptionPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const arrow = rangeArrow(getAdminDir());
   const tenantId = params.id;

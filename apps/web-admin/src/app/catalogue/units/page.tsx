@@ -41,7 +41,7 @@ export default async function UnitsPage(
   props: { searchParams: Promise<{ unitClass?: string; ok?: string; error?: string; why?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   const unitClass = (UNIT_CLASSES as readonly string[]).includes(searchParams.unitClass ?? '') ? searchParams.unitClass : undefined;

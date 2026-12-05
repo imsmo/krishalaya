@@ -16,8 +16,8 @@ import { DELIVERIES_HREF, deliveryHref, isUuid, pageState, parseCodes, refusalKe
 import { replayDeliveryAction } from '../../../actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('wh.replay.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('wh.replay.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 export default async function ReplayPage(
@@ -27,8 +27,8 @@ export default async function ReplayPage(
   const params = await props.params;
   const base = replayBase(params.id);
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = mutateStep(searchParams.step);
   const failed = parseCodes(searchParams.error);
   let v: Awaited<ReturnType<ReturnType<typeof tenantClient>['webhooks']['previewReplay']>> | null = null;

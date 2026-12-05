@@ -27,8 +27,8 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export async function DeleteScreen({ chrome, searchParams }: { chrome: AccountChrome; searchParams: SP }) {
   await requireSession(accountHref(chrome, 'delete'));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const api = serverClient(chrome.kind === 'tenant' ? chrome.slug : undefined);
   let c: PrivacyCommitments | null = null;
   try { c = await api.privacy.commitments(); } catch { c = null; }

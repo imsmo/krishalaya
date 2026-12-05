@@ -2,8 +2,8 @@
 import Link from 'next/link';
 import { getTranslator } from '../lib/i18n';
 
-export default function NotFound() {
-  const t = getTranslator();
+export default async function NotFound() {
+  const t = await getTranslator();
   return (
     <section className="kv-empty-state">
       <h1>{t.t('common.notFoundTitle')}</h1>

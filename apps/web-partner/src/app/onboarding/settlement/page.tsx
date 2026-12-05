@@ -13,14 +13,14 @@ import { chainState } from '../../../features/partner1/refusals';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner1.onboarding.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner1.onboarding.title'), robots: { index: false, follow: false } };
 }
 
 export default async function SettlementPage(props: { searchParams?: Promise<SP> }) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator();
+  const t = await getTranslator();
   const form = chainState('onboarding_form', searchParams);
   if (form) return <ChainNotice t={t} chain="onboarding_form" state={form} />;
   const act = chainState('onboarding_act', searchParams);

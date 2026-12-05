@@ -14,8 +14,8 @@ export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 const KEEP = ['unread', 'cursor', 'ok'] as const;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('notif.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('notif.title'), robots: { index: false, follow: false } };
 }
 
 export default async function PlatformNotificationsDoor(props: { searchParams: Promise<SP> }) {

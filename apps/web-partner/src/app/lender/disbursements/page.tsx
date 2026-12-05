@@ -16,8 +16,8 @@ import { pipelineState, type LenderFailure } from '../../../features/partner4/fi
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner4.payouts.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner4.payouts.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LenderPayoutsPage(
@@ -25,7 +25,7 @@ export default async function LenderPayoutsPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await lenderGate();
   const act = chain4State('disbursements_act', searchParams);
   if (act) return <LenderChain t={t} chain="disbursements_act" state={act} />;

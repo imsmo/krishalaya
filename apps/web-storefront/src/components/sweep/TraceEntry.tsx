@@ -9,8 +9,8 @@ import { getTranslator } from '../../lib/i18n';
 import { traceCodeHref } from '../../features/home/trace-code';
 import { refusalKey } from '../../features/home/refusals';
 
-export function TraceEntry({ base, searchParams }: { base: string; searchParams: Record<string, string | string[] | undefined> }) {
-  const t = getTranslator();
+export async function TraceEntry({ base, searchParams }: { base: string; searchParams: Record<string, string | string[] | undefined> }) {
+  const t = await getTranslator();
   const typed = searchParams.code;
   const href = typed !== undefined ? traceCodeHref(typed) : null;
   if (href) redirect(`${base}${href}`);

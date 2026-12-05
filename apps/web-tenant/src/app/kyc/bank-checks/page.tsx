@@ -18,8 +18,8 @@ import { decideBankCheckAction, revealBankCheckAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('kyc.bank.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('kyc.bank.title'), robots: { index: false, follow: false } };
 }
 
 export default async function BankChecksDeskPage(
@@ -27,8 +27,8 @@ export default async function BankChecksDeskPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(BANK_CHECKS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const labels: Record<string, string> = Object.fromEntries(BANK_LABEL_KEYS.map((k) => [k, t.t(k)]));
   const back = <p className="kv-field__hint"><Link href={KYC_DESK_HREF} className="kv-btn--link">{t.t('kyc.bank.back')}</Link></p>;
 

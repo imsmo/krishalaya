@@ -13,15 +13,15 @@ import { HISTORY_HREF, ORG_HREF, isSettingKey, pageState, showValue } from '../.
 import { DirArrow } from '../../../../components/DirArrow'; // PC-56 RTL-1b-1: the arrow flips under dir="rtl"
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('os.history.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('os.history.title'), robots: { index: false, follow: false } };
 }
 
 export default async function SettingHistoryPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(HISTORY_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const key = isSettingKey(searchParams.key) ? searchParams.key : undefined;
   const cursor = typeof searchParams.cursor === 'string' && /^[A-Za-z0-9_-]{8,200}$/.test(searchParams.cursor) ? searchParams.cursor : undefined;
   let rows: SettingHistoryRow[] = []; let next: string | null = null; let state: string | null = null;

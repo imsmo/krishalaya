@@ -29,7 +29,7 @@ export default async function ReviewersPage(
   props: { searchParams: Promise<{ ok?: string; error?: string; why?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let view: ReviewersView | null = null; let notice: string | undefined;

@@ -47,7 +47,7 @@ interface Meta {
 
 export default async function RoleMatrixPage(props: { searchParams: Promise<{ group?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const group = (searchParams.group ?? '').trim() || undefined;
 

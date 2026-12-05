@@ -47,7 +47,7 @@ export default async function WalletAccountsPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const ownerKind = searchParams.ownerKind === 'user' || searchParams.ownerKind === 'tenant' ? searchParams.ownerKind : undefined;
   const frozenOnly = searchParams.frozenOnly === '1';

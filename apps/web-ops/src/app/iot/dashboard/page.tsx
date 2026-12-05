@@ -16,8 +16,8 @@ import { IOT, iotState } from '../../../features/ops4/iot';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops4.iot.dash.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops4.iot.dash.title'), robots: { index: false, follow: false } };
 }
 
 export default async function IotDashboardPage(
@@ -25,7 +25,7 @@ export default async function IotDashboardPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(IOT.dashboard);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const act = chain4State('iot_act', searchParams);
   if (act) return <Ops4Chain t={t} chain="iot_act" state={act} page={IOT.dashboard} />;
   const c = opsClient();

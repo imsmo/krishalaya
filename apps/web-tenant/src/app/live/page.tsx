@@ -27,8 +27,8 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('live.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('live.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LiveSchedulePage(
@@ -36,8 +36,8 @@ export default async function LiveSchedulePage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/live');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const box = liveBox(typeof searchParams.box === 'string' ? searchParams.box : null);
   const status = liveStatusFilter(typeof searchParams.status === 'string' ? searchParams.status : null);
   const courseId = typeof searchParams.courseId === 'string' && searchParams.courseId.length > 0 ? searchParams.courseId : undefined;

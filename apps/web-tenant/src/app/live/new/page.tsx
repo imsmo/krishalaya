@@ -27,8 +27,8 @@ import { saveLiveClassAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('form.live.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('form.live.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LiveFormPage(
@@ -37,7 +37,7 @@ export default async function LiveFormPage(
   const searchParams = await props.searchParams;
   const PATH = LIVE_FORM_PATH;
   await requireSession(PATH);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const classId = typeof searchParams.class === 'string' && searchParams.class.length > 0 ? searchParams.class : null;
   const isEdit = classId !== null;

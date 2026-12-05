@@ -20,15 +20,15 @@ import {
 } from '../../../features/twin/twin';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('twin.scenarios.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('twin.scenarios.title'), robots: { index: false, follow: false } };
 }
 
 export default async function TwinScenariosPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(SCENARIOS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const fmt = (n: number) => formatNumber(n, lang);
   const day = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium' }) : '');
   const status = (SCENARIO_STATUSES as readonly string[]).includes(searchParams.status ?? '') ? (searchParams.status as TwinScenarioStatus) : undefined;

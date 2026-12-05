@@ -35,7 +35,7 @@ export default async function GrantDetailPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   // PC-56 ADMIN-9b: the detail payload now carries the action counts and the enforcement state, because every claim on

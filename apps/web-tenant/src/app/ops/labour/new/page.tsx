@@ -27,8 +27,8 @@ import {
 import { postJobAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('lab.new.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('lab.new.title'), robots: { index: false, follow: false } };
 }
 
 export default async function NewJobPage(
@@ -36,8 +36,8 @@ export default async function NewJobPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(NEW_JOB_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null | undefined) => moneyText(m ?? '0', 'INR', lang);
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = carried(FORM_KEYS, (k) => searchParams[k]);

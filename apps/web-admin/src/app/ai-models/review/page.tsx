@@ -51,7 +51,7 @@ export default async function ReviewQueuePage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const status = (STATUSES as readonly string[]).includes(searchParams.status ?? '') ? searchParams.status : undefined;
   const queueKind = (KINDS as readonly string[]).includes(searchParams.queueKind ?? '') ? searchParams.queueKind : undefined;

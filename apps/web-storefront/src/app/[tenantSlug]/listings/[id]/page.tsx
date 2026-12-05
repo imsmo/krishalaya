@@ -62,7 +62,7 @@ async function safeGallery(tenantSlug: string, id: string): Promise<GalleryItem[
 
 export async function generateMetadata(props: { params: Promise<{ tenantSlug: string; id: string }> }): Promise<Metadata> {
   const params = await props.params;
-  const t = getTranslator();
+  const t = await getTranslator();
   const r = await readState<PublicListingDetail>(() => publicClient(params.tenantSlug).listings.getPublic(params.id));
   if (!r.ok) return { title: t.t('common.notFoundTitle'), robots: { index: false } };
   const l = publicListingView(r.data);
@@ -84,8 +84,8 @@ export default async function ListingDetail(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const slug = params.tenantSlug;
   const api = publicClient(slug);
   const self = `/${slug}/listings/${params.id}`;
@@ -149,7 +149,7 @@ export default async function ListingDetail(
   const refused = searchParams.step === 'error' ? readRefusal(searchParams.refusal) : null;
   const keptQty = refused && typeof searchParams.qty === 'string' && searchParams.qty.length <= 20 ? searchParams.qty : null;
   let current: string | null = null;
-  if (refused === 'wrong_store') { try { current = (await sessionTenantClient().storefront.tenant()).displayName; } catch { current = null; } }
+  if (refused === 'wrong_store') { try { current = (await (await sessionTenantClient()).storefront.tenant()).displayName; } catch { current = null; } }
   const org = l.organisation?.name ?? slug;
   const refusalLine = refused ? (
     <p className="kv-form__error" role="alert" data-kv-add-refusal={refused}>
@@ -222,7 +222,7 @@ export default async function ListingDetail(
           {facts.minOrder > 0 && <li data-kv-min-order="lot">{t.t('lot.minOrder', { qty: qty(facts.minOrder), unit: facts.unit })}</li>}
           <li>{t.t('discover.saleType')}: {t.t(`discover.saleType.${l.saleType}`)}</li>
         </ul>
-        <BuyerActions listing={l} tenantSlug={slug} offers={panel.offers} keptQty={keptQty} refusal={refusalLine} signedIn={hasSessionCookie()}
+        <BuyerActions listing={l} tenantSlug={slug} offers={panel.offers} keptQty={keptQty} refusal={refusalLine} signedIn={await hasSessionCookie()}
           offerPrefill={refused ? null : readOfferPrefill(searchParams)} />
         <p className="kv-detail__muted" data-kv-stock="not-reserved">{t.t('lot.noReserve')}</p>
         {panel.escrow && <p className="kv-detail__muted" data-kv-escrow="held">{t.t('lot.escrow')}</p>}
@@ -246,8 +246,8 @@ export default async function ListingDetail(
           ? <p>{t.t('listing.soldByOrg', { org: l.organisation.name })} · <a href={`/${slug}/sellers`} className="kv-link">{t.t('sellers.link')}</a></p>
           : <p className="kv-detail__muted">{t.t('listing.sellerUnknown')}</p>}
         {facts.district && <p data-kv-grew="district">{t.t('lot.whereGrew', { district: facts.district })}</p>}
-        {showsMessageOrg(hasSessionCookie(), flags.ok ? flags.data : null) && <MessageOrgButton slug={slug} contextType="listing" contextId={l.id} labelKey="store4b.entry.listing" />}
-        {!hasSessionCookie() && showsMessageOrg(true, flags.ok ? flags.data : null) && (
+        {showsMessageOrg(await hasSessionCookie(), flags.ok ? flags.data : null) && <MessageOrgButton slug={slug} contextType="listing" contextId={l.id} labelKey="store4b.entry.listing" />}
+        {!await hasSessionCookie() && showsMessageOrg(true, flags.ok ? flags.data : null) && (
           <p><a href={`/${encodeURIComponent(slug)}/login?next=${encodeURIComponent(self)}`} className="kv-link" data-kv-signin="message-org">{t.t('store4b.entry.signin')}</a></p>
         )}
       </section>
@@ -266,8 +266,8 @@ export default async function ListingDetail(
 }
 
 /** The listing could not be read (not a 404): its own sentence + Retry = a reload of this URL (W3103–W3105 PARITY-DECOR). */
-function ListingError({ self }: { self: string }) {
-  const t = getTranslator();
+async function ListingError({ self }: { self: string }) {
+  const t = await getTranslator();
   return (
     <article className="kv-detail">
       <div className="kv-state kv-state--error" role="alert" data-kv-state="error">

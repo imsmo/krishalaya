@@ -23,8 +23,8 @@ import { ESG_HREF, MAX_NOTE, MIN_NOTE, actKey, esgState, isDisclosureAct, reason
 import { disclosureActAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('esg.act.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('esg.act.title'), robots: { index: false, follow: false } };
 }
 
 export default async function EsgDisclosureActPage(
@@ -35,8 +35,8 @@ export default async function EsgDisclosureActPage(
   if (!env.featureEsg) notFound();
   const base = `${ESG_HREF}/disclosures/${encodeURIComponent(params.id)}/act`;
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const act = isDisclosureAct(searchParams.act) ? searchParams.act : 'publish';
   const step = mutateStep(searchParams.step);
   const reasonCode = (searchParams.reasonCode ?? '').trim().slice(0, 40);

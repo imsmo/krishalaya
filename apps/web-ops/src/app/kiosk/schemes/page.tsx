@@ -7,10 +7,10 @@ import { KioskStepView } from '../../../components/ops1/KioskViews';
 import { KIOSK_SCHEMES } from '../../../features/ops1/kiosk';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops1.kiosk.schemes.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops1.kiosk.schemes.title'), robots: { index: false, follow: false } };
 }
 export default async function KioskStepPage() {
   await requireSession(KIOSK_SCHEMES);
-  return <KioskStepView t={getTranslator()} surface="kiosk_schemes" />;
+  return <KioskStepView t={await getTranslator()} surface="kiosk_schemes" />;
 }

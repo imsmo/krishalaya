@@ -35,15 +35,15 @@ import type { OrgWalletOverview } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('wal.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('wal.title'), robots: { index: false, follow: false } };
 }
 
 export default async function WalletPage() {
   await requireSession('/wallet');
-  const t = getTranslator();
-  const lang = getLang();
-  const canView = tenantHasPerm('wallet.org_view');
+  const t = await getTranslator();
+  const lang = await getLang();
+  const canView = await tenantHasPerm('wallet.org_view');
 
   // Reflect-never-grant: the permission gate is the API's (0142's `wallet.org_view`); the page reflects it
   // so an operator without the key reads a sentence instead of an empty screen that looks broken.

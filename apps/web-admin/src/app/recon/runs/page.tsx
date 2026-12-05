@@ -18,7 +18,7 @@ export function generateMetadata(): Metadata {
 
 export default async function ReconRunsPage(props: { searchParams: Promise<{ cursor?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let rows: ReconRunRow[] = []; let nextCursor: string | undefined; let notice: string | undefined;

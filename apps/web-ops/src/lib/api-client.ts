@@ -9,7 +9,7 @@ import { getAccessToken } from './auth';
 export function opsClient(): KrishalayaClient {
   return createClient({
     baseUrl: env.serverApiUrl,
-    getToken: () => getAccessToken(),
+    getToken: async () => await getAccessToken(),
     // The API scopes tenant-data reads/writes by tenant context. Send the console's tenant on every authed call
     // (the API still enforces the caller's RBAC + RLS membership from the token). Locally this is NEXT_PUBLIC_TENANT_ID.
     ...(env.tenantId ? { getHeaders: () => ({ 'x-tenant-id': env.tenantId as string }) } : {}),

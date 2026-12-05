@@ -6,8 +6,8 @@ import { policyMetadata, renderPolicyRoute } from '../../../components/legal/Pol
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return policyMetadata('privacy');
+export async function generateMetadata(): Promise<Metadata> {
+  return await policyMetadata('privacy');
 }
 
 export default async function TenantPrivacyPage(props: { params: Promise<{ tenantSlug: string }> }) {

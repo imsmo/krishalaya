@@ -8,7 +8,7 @@ import { editBannerHref } from '../../../../../features/banners/banners';
 import { BannerFormScreen } from '../../../../../components/BannerFormScreen';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('form.banner.title.banner'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('form.banner.title.banner'), robots: { index: false, follow: false } }; }
 
 export default async function EditBannerPage(
   props: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }

@@ -21,15 +21,15 @@ import {
 } from '../../../../../features/webhooks/webhooks';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('wh.log.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('wh.log.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 export default async function DeliveriesPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(DELIVERIES_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const fmt = (n: number) => formatNumber(n, lang);
   const time = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'short', timeStyle: 'short' }) : '');
   const endpointId = isUuid(searchParams.endpoint) ? searchParams.endpoint : undefined;

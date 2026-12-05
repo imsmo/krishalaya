@@ -37,9 +37,9 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const lang = getLanguageDef();
-  const t = getTranslator();
-  const authed = hasSessionCookie();
+  const lang = await getLanguageDef();
+  const t = await getTranslator();
+  const authed = await hasSessionCookie();
   let me: UserProfile | null = null;
   // PC-56 TENANT-8b · W432: the bell's one read per page (unread capped at 100, the latest eight, what is held). A 404 is
   // the communication module switched off → no bell; any other failure → the bell with no badge and a retry row.
@@ -54,8 +54,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // `lib/mechanism.ts`) — rendered directly into the initial HTML, so there is no client-side flash/hydration
   // mismatch to guard against (see `@krishalaya/ui`'s `mechanisms/theme.ts` header comment for the full
   // SSR-strategy rationale). `data-senior` mirrors the same cookie-driven, zero-client-JS pattern.
-  const themeAttrs = getThemeHtmlAttrs();
-  const senior = getSeniorMode();
+  const themeAttrs = await getThemeHtmlAttrs();
+  const senior = await getSeniorMode();
   // PC-56 RTL-1b-1 (founder Q1): while a PREVIEW language (Arabic — a machine draft nobody has reviewed) is the chosen
   // language, every page says so, in that language AND in English (canon lang-ar/W128 `.md-banner-ar`). Under en/hi/gu
   // nothing is drawn. The English line reads the en catalogue directly, never the active language's.

@@ -22,7 +22,7 @@ export default async function InvestigationsPage(
   props: { searchParams: Promise<{ cursor?: string; status?: string; ok?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const status = (INVESTIGATION_STATUSES as readonly string[]).includes(searchParams.status ?? '') ? searchParams.status : undefined;
 

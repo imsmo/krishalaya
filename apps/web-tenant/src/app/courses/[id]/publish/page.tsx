@@ -32,16 +32,16 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('courses.publish.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('courses.publish.title'), robots: { index: false, follow: false } };
 }
 
 export default async function CoursePublishPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const href = `/courses/${encodeURIComponent(params.id)}/publish`;
   await requireSession(href);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let acts: CourseActs | null = null;
   let state: ReturnType<typeof courseTransportState> | null = null;

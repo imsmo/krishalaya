@@ -32,7 +32,7 @@ export default async function ApplicationsPage(
   props: { searchParams: Promise<{ status?: string; schemeId?: string; tenantId?: string; assisted?: string; cursor?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const status = isApplicationState(searchParams.status) ? searchParams.status : undefined;
   const schemeId = searchParams.schemeId?.trim() || undefined;

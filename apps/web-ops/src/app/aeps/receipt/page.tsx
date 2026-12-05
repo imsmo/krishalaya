@@ -7,10 +7,10 @@ import { getTranslator } from '../../../lib/i18n';
 import { AepsReceiptView } from '../../../components/ops1/AepsViews';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops1.aeps.receipt.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops1.aeps.receipt.title'), robots: { index: false, follow: false } };
 }
 export default async function AepsReceiptPage() {
   await requireSession('/aeps/receipt');
-  return <AepsReceiptView t={getTranslator()} />;
+  return <AepsReceiptView t={await getTranslator()} />;
 }

@@ -21,8 +21,8 @@ import { validateJobAction, confirmJobAction, cancelJobAction } from './actions'
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('import.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('import.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['validated', 'confirmed', 'cancelled']);
@@ -31,8 +31,8 @@ const ERR = new Set(['validate', 'confirm', 'cancel', 'notValidatable', 'changed
 export default async function MemberImportPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/people/import');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let jobs: BulkImportJob[] = [];
   let failed = false;

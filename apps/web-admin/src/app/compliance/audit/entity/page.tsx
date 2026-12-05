@@ -42,7 +42,7 @@ interface Trail {
 
 export default async function AuditEntityPage(props: { searchParams: Promise<{ ref?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const ref = searchParams.ref?.trim();
 

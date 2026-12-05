@@ -47,9 +47,9 @@ export default async function TemplateDetailPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
-  const viewer = adminUserId() ?? '';
+  const viewer = await adminUserId() ?? '';
 
   let s: Detail | null = null; let notice: string | undefined;
   try {

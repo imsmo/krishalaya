@@ -27,7 +27,7 @@ const s = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 /* ==================== ADMIN-5d · blocklists, risk rules, bands ==================== */
 
 export async function addBlockAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const built = buildAddBlock({
     identifierType: s(formData, 'identifierType'), identifier: s(formData, 'identifier'),
     originRef: s(formData, 'originRef'), reason: s(formData, 'reason'),
@@ -51,7 +51,7 @@ export async function addBlockAction(formData: FormData): Promise<void> {
 }
 
 export async function countersignBlockAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = s(formData, 'id');
   if (!id) redirect('/moderation/blocklists');
   const note = s(formData, 'note');
@@ -64,7 +64,7 @@ export async function countersignBlockAction(formData: FormData): Promise<void> 
 }
 
 export async function liftBlockAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = s(formData, 'id');
   if (!id) redirect('/moderation/blocklists');
   const reason = s(formData, 'reason');
@@ -77,7 +77,7 @@ export async function liftBlockAction(formData: FormData): Promise<void> {
 }
 
 export async function proposeWeightAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const code = s(formData, 'code');
   if (!code) redirect('/moderation/risk/rules');
   const built = buildPropose({
@@ -96,7 +96,7 @@ export async function proposeWeightAction(formData: FormData): Promise<void> {
 }
 
 export async function approveWeightAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const code = s(formData, 'code');
   const note = s(formData, 'note');
   if (!code) redirect('/moderation/risk/rules');
@@ -109,7 +109,7 @@ export async function approveWeightAction(formData: FormData): Promise<void> {
 }
 
 export async function withdrawProposalAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const code = s(formData, 'code');
   const reason = s(formData, 'reason');
   if (!code) redirect('/moderation/risk/rules');
@@ -121,7 +121,7 @@ export async function withdrawProposalAction(formData: FormData): Promise<void> 
 }
 
 export async function changeBandAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const userId = s(formData, 'userId');
   if (!userId) redirect('/moderation/risk');
   const built = buildBandChange({
@@ -139,7 +139,7 @@ export async function changeBandAction(formData: FormData): Promise<void> {
 /* ==================== ADMIN-5f · the queue ==================== */
 
 export async function holdAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = s(formData, 'id');
   if (!id) redirect('/moderation/listings');
   const built = buildOrder({
@@ -155,7 +155,7 @@ export async function holdAction(formData: FormData): Promise<void> {
 }
 
 export async function releaseAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = s(formData, 'id');
   if (!id) redirect('/moderation/listings');
   const built = buildOrder({
@@ -171,7 +171,7 @@ export async function releaseAction(formData: FormData): Promise<void> {
 }
 
 export async function removeAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = s(formData, 'id');
   if (!id) redirect('/moderation/listings');
   const built = buildOrder({
@@ -187,7 +187,7 @@ export async function removeAction(formData: FormData): Promise<void> {
 }
 
 export async function decideReportAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = s(formData, 'id');
   if (!id) redirect('/moderation/reports');
   const built = buildDecide({
@@ -208,7 +208,7 @@ export async function decideReportAction(formData: FormData): Promise<void> {
  *  (oldest deadline they are allowed to judge, ≠-reviewer applied server-side); a claim that could name its appeal
  *  would let a reviewer cherry-pick. Success lands ON the claimed case; an empty queue explains WHICH empty it is. */
 export async function takeNextAppealAction(): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   let r: { claimed: boolean; appeal?: { id: string }; empty?: { kind: string } };
   try { r = (await adminPost<{ claimed: boolean; appeal?: { id: string }; empty?: { kind: string } }>('moderation/appeals/take-next', { body: {} })).data; }
   catch (e) { redirect(`/moderation/appeals?error=${errorKey(e)}`); }
@@ -220,7 +220,7 @@ export async function takeNextAppealAction(): Promise<void> {
 /** Decide (uphold / overturn). The W1953 confirm step is the form itself — it states the four consequences with
  *  their real provider states before this action fires; W1954/W1955 are the ok/error states it lands on. */
 export async function decideAppealAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = s(formData, 'id');
   if (!id) redirect('/moderation/appeals');
   const built = buildAppealDecide({

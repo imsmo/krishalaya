@@ -52,7 +52,7 @@ export default async function CellChangesPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const arrow = rangeArrow(getAdminDir());
   const entityType = (ENTITIES as readonly string[]).includes(searchParams.entityType ?? '') ? searchParams.entityType : undefined;

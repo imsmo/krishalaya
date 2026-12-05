@@ -20,7 +20,7 @@ export function generateMetadata(): Metadata {
 
 export default async function OpsNoticesPage(props: { searchParams: Promise<{ scope?: string; ok?: string; error?: string }> }) {
   const sp = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const tr = getTranslator();
   const t = (k: string, v?: Record<string, string | number>) => tr.t(k, v);
   const scope = scopeOf(sp.scope);

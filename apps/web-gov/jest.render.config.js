@@ -6,7 +6,11 @@
 // DISCLOSED SUBSTITUTION (the same one web-ops, web-partner and web-tenant disclose): a real jsdom test would need `jest-environment-jsdom`,
 // which is not installed anywhere in this repo (and no new dependency is added by this wave). This uses `testEnvironment: 'node'` +
 // `react-dom/server`'s `renderToStaticMarkup` — zero new dependencies.
+// PC-56 ASYNC-1: server components that read the request are async now; react-dom 18 cannot render them, so the render tests use the
+// harness in tools/jest/async-server-components (header of its config.js says exactly what it does).
+const asyncServerComponents = require('../../tools/jest/async-server-components/config')(__dirname);
 module.exports = {
+  ...asyncServerComponents,
   preset: 'ts-jest',
   testEnvironment: 'node',
   rootDir: 'src',

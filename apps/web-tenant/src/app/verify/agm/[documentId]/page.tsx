@@ -11,13 +11,13 @@ import { getTranslator } from '../../../../lib/i18n';
 import { istLabel, verifyAgmHref } from '../../../../features/swd/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swd.verify.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swd.verify.title'), robots: { index: false, follow: false } };
 }
 
 export default async function VerifyAgmPage(props: { params: Promise<{ documentId: string }> }) {
   const params = await props.params;
-  const t = getTranslator();
+  const t = await getTranslator();
   let v: AgmVerification | null = null; let failed: 'notFound' | 'error' | null = null;
   try { v = await anonClient().agmPacks.verify(params.documentId); }
   catch (e) { const err = e instanceof SdkError ? e : null; failed = err?.status === 404 || err?.code === 'AGM_VERIFY_NOT_FOUND' ? 'notFound' : 'error'; }

@@ -11,8 +11,8 @@ import { languageFrom } from '../../../features/sweep/languages';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('sweep.language.title'), robots: { index: false, follow: true } };
 }
 
@@ -22,5 +22,5 @@ export default async function PlatformLanguagePage(
   const searchParams = await props.searchParams;
   const h = await headers();
   const from = languageFrom(searchParams.from, h.get('referer'), h.get('host'), '/');
-  return <LanguageScreen chrome={PLATFORM_CHROME} from={from} active={getLang()} />;
+  return <LanguageScreen chrome={PLATFORM_CHROME} from={from} active={await getLang()} />;
 }

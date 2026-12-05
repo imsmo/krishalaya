@@ -25,14 +25,14 @@ import { RefusedLine } from '../RefusedLine';
 import { DirArrow } from '../../../components/DirArrow'; // PC-56 TENANT-CLOSE · RTL: the range arrow flips under dir="rtl"
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swf.reports.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swf.reports.title'), robots: { index: false, follow: false } }; }
 
 export default async function ReportsPage(
   props: { searchParams: Promise<Record<string, string | string[] | undefined>> }
 ) {
   const searchParams = await props.searchParams;
   await requireSession(REPORTS_HREF);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const sp = (k: string) => (Array.isArray(searchParams[k]) ? (searchParams[k] as string[])[0] : (searchParams[k] as string | undefined));
   let cat: ReportCatalogue | null = null; let defs: ReportDefinition[] = []; let runs: ReportRun[] = []; let schedules: ReportSchedule[] = []; let state: string | null = null;
   try {

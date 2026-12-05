@@ -37,8 +37,8 @@ import { tenantChrome } from '../../../../features/store4a/account';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('messages.threadTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('messages.threadTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function TenantThreadPage(
@@ -48,8 +48,8 @@ export default async function TenantThreadPage(
   const params = await props.params;
   const slug = params.tenantSlug;
   await requireSession(threadHref(slug, params.id));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const { status, code } = readThreadQuery(searchParams);
   const back = <p><Link href={messagesHref(slug)} className="kv-btn--link" data-kv-back>{t.t('messages.back')}</Link></p>;
 
@@ -154,7 +154,7 @@ export default async function TenantThreadPage(
           <input id="msg-body" name="body" type="text" maxLength={4000} className="kv-field__input" placeholder={t.t('messages.composePlaceholder')} required />
           <button type="submit" className="kv-btn">{t.t('messages.send')}</button>
           <p className="kv-detail__muted" data-kv-once>{t.t('store4b.thread.sendOnce')}</p>
-          <DraftKeeper kind="message" slug={slug} refId={convo.id} labels={keeperLabels(tenantChrome(slug))} />
+          <DraftKeeper kind="message" slug={slug} refId={convo.id} labels={await keeperLabels(tenantChrome(slug))} />
         </form>
       )}
 

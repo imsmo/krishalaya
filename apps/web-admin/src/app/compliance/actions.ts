@@ -26,7 +26,7 @@ function errorKey(e: unknown): string {
 const enc = encodeURIComponent;
 
 export async function updateDsrAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/compliance');
   const built = buildDsrUpdate({ action: String(formData.get('action') ?? ''), resolution: String(formData.get('resolution') ?? ''), exportMediaId: String(formData.get('exportMediaId') ?? '') });
@@ -39,7 +39,7 @@ export async function updateDsrAction(formData: FormData): Promise<void> {
 }
 
 export async function decideExportAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/compliance/exports');
   const built = buildExportDecision({ decision: String(formData.get('decision') ?? ''), reason: String(formData.get('reason') ?? '') });
@@ -51,7 +51,7 @@ export async function decideExportAction(formData: FormData): Promise<void> {
 }
 
 export async function upsertRetentionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const built = buildRetention({
     tableName: String(formData.get('tableName') ?? ''), activeMonths: String(formData.get('activeMonths') ?? ''),
     archiveMonths: String(formData.get('archiveMonths') ?? ''), legalBasis: String(formData.get('legalBasis') ?? ''),
@@ -66,7 +66,7 @@ export async function upsertRetentionAction(formData: FormData): Promise<void> {
 }
 
 export async function openBreachAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const built = buildOpenBreach({
     affectedTenantId: String(formData.get('affectedTenantId') ?? ''), severity: String(formData.get('severity') ?? 'high'),
     title: String(formData.get('title') ?? ''), description: String(formData.get('description') ?? ''),
@@ -82,7 +82,7 @@ export async function openBreachAction(formData: FormData): Promise<void> {
 }
 
 export async function updateBreachAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/compliance/breaches');
   const built = buildBreachUpdate({
@@ -119,7 +119,7 @@ function dsrErrorKey(e: unknown): string {
  *  meaningless on the other two actions — one form handling all three would have made it optional everywhere, which is
  *  how an ungrounded rejection gets sent. */
 export async function rejectDsrAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/compliance');
   const built = buildReject({ ground: String(formData.get('ground') ?? ''), resolution: String(formData.get('resolution') ?? '') });
@@ -133,7 +133,7 @@ export async function rejectDsrAction(formData: FormData): Promise<void> {
 
 /** Stamp the DPDP acknowledgement — the 72-hour clock that had no timestamp to measure before migration 0107. */
 export async function acknowledgeDsrAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/compliance');
   const note = String(formData.get('note') ?? '').trim();
@@ -147,7 +147,7 @@ export async function acknowledgeDsrAction(formData: FormData): Promise<void> {
 /** Record what was ACTUALLY done to one data class. Until an erasure executor exists this is the only thing that can
  *  satisfy the completion guard — which is the point: a completion now has to be earned one class at a time. */
 export async function recordErasureActionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/compliance');
   // The scope is not available to a Server Action (it came from the page's fetch), so the law-mismatch check is left to
@@ -182,7 +182,7 @@ function consentErrorKey(e: unknown): string {
 }
 
 export async function openConsentDraftAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const code = String(formData.get('code') ?? '').trim();
   if (!code) redirect('/compliance/consent/purposes');
   const built = buildOpenDraft({ changeReason: String(formData.get('changeReason') ?? ''), isMandatory: String(formData.get('isMandatory') ?? '') });
@@ -194,7 +194,7 @@ export async function openConsentDraftAction(formData: FormData): Promise<void> 
 }
 
 export async function saveConsentNoticeAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const code = String(formData.get('code') ?? '').trim();
   const versionId = String(formData.get('versionId') ?? '').trim();
   if (!code || !versionId) redirect('/compliance/consent/purposes');
@@ -211,7 +211,7 @@ export async function saveConsentNoticeAction(formData: FormData): Promise<void>
 }
 
 export async function publishConsentVersionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const code = String(formData.get('code') ?? '').trim();
   const versionId = String(formData.get('versionId') ?? '').trim();
   if (!code || !versionId) redirect('/compliance/consent/purposes');
@@ -226,7 +226,7 @@ export async function publishConsentVersionAction(formData: FormData): Promise<v
 }
 
 export async function discardConsentDraftAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const code = String(formData.get('code') ?? '').trim();
   const versionId = String(formData.get('versionId') ?? '').trim();
   if (!code || !versionId) redirect('/compliance/consent/purposes');
@@ -256,7 +256,7 @@ function breachErrorKey(e: unknown): string {
 }
 
 export async function recordBreachStepAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/compliance/breaches');
   const built = buildRecordStep({
@@ -272,7 +272,7 @@ export async function recordBreachStepAction(formData: FormData): Promise<void> 
 }
 
 export async function signOffBreachAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/compliance/breaches');
   const note = String(formData.get('note') ?? '').trim();

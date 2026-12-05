@@ -24,8 +24,8 @@ import { startFromTemplateAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('form.template.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('form.template.title'), robots: { index: false, follow: false } };
 }
 
 export default async function StudioTemplateFormPage(
@@ -34,8 +34,8 @@ export default async function StudioTemplateFormPage(
   const searchParams = await props.searchParams;
   const PATH = TEMPLATE_FORM_PATH;
   await requireSession(PATH);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = readCarried(searchParams, TEMPLATE_FIELDS);
   const carried = carryValues(step, values);

@@ -52,7 +52,7 @@ interface CsatView {
 
 export default async function CsatPage(props: { searchParams: Promise<{ days?: string; low?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   const days = /^\d{1,3}$/.test(searchParams.days ?? '') ? Math.min(Math.max(Number(searchParams.days), 1), 365) : 30;

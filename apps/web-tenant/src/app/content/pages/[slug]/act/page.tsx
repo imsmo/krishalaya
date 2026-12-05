@@ -27,8 +27,8 @@ import { pageActAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('mutate.page.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('mutate.page.title'), robots: { index: false, follow: false } };
 }
 
 const FIELDS = ['act', 'reason', 'archiveReason', 'id'] as const;
@@ -41,7 +41,7 @@ export default async function PageActPage(
   const slug = decodeURIComponent(params.slug);
   const PATH = `${pageHref(slug)}/act`;
   await requireSession(PATH);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = mutateStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = readCarried(searchParams, FIELDS);
   const carried = carryValues(step, values);

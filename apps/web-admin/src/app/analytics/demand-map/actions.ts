@@ -20,7 +20,7 @@ function errorKey(e: unknown): string {
 }
 
 export async function exportDemandAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const week = String(formData.get('week') ?? '').trim() || undefined;
   const back = week ? `?week=${encodeURIComponent(week)}&` : '?';
   const built = buildExport({ reason: String(formData.get('reason') ?? ''), week });

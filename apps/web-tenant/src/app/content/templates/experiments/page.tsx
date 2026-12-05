@@ -21,15 +21,15 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('experiments.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('experiments.title'), robots: { index: false, follow: false } };
 }
 
 const MISSING = ['allocation', 'bucket', 'exposures', 'statistics', 'promotion', 'eligibleList'] as const;
 
 export default async function ExperimentsPage() {
   await requireSession(EXPERIMENTS_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   let idx: TemplateIndex | null = null;
   let state: TemplatesPageState | null = null;
   try { idx = await tenantClient().notifications.templateIndex({ only: 'overrides', limit: 50 }); }

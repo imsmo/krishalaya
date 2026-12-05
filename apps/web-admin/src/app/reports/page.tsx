@@ -29,7 +29,7 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export default async function ReportsPage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   const [overview, gmv, growth] = await Promise.all([

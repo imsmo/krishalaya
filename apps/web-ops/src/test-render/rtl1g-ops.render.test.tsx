@@ -74,7 +74,7 @@ const SITES: Array<[string, Mount, string[]]> = [
   ['eNWR receipt: the repository', (l) => <EnwrReceiptView t={tr(CAT[l])} lang={l} state="ok" receipt={RECEIPTS_2B[0]} unitCode="qtl" />, ['NERL']],
 ];
 
-async function render(mount: Mount, lang: string): Promise<string> { return renderToStaticMarkup(await mount(lang)); }
+async function render(mount: Mount, lang: string): Promise<string> { return await renderToStaticMarkup(await mount(lang)); }
 /** The view as built, and the same view with ltrText as the identity (the text it printed at 93aa6915). */
 async function nowAndBefore(mount: Mount, lang: string): Promise<[string, string]> {
   const now = await render(mount, lang);
@@ -99,7 +99,7 @@ describe('(a) codes inside sentences, isolated under Arabic only (RTL-1g)', () =
     expect(arNow).not.toBe(arBefore);
   });
   it('a view rendered WITHOUT lang (every pre-RTL-1g caller) is the en text, never isolated', async () => {
-    const html = renderToStaticMarkup(<PosCollectView t={tr(en)} state="ok" centre={CENTRE} centres={[CENTRE]} today={TODAY} roll={ROLL} code={null} nextCursor={null} error={null} />);
+    const html = await renderToStaticMarkup(<PosCollectView t={tr(en)} state="ok" centre={CENTRE} centres={[CENTRE]} today={TODAY} roll={ROLL} code={null} nextCursor={null} error={null} />);
     expect(html).toBe(await render(SITES[2][1], 'en'));
     expect(html).not.toMatch(/[⁦-⁩]/);
   });
@@ -112,15 +112,15 @@ describe('(a) codes inside sentences, isolated under Arabic only (RTL-1g)', () =
 });
 
 describe('(b) the switcher\'s "Coming soon" is the catalogue\'s, in the page language (RTL-1g)', () => {
-  const sidebar = (lang: string) => { mockReq.cookies = { [LANG_COOKIE]: lang }; return renderToStaticMarkup(<Sidebar />); };
-  it('en value is exactly "Coming soon" — the en sidebar prints what it printed at 93aa6915', () => {
+  const sidebar = async (lang: string) => { mockReq.cookies = { [LANG_COOKIE]: lang }; return await renderToStaticMarkup(<Sidebar />); };
+  it('en value is exactly "Coming soon" — the en sidebar prints what it printed at 93aa6915', async () => {
     expect(en['lang.comingSoon']).toBe('Coming soon');
-    const html = sidebar('en');
+    const html = await sidebar('en');
     expect(html).toContain('class="kv-locale__soon-group" aria-label="Coming soon"');
     expect(html).toContain('title="Coming soon"');
   });
-  it.each([['hi'], ['gu'], ['ar']])('%s: the group label and every chip title are that catalogue words, never the English literal', (lang) => {
-    const html = sidebar(lang);
+  it.each([['hi'], ['gu'], ['ar']])('%s: the group label and every chip title are that catalogue words, never the English literal', async (lang) => {
+    const html = await sidebar(lang);
     const v = CAT[lang]['lang.comingSoon'];
     expect(v).not.toBe('Coming soon');
     expect(html).toContain(`class="kv-locale__soon-group" aria-label="${v}"`);

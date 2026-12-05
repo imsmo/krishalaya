@@ -19,8 +19,8 @@ import { DEVELOPERS_HREF, isUuid, pageState, parseCodes, prefixMask, refusalKey,
 import { revokeKeyAction } from '../../../actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ak.revoke.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ak.revoke.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 export default async function RevokeKeyPage(
@@ -30,8 +30,8 @@ export default async function RevokeKeyPage(
   const params = await props.params;
   const base = revokeBase(params.id);
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : t.t('ak.list.never'));
   const step = mutateStep(searchParams.step);
   const failed = parseCodes(searchParams.error);

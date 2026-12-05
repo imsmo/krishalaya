@@ -25,13 +25,13 @@ import { SCREEN_REFUSALS, WA_EDITOR_HREF, WA_HUB_HREF, WA_TEMPLATES_HREF, transp
 import { canStartOverride, lifecycleKey, newOverrideHref, slotHref, slotStatus, slotStatusKey, templateActHref } from '../../../../features/templates/override';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('wa.templates.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('wa.templates.title'), robots: { index: false, follow: false } }; }
 
 export default async function WhatsAppTemplatesPage(props: { searchParams: Promise<{ cursor?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession(WA_TEMPLATES_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const c = tenantClient().notifications;
   let idx: TemplateIndex | null = null; let hub: WhatsAppHub | null = null; let state = 'data';
   try { [idx, hub] = await Promise.all([c.templateIndex({ channel: 'whatsapp', cursor: searchParams.cursor, limit: 50 }), c.whatsappHub()]); }

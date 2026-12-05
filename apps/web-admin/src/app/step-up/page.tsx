@@ -16,7 +16,7 @@ export function generateMetadata(): Metadata {
 }
 
 export default async function StepUpPage(props: { searchParams: Promise<{ next?: string }> }) {
-  requireAdmin();
+  await requireAdmin();
   const { next } = await props.searchParams;
   const t = getTranslator();
   return (

@@ -27,16 +27,16 @@ import { env } from '../../../../../lib/env';
 import { AUCTIONS_HREF, actHref, consoleState, isUuid, kindKey, monitorActs, qtyText, settleHref, statusKey, timeLeft } from '../../../../../features/auctions/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('auc.live.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('auc.live.title'), robots: { index: false, follow: false } };
 }
 
 export default async function AuctionLivePage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const base = `${AUCTIONS_HREF}/${encodeURIComponent(params.id)}/live`;
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null | undefined) => moneyText(m ?? '0', 'INR', lang);
   const n = (v: number) => formatNumber(v, lang);
   const clock = (iso: string) => formatDate(iso, lang, { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kolkata' });

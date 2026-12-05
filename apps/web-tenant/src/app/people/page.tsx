@@ -28,8 +28,8 @@ import { RevealField } from './RevealField';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('people.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('people.title'), robots: { index: false, follow: false } };
 }
 
 /** A translated role name, or the raw code when this console has no label for it (see `hasRoleLabel`). */
@@ -46,8 +46,8 @@ function roleNames(roles: { roleCode: string; isActive: boolean }[], t: Translat
 export default async function PeoplePage(props: { searchParams: Promise<RawParams> }) {
   const searchParams = await props.searchParams;
   await requireSession('/people');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const f = parseRosterFilters(searchParams);
 
   let items: RosterMember[] = [];

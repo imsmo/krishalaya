@@ -33,13 +33,13 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const t = getTranslator();
-  const authed = isAdminAuthenticated();
+  const authed = await isAdminAuthenticated();
   // DEV-19: minimal mechanism wiring, unchanged by this batch's shell swap — `dir` is derived from the real
   // @krishalaya/i18n LanguageDef (if hi/gu/an RTL language is ever registered for this realm, `dir` already
   // flows correctly with zero further changes).
   const lang = resolveLanguage(ADMIN_LANG);
-  const themeAttrs = getThemeHtmlAttrs();
-  const senior = getSeniorMode();
+  const themeAttrs = await getThemeHtmlAttrs();
+  const senior = await getSeniorMode();
   // DEV-61: the current pathname, forwarded by `middleware.ts` (new this batch) as `x-pathname` — this Server
   // Component cannot call the client-only `usePathname()` hook, and this is the standard Next.js App Router
   // substitute. Drives `Sidebar`'s real `aria-current="page"` active-nav highlight (see middleware.ts's own

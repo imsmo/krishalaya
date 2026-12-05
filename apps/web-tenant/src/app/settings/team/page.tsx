@@ -23,14 +23,14 @@ import { AsOf } from '../../../components/AsOf';
 import { asOfLabels } from '../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swc.team.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swc.team.title'), robots: { index: false, follow: false } };
 }
 
 export default async function TeamPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(TEAM_HREF);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const n = (x: number) => formatNumber(x, lang);
   const at = (iso: string | null) => (iso ? formatDate(iso, lang, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : t.t('common.dash'));
   const cursor = typeof searchParams.cursor === 'string' && searchParams.cursor.length <= 400 ? searchParams.cursor : undefined;

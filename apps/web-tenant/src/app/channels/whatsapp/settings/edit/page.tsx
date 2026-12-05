@@ -17,7 +17,7 @@ import { WA_POLICY_FORM_HREF, WA_SETTINGS_HREF, transportState } from '../../../
 import { saveOptinPolicyAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('wa.optin.form.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('wa.optin.form.title'), robots: { index: false, follow: false } }; }
 
 const all = (v: string | string[] | undefined): string[] => (Array.isArray(v) ? v : typeof v === 'string' ? [v] : []).map((s) => s.trim()).filter(Boolean);
 
@@ -26,7 +26,7 @@ export default async function OptinPolicyFormPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(WA_POLICY_FORM_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const c = tenantClient().notifications;
   let view: WhatsAppOptinView | null = null; let state = 'data';

@@ -7,8 +7,8 @@ import { randomUUID } from 'crypto';
 import { getTranslator } from '../lib/i18n';
 import { openOrganisationThreadAction } from '../app/[tenantSlug]/messages/actions';
 
-export function MessageOrgButton({ slug, contextType, contextId, labelKey }: { slug: string; contextType: 'order' | 'listing'; contextId: string; labelKey: string }) {
-  const t = getTranslator();
+export async function MessageOrgButton({ slug, contextType, contextId, labelKey }: { slug: string; contextType: 'order' | 'listing'; contextId: string; labelKey: string }) {
+  const t = await getTranslator();
   return (
     <form action={openOrganisationThreadAction} className="kv-inline-form" data-kv-form="message-org" data-kv-context={contextType}>
       <input type="hidden" name="slug" value={slug} />

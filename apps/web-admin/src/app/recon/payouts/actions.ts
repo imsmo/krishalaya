@@ -34,7 +34,7 @@ function errorKey(e: unknown): string {
 }
 
 export async function approveBatchAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/recon/payouts');
   try {
@@ -51,7 +51,7 @@ export async function approveBatchAction(formData: FormData): Promise<void> {
 }
 
 export async function returnBatchAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const reason = String(formData.get('reason') ?? '');
   if (!id) redirect('/recon/payouts');
@@ -68,7 +68,7 @@ export async function returnBatchAction(formData: FormData): Promise<void> {
 }
 
 export async function preflightBatchAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/recon/payouts');
   try {
@@ -87,7 +87,7 @@ export async function preflightBatchAction(formData: FormData): Promise<void> {
  *  the fourth status-claiming-an-act-nobody-performed on this platform, in the wave that exists to remove the third.
  */
 export async function requestCycleAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const periodStart = String(formData.get('periodStart') ?? '').trim();
   const periodEnd = String(formData.get('periodEnd') ?? '').trim();
   const back = periodEnd ? `/recon/settlements?cycle=${encodeURIComponent(periodEnd)}` : '/recon/settlements';

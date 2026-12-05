@@ -33,14 +33,14 @@ import {
 import { saveBannerAction } from '../app/content/banners/new/actions';
 
 /** A review row's label: a text field names its part and its language. */
-function rowLabel(t: ReturnType<typeof getTranslator>, name: string): string {
+function rowLabel(t: Awaited<ReturnType<typeof getTranslator>>, name: string): string {
   const m = /^(headline|body|cta)_([a-z]{2,3})$/.exec(name);
   return m ? t.t(fieldLabelKey(BANNER_FORM, m[1]), { lang: m[2] }) : t.t(fieldLabelKey(BANNER_FORM, name));
 }
 
 export async function BannerFormScreen({ chain, id, searchParams }: { chain: BannerChain; id?: string | null; searchParams: Record<string, string | string[] | undefined> }) {
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const PATH = chainPath(chain, id);
   const backHref = chainBackHref(chain, id);

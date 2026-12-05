@@ -12,8 +12,8 @@ import { chain4For, chain4State } from '../../features/gov4/refusals';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('gov4.verification.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('gov4.verification.title'), robots: { index: false, follow: false } };
 }
 
 export default async function VerificationPage(
@@ -21,7 +21,7 @@ export default async function VerificationPage(
 ) {
   const searchParams = await props.searchParams;
   const me = await requireGov('/verification');
-  const t = getTranslator();
+  const t = await getTranslator();
   const chain = chain4For(searchParams);
   const act = chain ? chain4State(chain, searchParams) : null;
   if (chain && act) return <Gov4Chain t={t} chain={chain} state={act} />;

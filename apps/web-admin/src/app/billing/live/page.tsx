@@ -29,7 +29,7 @@ interface TodayView {
 }
 
 export default async function LiveMoneyPage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let today: TodayView | null = null; let notice: string | undefined;

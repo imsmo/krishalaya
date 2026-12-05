@@ -43,7 +43,7 @@ export default async function CommHubPage(
   props: { searchParams: Promise<{ cursor?: string; ok?: string; error?: string; empty?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let rows: Row[] = []; let meta: Meta | undefined; let notice: string | undefined;

@@ -17,15 +17,15 @@ import { AsOf } from '../../../../../components/AsOf';
 import { asOfLabels } from '../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.cold.devices'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.cold.devices'), robots: { index: false, follow: false } }; }
 
 export default async function DevicesPage(
   props: { searchParams: Promise<{ error?: string; registered?: string; revoked?: string }> }
 ) {
   const searchParams = await props.searchParams;
   await requireSession(DEVICES_HREF);
-  const t = getTranslator(); const lang = getLang();
-  const canDevices = tenantHasPerm('logistics.devices.manage');
+  const t = await getTranslator(); const lang = await getLang();
+  const canDevices = await tenantHasPerm('logistics.devices.manage');
   let data: Awaited<ReturnType<ReturnType<typeof tenantClient>['coldChain']['loggers']>> | null = null; let state: string | null = null;
   try { data = await tenantClient().coldChain.loggers(); } catch (e) { state = swePageState(e instanceof SdkError ? e.status : undefined, true); }
   const when = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : t.t('common.dash'));

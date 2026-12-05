@@ -7,8 +7,8 @@ import { formatNumber } from '@krishalaya/i18n';
 import { getTranslator, getLang } from '../lib/i18n';
 import type { Chip, FacetLink, FacetView } from '../features/store2a/browse';
 
-function Group({ id, title, links }: { id: string; title: string; links: FacetLink[] }) {
-  const lang = getLang();
+async function Group({ id, title, links }: { id: string; title: string; links: FacetLink[] }) {
+  const lang = await getLang();
   if (links.length === 0) return null;
   return (
     <fieldset className="kv-facet" data-kv-facet={id}>
@@ -26,8 +26,8 @@ function Group({ id, title, links }: { id: string; title: string; links: FacetLi
   );
 }
 
-export function BrowseFacets({ facets, chips }: { facets: FacetView | null; chips: Chip[] }) {
-  const t = getTranslator();
+export async function BrowseFacets({ facets, chips }: { facets: FacetView | null; chips: Chip[] }) {
+  const t = await getTranslator();
   return (
     <div className="kv-facets">
       {chips.length > 0 && (

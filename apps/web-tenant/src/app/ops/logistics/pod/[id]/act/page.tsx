@@ -20,7 +20,7 @@ import { StaleDiffChip } from '../../../../../../components/StaleDiffChip';
 import { staleLabels } from '../../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swa.pod.actTitle'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swa.pod.actTitle'), robots: { index: false, follow: false } }; }
 const AUDIT: Record<string, string> = { flag: 'logistics.pod_flagged', approve: 'logistics.pod_approved', reject: 'logistics.pod_reject_proposed', confirmReject: 'logistics.pod_rejected' };
 
 export default async function PodActPage(
@@ -30,7 +30,7 @@ export default async function PodActPage(
   const params = await props.params;
   const detail = `${POD_HREF}/${params.id}`; const base = `${detail}/act`;
   await requireSession(base);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const act = isPodAct(searchParams.act) ? searchParams.act : 'approve';
   const step = mutateStep(searchParams.step);
   const reason = (searchParams.reason ?? '').trim();

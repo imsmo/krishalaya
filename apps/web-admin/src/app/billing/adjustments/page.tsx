@@ -51,10 +51,10 @@ export default async function AdjustmentsPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   // display gating only — the DB CHECK and admin-api's 403 are the authority (see lib/admin-auth)
-  const viewer = adminUserId();
+  const viewer = await adminUserId();
   const status = isAdjustmentStatus(searchParams.status) ? searchParams.status : undefined;
 
   let rows: AdjustmentRow[] = []; let nextCursor: string | undefined; let notice: string | undefined;

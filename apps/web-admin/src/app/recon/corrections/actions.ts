@@ -29,7 +29,7 @@ const enc = encodeURIComponent;
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 
 export async function submitCorrectionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = s(formData, 'id');
   if (!id) redirect('/recon/corrections');
   try { await adminPost(`ledger/corrections/${enc(id)}/submit`, { body: {} }); }
@@ -40,7 +40,7 @@ export async function submitCorrectionAction(formData: FormData): Promise<void> 
 }
 
 export async function approveCorrectionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = s(formData, 'id');
   const note = s(formData, 'note');
   if (!id) redirect('/recon/corrections');
@@ -56,7 +56,7 @@ export async function approveCorrectionAction(formData: FormData): Promise<void>
 }
 
 export async function rejectCorrectionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = s(formData, 'id');
   const note = s(formData, 'note');
   if (!id) redirect('/recon/corrections');
@@ -69,7 +69,7 @@ export async function rejectCorrectionAction(formData: FormData): Promise<void> 
 }
 
 export async function withdrawCorrectionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = s(formData, 'id');
   const note = s(formData, 'note');
   if (!id) redirect('/recon/corrections');

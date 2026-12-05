@@ -7,9 +7,9 @@ const read = (f: string) => readFileSync(join(SRC, f), 'utf8');
 
 describe('the pages pass the page language', () => {
   const PAGES: Array<[string, string[]]> = [
-    ['app/applications/[id]/page.tsx', ['<ActForm t={t} lang={getLang()} appId=', '<ApplicationDetailView t={t} lang={getLang()} state=']],
-    ['app/schemes/[id]/page.tsx', ['<SchemeDetailView t={t} lang={getLang()} state=']],
-    ['app/access/page.tsx', ['<AccessDoneNote t={t} lang={getLang()} done=', '<ApproveConfirm t={t} lang={getLang()} row=', '<RemoveForm t={t} lang={getLang()} row=']],
+    ['app/applications/[id]/page.tsx', ['<ActForm t={t} lang={await getLang()} appId=', '<ApplicationDetailView t={t} lang={await getLang()} state=']],
+    ['app/schemes/[id]/page.tsx', ['<SchemeDetailView t={t} lang={await getLang()} state=']],
+    ['app/access/page.tsx', ['<AccessDoneNote t={t} lang={await getLang()} done=', '<ApproveConfirm t={t} lang={await getLang()} row=', '<RemoveForm t={t} lang={await getLang()} row=']],
   ];
   it.each(PAGES)('%s', (f, needles) => { for (const n of needles) expect({ n, has: read(f).includes(n) }).toEqual({ n, has: true }); });
 });

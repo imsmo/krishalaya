@@ -12,8 +12,8 @@ import { readInstallState } from '../../../features/store6b/install';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('store6.install.metaTitle'), robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('store6.install.metaTitle'), robots: { index: false } };
 }
 
 export default async function Page(

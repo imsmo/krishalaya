@@ -25,7 +25,7 @@ function apiErrorKey(e: unknown): string {
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 
 export async function revokeKeyAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'id');
   const registry = str(formData, 'registry');
   const reason = str(formData, 'reason');

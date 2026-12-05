@@ -48,7 +48,7 @@ export default async function DunningQueuePage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const tier = isAgeingTier(searchParams.tier) ? searchParams.tier : undefined;
 

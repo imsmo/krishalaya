@@ -9,8 +9,8 @@ import type { UserProfile } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dash.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dash.title'), robots: { index: false, follow: false } };
 }
 
 // OW-1..7 — every ops wave is built: PC-55 B3 closed OW-5 (AePS), B4 closed OW-7 (sensors + alerting). No 'coming'
@@ -24,7 +24,7 @@ const BUILT: ReadonlyArray<{ key: string; href: string }> = [{ key: 'kiosk', hre
 
 export default async function DashboardPage() {
   await requireSession('/dashboard');
-  const t = getTranslator();
+  const t = await getTranslator();
 
   let me: UserProfile | null = null;
   try { me = await opsClient().auth.me(); } catch { me = null; }

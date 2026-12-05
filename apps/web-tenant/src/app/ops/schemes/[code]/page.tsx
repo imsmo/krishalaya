@@ -30,8 +30,8 @@ import { AsOf } from '../../../../components/AsOf';
 import { asOfLabels } from '../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swb.scm.pipeline'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swb.scm.pipeline'), robots: { index: false, follow: false } };
 }
 
 export default async function SchemePipelinePage(
@@ -41,8 +41,8 @@ export default async function SchemePipelinePage(
   const params = await props.params;
   const code = isSchemeCode(params.code) ? params.code : '';
   await requireSession(code ? schemeHref(code) : SCHEMES_DESK_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const n = (v: number) => formatNumber(v, lang);
   const when = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeZone: 'Asia/Kolkata' }) : t.t('common.dash'));
   const group = groupFrom(searchParams.group);

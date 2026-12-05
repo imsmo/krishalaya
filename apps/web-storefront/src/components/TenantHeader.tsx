@@ -41,9 +41,9 @@ export interface TenantHeaderProps {
 }
 
 export async function TenantHeader({ slug, name, logoSrc, showPoweredBy, crumbs = [] }: TenantHeaderProps) {
-  const t = getTranslator();
-  const lang = getLang();
-  const signedIn = hasSessionCookie();
+  const t = await getTranslator();
+  const lang = await getLang();
+  const signedIn = await hasSessionCookie();
   const cartCount = await getCartItemCount();
   const home = `/${slug}`;
   let offersOn = false; let auctionsOn = false; let groupLotsOn = false; let messagesOn = false;
@@ -76,7 +76,7 @@ export async function TenantHeader({ slug, name, logoSrc, showPoweredBy, crumbs 
           {auctionsOn && signedIn && <Link href={`${home}/auctions/bids`} className="kv-header__link" data-kv-nav="my-bids">{t.t('nav.myBids')}</Link>}
           {groupLotsOn && <Link href={`${home}/search?saleType=group_lot`} className="kv-header__link" data-kv-nav="group-lots">{t.t('nav.groupLots')}</Link>}
           {/* PC-56 STORE-6b · B8: THIS organisation's unsent drafts on this phone — read by the phone, never by the server */}
-          <DraftsChip slug={slug} href={`${home}/sync`} labels={chipLabels()} lang={lang} />
+          <DraftsChip slug={slug} href={`${home}/sync`} labels={await chipLabels()} lang={lang} />
           {/* PC-56 STORE-2b · D3: THIS store's cart (/<slug>/cart), under this header */}
           <Link href={`${home}/cart`} className="kv-header__cart" aria-label={cartCount > 0 ? t.t('nav.cartCount', { count: cartCount }) : t.t('nav.cart')}>
             {t.t('nav.cart')}{cartCount > 0 && <span className="kv-header__badge" aria-hidden="true">{cartCount}</span>}

@@ -11,8 +11,8 @@ import { TrustScreen } from '../../../components/sweep/TrustScreen';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('sweep.trust.title'), description: t.t('sweep.trust.lead') };
 }
 

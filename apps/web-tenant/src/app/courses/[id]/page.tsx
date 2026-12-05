@@ -31,8 +31,8 @@ import { lessonCompletionText, lessonHref, lessonStatusKey, outlineHref } from '
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('courses.detailTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('courses.detailTitle'), robots: { index: false, follow: false } };
 }
 
 const durationText = (secs: number | null | undefined): string | null => {
@@ -45,8 +45,8 @@ export default async function CourseDetailPage(props: { params: Promise<{ id: st
   const params = await props.params;
   const href = `/courses/${encodeURIComponent(params.id)}`;
   await requireSession(href);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let course: (Course & { lessons?: CourseLesson[] }) | null = null;
   let acts: CourseActs | null = null;

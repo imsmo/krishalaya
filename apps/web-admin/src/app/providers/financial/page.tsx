@@ -22,7 +22,7 @@ export function generateMetadata(): Metadata {
 const HEALTH_TONE: Record<string, StatusTone> = { active: 'success', degraded: 'danger', disabled: 'neutral' };
 
 export default async function FinancialPartnersPage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let rows: ProviderHealthRow[] = []; let notice: string | undefined;

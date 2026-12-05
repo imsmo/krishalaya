@@ -31,8 +31,8 @@ import type { PayoutBatchReview } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('po.reviewTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('po.reviewTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function PayoutBatchPage(
@@ -44,9 +44,9 @@ export default async function PayoutBatchPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(`/payouts/batches/${params.id}`);
-  const t = getTranslator();
-  const lang = getLang();
-  const canApprove = tenantHasPerm('payout.approve');
+  const t = await getTranslator();
+  const lang = await getLang();
+  const canApprove = await tenantHasPerm('payout.approve');
 
   let review: PayoutBatchReview | null = null;
   try {

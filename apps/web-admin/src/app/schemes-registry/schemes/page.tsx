@@ -27,7 +27,7 @@ export default async function SchemesPage(
   props: { searchParams: Promise<{ cursor?: string; authorityId?: string; categoryId?: string; active?: string; ok?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const authorityId = searchParams.authorityId?.trim() || undefined;
   const categoryId = searchParams.categoryId?.trim() || undefined;

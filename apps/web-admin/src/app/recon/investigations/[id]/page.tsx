@@ -28,7 +28,7 @@ export default async function InvestigationDetailPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let inv: Investigation | undefined; let notice: string | undefined;

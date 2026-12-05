@@ -25,8 +25,8 @@ import type { UserProfile, KycDocument, KycDocType } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('kyc.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('kyc.title'), robots: { index: false, follow: false } };
 }
 
 const ERR = new Set(['email', 'dob', 'gender', 'language', 'empty', 'profile', 'doctype', 'docmedia', 'docno', 'submit']);
@@ -34,7 +34,7 @@ const ERR = new Set(['email', 'dob', 'gender', 'language', 'empty', 'profile', '
 export default async function KycPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/kyc/me');
-  const t = getTranslator();
+  const t = await getTranslator();
 
   let me: UserProfile | null = null;
   try { me = await tenantClient().auth.me(); } catch { me = null; }

@@ -7,8 +7,8 @@
 import { getTranslator } from '../../lib/i18n';
 import { PLATFORM_BRAND } from '../../features/branding/brand-theme';
 
-export default function ShellLayout({ children }: { children: React.ReactNode }) {
-  const t = getTranslator();
+export default async function ShellLayout({ children }: { children: React.ReactNode }) {
+  const t = await getTranslator();
   const store = PLATFORM_BRAND.platformStoreName;
   return (
     <>

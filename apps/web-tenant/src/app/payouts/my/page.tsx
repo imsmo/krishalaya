@@ -21,8 +21,8 @@ import type { PayoutSummary, BankAccount } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('payouts.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('payouts.title'), robots: { index: false, follow: false } };
 }
 
 const ERR = new Set(['amount', 'account', 'payout', 'bank_upi', 'bank_failed', 'bank_unverified']);   // + FOLLOW-1a: the ₹1 gate
@@ -33,8 +33,8 @@ export default async function PayoutsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/payouts/my');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let payouts: PayoutSummary[] = []; let nextCursor: string | null = null; let payoutsFailed = false;
   let accounts: BankAccount[] = []; let accountsFailed = false;

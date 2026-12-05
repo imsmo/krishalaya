@@ -44,7 +44,7 @@ export default async function CropMappingPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let view: MapView | null = null; let notice: string | undefined;

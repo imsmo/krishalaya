@@ -37,8 +37,8 @@ import { parkVehicleAction, registerVehicleAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('fleet.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('fleet.title'), robots: { index: false, follow: false } };
 }
 
 export default async function VehiclesPage(
@@ -48,8 +48,8 @@ export default async function VehiclesPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/logistics/vehicles');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const activeOnly = searchParams.active === '1';
 
   let page: FleetRegisterPage | null = null;

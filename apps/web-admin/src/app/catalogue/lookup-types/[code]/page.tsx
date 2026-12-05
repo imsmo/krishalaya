@@ -28,7 +28,7 @@ export default async function LookupTypeDetailPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const active = searchParams.active === 'true' ? 'true' : searchParams.active === 'false' ? 'false' : undefined;
 

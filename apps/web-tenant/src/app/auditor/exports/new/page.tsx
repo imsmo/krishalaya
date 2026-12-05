@@ -22,15 +22,15 @@ import {
 import { enqueueAuditorExportAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('auditor.chain.confirmTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('auditor.chain.confirmTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function NewAuditorExportPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   if (!env.featureAuditor) notFound();
   await requireSession(NEW_EXPORT_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = mutateStep(searchParams.step);
   const dataset = isDataset(searchParams.dataset) ? searchParams.dataset : null;
   const section = isSection(searchParams.section) ? searchParams.section : undefined;

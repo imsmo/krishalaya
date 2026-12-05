@@ -41,7 +41,7 @@ function defaultWindow(): { from: string; to: string } {
 
 export default async function SupportExportsPage(props: { searchParams: Promise<{ error?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const win = defaultWindow();
   const errKey = searchParams.error?.startsWith('sexp_') ? searchParams.error.slice(5) : searchParams.error;

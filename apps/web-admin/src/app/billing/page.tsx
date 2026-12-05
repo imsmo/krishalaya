@@ -22,7 +22,7 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export default async function BillingPage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let data: RevenueOverview | undefined; let notice: string | undefined;

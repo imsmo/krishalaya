@@ -33,8 +33,8 @@ import {
 } from '../../features/auditor/realm';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('auditor.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('auditor.title'), robots: { index: false, follow: false } };
 }
 
 type SP = { action?: string; entityType?: string; entityId?: string; actorUserId?: string; from?: string; to?: string; cursor?: string; entry?: string; reveal?: string; error?: string; ofrom?: string; oto?: string };
@@ -43,8 +43,8 @@ export default async function AuditorPage(props: { searchParams: Promise<SP> }) 
   const searchParams = await props.searchParams;
   if (!env.featureAuditor) notFound();
   await requireSession('/auditor');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   // ---- W200: the overview (auditor scope — ledger.read) ----
   const ow = windowFilters({ from: searchParams.ofrom, to: searchParams.oto });
@@ -69,7 +69,7 @@ export default async function AuditorPage(props: { searchParams: Promise<SP> }) 
   if (selected) {
     try { entry = await tenantClient().audit.get(selected, undefined, { revealGrant: grant }); } catch { detailFailed = true; }
   }
-  const canReveal = tenantHasPerm('member.pii.reveal');
+  const canReveal = await tenantHasPerm('member.pii.reveal');
   const qp = new URLSearchParams();
   for (const [k, v] of Object.entries(form)) if (v) qp.set(k, v);
   const nextHref = nextCursor ? `/auditor?${new URLSearchParams({ ...Object.fromEntries(qp), cursor: nextCursor }).toString()}` : null;

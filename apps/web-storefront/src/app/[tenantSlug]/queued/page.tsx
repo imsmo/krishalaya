@@ -5,8 +5,8 @@ import { getTranslator } from '../../../lib/i18n';
 import { QueuedActionsScreen } from '../../../components/offline/QueuedActionsScreen';
 import { tenantChrome } from '../../../features/store4a/account';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('store6.queued.title'), robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('store6.queued.title'), robots: { index: false } };
 }
 
 export default async function Page(props: { params: Promise<{ tenantSlug: string }> }) {

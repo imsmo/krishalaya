@@ -24,8 +24,8 @@ import {
 import { createLotAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('gl.newTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('gl.newTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function NewGroupLotPage(
@@ -33,8 +33,8 @@ export default async function NewGroupLotPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(NEW_LOT_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string) => formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = carried(FORM_KEYS, (k) => searchParams[k]);

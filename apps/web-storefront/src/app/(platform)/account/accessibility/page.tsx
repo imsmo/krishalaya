@@ -9,11 +9,11 @@ import { PLATFORM_CHROME } from '../../../../features/store4a/account';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('store5a.a11y.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('store5a.a11y.title'), robots: { index: false, follow: false } };
 }
 
 export default async function Page(props: { searchParams: Promise<SP> }) {
   const searchParams = await props.searchParams;
-  return AccessibilityScreen({ chrome: PLATFORM_CHROME, searchParams });
+  return await AccessibilityScreen({ chrome: PLATFORM_CHROME, searchParams });
 }

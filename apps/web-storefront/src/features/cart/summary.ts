@@ -7,7 +7,7 @@ import { serverClient } from '../../lib/api-client';
 import { hasSessionCookie } from '../../lib/auth';
 
 export async function getCartItemCount(): Promise<number> {
-  if (!hasSessionCookie()) return 0;
+  if (!await hasSessionCookie()) return 0;
   try {
     const cart = await serverClient().cart.get();
     return cart.items.length;

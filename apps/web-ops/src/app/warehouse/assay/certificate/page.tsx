@@ -13,8 +13,8 @@ import { chain2State } from '../../../../features/ops2/refusals';
 import { chain2bBack, parseId } from '../../../../features/ops2/receipts';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops2.assayRecord.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops2.assayRecord.title'), robots: { index: false, follow: false } };
 }
 
 export default async function AssayRecordPage(
@@ -22,7 +22,7 @@ export default async function AssayRecordPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/warehouse/assay/certificate');
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const bookingId = parseId(searchParams?.booking); const assayId = parseId(searchParams?.assay);
   const exp = chain2State('assay_export', searchParams);
   if (exp) return <Ops2Chain t={t} chain="assay_export" state={exp} back={chain2bBack('assay_export', { booking: bookingId, assay: assayId })} />;

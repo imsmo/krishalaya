@@ -59,10 +59,10 @@ export default async function MigrationDetailPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const arrow = rangeArrow(getAdminDir());
-  const me = adminUserId();
+  const me = await adminUserId();
 
   let j: Job | null = null; let notice: string | undefined;
   try {

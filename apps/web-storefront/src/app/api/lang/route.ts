@@ -30,7 +30,7 @@ export async function POST(req: Request): Promise<NextResponse> {
   const fromRaw = String(form.get('from') ?? '/');
   const from = fromRaw.startsWith('/') && !fromRaw.startsWith('//') ? fromRaw : '/';   // same-origin only (no open redirect)
 
-  const decision = langRouteDecision({ lang, signedIn: !!getSessionToken() });
+  const decision = langRouteDecision({ lang, signedIn: !!await getSessionToken() });
   if (decision.patchAccount) {
     try { await serverClient().users.updateMe({ languageCode: lang }); }
     catch (e) { console.warn(`[lang] the account language was not updated (the site switched anyway): ${e instanceof Error ? e.message : String(e)}`); }

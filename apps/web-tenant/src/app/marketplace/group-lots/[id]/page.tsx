@@ -31,8 +31,8 @@ import {
 } from '../../../../features/group-lots/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('gl.detailTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('gl.detailTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function GroupLotDetailPage(
@@ -42,8 +42,8 @@ export default async function GroupLotDetailPage(
   const params = await props.params;
   const self = lotHref(params.id);
   await requireSession(self);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null | undefined) => moneyText(m ?? '0', 'INR', lang);
   const n = (v: number) => formatNumber(v, lang);
   const when = (iso: string) => formatDate(iso, lang, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });

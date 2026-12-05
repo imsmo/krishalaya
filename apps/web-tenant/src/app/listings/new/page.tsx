@@ -25,8 +25,8 @@ import type { ProductCard, FairPriceGuide, RosterMember } from '@krishalaya/sdk-
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('listingNew.title'), robots: { index: false, follow: false } };
 }
 
@@ -37,10 +37,10 @@ const many = (sp: SP, k: string): string[] => { const v = sp[k]; return Array.is
 export default async function NewListingPage(props: { searchParams: Promise<SP> }) {
   const searchParams = await props.searchParams;
   await requireSession('/listings/new');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const q = one(searchParams, 'q').trim();
-  const isStaff = tenantHasPerm('listing.moderate');
+  const isStaff = await tenantHasPerm('listing.moderate');
 
   let products: ProductCard[] = []; let loadFailed = false;
   try { products = (await tenantClient().catalogue.browseProducts({ q: q || undefined, limit: 50 })).items; }

@@ -24,15 +24,15 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('bc.receipt.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('bc.receipt.title'), robots: { index: false, follow: false } };
 }
 
 export default async function BroadcastReceiptPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   await requireSession(broadcastHref(params.id));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   let v: BroadcastView | null = null; let state: string = 'data';
   try { v = await tenantClient().notifications.broadcast(params.id); }
   catch (e) { const err = e instanceof SdkError ? e : null; state = transportState(err?.code, err?.status); }

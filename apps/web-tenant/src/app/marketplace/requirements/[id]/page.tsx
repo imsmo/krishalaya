@@ -30,8 +30,8 @@ import {
 import { openDraftAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('rq.detailTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('rq.detailTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function RequirementDetailPage(
@@ -41,8 +41,8 @@ export default async function RequirementDetailPage(
   const params = await props.params;
   const self = reqHref(params.id);
   await requireSession(self);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const n = (v: number) => formatNumber(v, lang);
   const money = (m: string | null | undefined) => moneyText(m ?? '0', 'INR', lang);
   const when = (iso: string) => formatDate(iso, lang, { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });

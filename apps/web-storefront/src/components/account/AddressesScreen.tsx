@@ -27,7 +27,8 @@ const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 export async function AddressesScreen({ chrome, searchParams }: { chrome: AccountChrome; searchParams: SP }) {
   await requireSession(accountHref(chrome, 'addresses'));
-  const t = getTranslator();
+  const t = await getTranslator();
+  const lang = await getLang();
   const api = serverClient(chrome.kind === 'tenant' ? chrome.slug : undefined);
   let rows: Address[] = []; let failed = false;
   try { rows = await api.addresses.list(); } catch { failed = true; }
@@ -116,7 +117,7 @@ export async function AddressesScreen({ chrome, searchParams }: { chrome: Accoun
                 {c.isDefault && <span className="kv-badge" data-kv-default>{t.t('account.default')}</span>}{' '}
                 <strong>{c.lines}</strong>{c.countryCode ? <> · <span data-kv-country>{c.countryCode}</span></> : null}
               </p>
-              {(c.receiver || c.phoneMasked) && <p className="kv-detail__muted" data-kv-receiver={c.id}>{t.t('store4a.addresses.receiving', { who: [c.receiver, c.phoneMasked && ltrText(c.phoneMasked, getLang())].filter(Boolean).join(' · ') })}</p>}
+              {(c.receiver || c.phoneMasked) && <p className="kv-detail__muted" data-kv-receiver={c.id}>{t.t('store4a.addresses.receiving', { who: [c.receiver, c.phoneMasked && ltrText(c.phoneMasked, lang)].filter(Boolean).join(' · ') })}</p>}
               {c.deliveryNote && <p className="kv-detail__muted" data-kv-note={c.id}>{t.t('store4a.addresses.note', { note: c.deliveryNote })}</p>}
               <div className="kv-cart__actions">
                 <Link href={accountHref(chrome, { edit: c.id })} className="kv-btn--link" data-kv-edit={c.id}>{t.t('store4a.addresses.edit')}</Link>

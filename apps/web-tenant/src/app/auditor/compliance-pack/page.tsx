@@ -26,16 +26,16 @@ import {
 } from '../../../features/auditor/realm';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('auditor.pack.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('auditor.pack.title'), robots: { index: false, follow: false } };
 }
 
 export default async function CompliancePackPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   if (!env.featureAuditor) notFound();
   await requireSession(PACK_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const f = windowFilters(searchParams);
   let p: AuditorCompliancePack | null = null; let state: RealmState | null = null; let wcode: unknown = null;
   try { p = await tenantClient().auditor.compliancePack({ from: f.from, to: f.to }); }

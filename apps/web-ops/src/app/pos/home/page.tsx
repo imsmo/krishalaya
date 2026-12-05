@@ -12,14 +12,14 @@ import { POS, parseId } from '../../../features/ops3/counter';
 import { loadCounter } from '../../../features/ops3/counter-load';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('ops3.pos.home.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('ops3.pos.home.title'), robots: { index: false, follow: false } }; }
 
 export default async function PosHomePage(
   props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }
 ) {
   const searchParams = await props.searchParams;
   await requireSession(POS.home);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const ctx = await loadCounter(parseId(searchParams?.mcc));
   let rows: DairyDaySummaryRow[] | null = null;
   if (ctx.centre && ctx.today) { try { rows = await opsClient().dairy.mccDaySummary(ctx.centre.id, ctx.today); } catch { rows = null; } }

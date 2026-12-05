@@ -38,7 +38,7 @@ import { C, reset, ROW, SLUG, SELLER_UUID, OID } from './store3a-fixtures';
 import { ORDER_STATUS_LIST } from '../features/store3a/order-status';
 import { store3aRefusalKeys } from '../features/store3a/refusals';
 
-const page = async (sp: Record<string, string> = {}) => renderToStaticMarkup(await TenantOrdersPage({ params: Promise.resolve({ tenantSlug: SLUG }), searchParams: Promise.resolve(sp) }));
+const page = async (sp: Record<string, string> = {}) => await renderToStaticMarkup(await TenantOrdersPage({ params: Promise.resolve({ tenantSlug: SLUG }), searchParams: Promise.resolve(sp) }));
 beforeEach(() => { reset(); });
 const CATS: Record<string, Record<string, string>> = { en, hi, gu };
 
@@ -122,7 +122,7 @@ describe('STORE-3a · the platform /orders is a door (founder D3)', () => {
   });
   it('the session\'s store unreadable → said, with a Retry (a reload of the door)', async () => {
     C.doorFails = true;
-    const h = renderToStaticMarkup(await PlatformOrdersDoor({ searchParams: Promise.resolve({}) }));
+    const h = await renderToStaticMarkup(await PlatformOrdersDoor({ searchParams: Promise.resolve({}) }));
     expect(h).toContain('data-kv-state="error"');
     expect(h).toContain('href="/orders" class="kv-btn" data-kv-retry="reload"');
   });

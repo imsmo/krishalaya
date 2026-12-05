@@ -8,8 +8,8 @@ import { getTranslator } from '../../lib/i18n';
 import { mailtoHref } from '../../features/sweep/facts';
 import type { FactBlock, FactInline } from '../../features/legal/tokens';
 
-function Inlines({ nodes, inLink = false }: { nodes: FactInline[]; inLink?: boolean }) {
-  const t = getTranslator();
+async function Inlines({ nodes, inLink = false }: { nodes: FactInline[]; inLink?: boolean }) {
+  const t = await getTranslator();
   return (
     <>
       {nodes.map((n, i) => {

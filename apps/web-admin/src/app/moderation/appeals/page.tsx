@@ -37,7 +37,7 @@ export default async function AppealsQueuePage(
   props: { searchParams: Promise<{ status?: string; cursor?: string; empty?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const status = statusTab(searchParams.status);
 

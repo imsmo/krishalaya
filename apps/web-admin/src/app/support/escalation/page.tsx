@@ -56,7 +56,7 @@ export default async function SupportPolicyPage(
   props: { searchParams: Promise<{ ok?: string; error?: string; at?: string; why?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let bundle: PolicyBundle | null = null; let notice: string | undefined;

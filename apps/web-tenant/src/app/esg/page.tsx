@@ -26,15 +26,15 @@ import {
 } from '../../features/esg/esg';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('esg.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('esg.title'), robots: { index: false, follow: false } };
 }
 
 export default async function EsgDashboardPage() {
   if (!env.featureEsg) notFound();
   await requireSession(ESG_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const fmt = (n: number) => formatNumber(n, lang);
   // An instant from the API is shown in the COOPERATIVE'S zone (F-17), never the server's or the browser's.
   const inZone = (iso: string | null, zone: string) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone }) : '');

@@ -47,8 +47,8 @@ import { DAIRY_NAV, dairyNavLabelKey, dairyUnbuiltCount } from '../../../feature
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dairy.quality.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dairy.quality.title'), robots: { index: false, follow: false } };
 }
 
 const TONE: Record<'ok' | 'bad' | 'muted', string> = {
@@ -58,8 +58,8 @@ const TONE: Record<'ok' | 'bad' | 'muted', string> = {
 export default async function DairyQualityPage(props: { searchParams: Promise<{ day?: string; cycle?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/dairy/quality');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const day = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.day ?? '') ? searchParams.day : undefined;
   const cycle = ['daily', 'weekly', 'fortnightly', 'monthly'].includes(searchParams.cycle ?? '')
     ? (searchParams.cycle as 'daily' | 'weekly' | 'fortnightly' | 'monthly') : undefined;

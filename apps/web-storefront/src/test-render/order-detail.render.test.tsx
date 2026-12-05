@@ -38,7 +38,7 @@ import { text } from './store1b-harness';
 import { C, reset, DETAIL, SLUG, SELLER_UUID, OID } from './store3a-fixtures';
 import { store3aRefusalKeys } from '../features/store3a/refusals';
 
-const page = async (id: string, sp: Record<string, string> = {}) => renderToStaticMarkup(await TenantOrderPage({ params: Promise.resolve({ tenantSlug: SLUG, id }), searchParams: Promise.resolve(sp) }));
+const page = async (id: string, sp: Record<string, string> = {}) => await renderToStaticMarkup(await TenantOrderPage({ params: Promise.resolve({ tenantSlug: SLUG, id }), searchParams: Promise.resolve(sp) }));
 const form = (o: Record<string, string>) => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
 beforeEach(() => { reset(); });
 
@@ -201,12 +201,12 @@ describe('STORE-3b · C4 the order page of an OFFER order', () => {
   const OFFER_ID = '0211c000-0000-7000-8000-000000000004';
   it('"from your offer" links the thread under this store; the regime is printed; a direct order shows neither', async () => {
     C.orders[OID.cod] = DETAIL(OID.cod, { source: 'offer', offerId: OFFER_ID, deliveryFeeMinor: '0', platformFeeMinor: '0', totalMinor: '6150000' });
-    let h = renderToStaticMarkup(await TenantOrderPage({ params: Promise.resolve({ tenantSlug: SLUG, id: OID.cod }), searchParams: Promise.resolve({}) }));
+    let h = await renderToStaticMarkup(await TenantOrderPage({ params: Promise.resolve({ tenantSlug: SLUG, id: OID.cod }), searchParams: Promise.resolve({}) }));
     expect(h).toContain(`data-kv-offer-link="${OFFER_ID}" href="/${SLUG}/offers/${OFFER_ID}"`);
     expect(h).toContain('data-kv-regime="offer"');
     expect(text(h)).toContain(en['store3b.regime']);
     C.orders[OID.cod] = DETAIL(OID.cod);
-    h = renderToStaticMarkup(await TenantOrderPage({ params: Promise.resolve({ tenantSlug: SLUG, id: OID.cod }), searchParams: Promise.resolve({}) }));
+    h = await renderToStaticMarkup(await TenantOrderPage({ params: Promise.resolve({ tenantSlug: SLUG, id: OID.cod }), searchParams: Promise.resolve({}) }));
     expect(h).not.toContain('data-kv-regime="offer"');
   });
 });

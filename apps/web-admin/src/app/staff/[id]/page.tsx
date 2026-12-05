@@ -69,9 +69,9 @@ export default async function OperatorPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
-  const me = adminUserId();
+  const me = await adminUserId();
   const nowMs = Date.now();
 
   let o: Operator | null = null; let notice: string | undefined;

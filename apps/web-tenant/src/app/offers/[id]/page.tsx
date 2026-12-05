@@ -18,8 +18,8 @@ import type { ListingOffer } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('offerDetail.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('offerDetail.title'), robots: { index: false, follow: false } };
 }
 
 const ERR = new Set(['accept', 'counter', 'reject', 'price', 'illegal']);
@@ -31,8 +31,8 @@ export default async function OfferDetailPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(`/offers/${params.id}`);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let offer: ListingOffer;
   try { offer = await tenantClient().offers.get(params.id); }

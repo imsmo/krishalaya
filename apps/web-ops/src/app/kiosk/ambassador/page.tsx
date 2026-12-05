@@ -12,13 +12,13 @@ import { KioskEarningsView, type KioskEarningView } from '../../../components/op
 import { KIOSK_EARNINGS, kioskReadState } from '../../../features/ops1/kiosk';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops1.kiosk.earnings.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops1.kiosk.earnings.title'), robots: { index: false, follow: false } };
 }
 
 export default async function KioskEarningsPage() {
   await requireSession(KIOSK_EARNINGS);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   let rows: KioskEarningView[] = []; let result: 'ok' | { status: number; code?: string } | 'failed' = 'ok';
   try { rows = (await opsClient().ambassadors.myEarnings({ limit: 100 })).items as KioskEarningView[]; }
   catch (e) { result = e instanceof SdkError ? { status: e.status, code: e.code } : 'failed'; }

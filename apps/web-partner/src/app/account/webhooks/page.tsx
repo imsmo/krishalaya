@@ -21,14 +21,14 @@ import { failureOf } from '../../../features/partner1/dashboard';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner1.hooks.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner1.hooks.title'), robots: { index: false, follow: false } };
 }
 
 export default async function WebhooksPage(props: { searchParams?: Promise<SP> }) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const form = chainState('hooks_form', searchParams);
   if (form) return <ChainNotice t={t} chain="hooks_form" state={form} />;
   const act = chainState('hooks_act', searchParams);

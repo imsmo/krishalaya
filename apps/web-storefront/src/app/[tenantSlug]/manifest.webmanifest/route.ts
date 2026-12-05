@@ -21,8 +21,8 @@ export async function GET(req: Request, props: { params: Promise<{ tenantSlug: s
   let b: TenantBranding | null = null;
   try { b = await publicClient(slug).lookups.tenantBranding(); } catch { b = null; }
   if (!b) return new Response(null, { status: 404 });
-  const t = getTranslator();
-  const l = getLanguageDef();
+  const t = await getTranslator();
+  const l = await getLanguageDef();
   const onOwnHost = req.headers.get(TENANT_SLUG_HEADER) === slug;
   const m = tenantManifest(b, slug, onOwnHost ? '/' : `/${slug}`, env.publicApiUrl, t.t('store6.manifest.description', { tenant: b.brand?.displayName || b.displayName }),
     { lang: l.code, dir: l.dir === 'rtl' ? 'rtl' : 'ltr' });

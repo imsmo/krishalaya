@@ -30,7 +30,7 @@ export function generateMetadata(): Metadata {
 }
 
 export default async function ConsentPurposesPage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let rows: PurposeRow[] = []; let languages: string[] = []; let notice: string | undefined;

@@ -16,8 +16,8 @@ import { claimsQuery, listState, surveyStage, type InsurerFailure } from '../../
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner3.surveys.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner3.surveys.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InsurerSurveysPage(
@@ -25,7 +25,7 @@ export default async function InsurerSurveysPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await insurerGate();
   const act = chain3State('surveys_act', searchParams);
   if (act) return <InsurerClaimsChain t={t} chain="surveys_act" state={act} />;

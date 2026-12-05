@@ -18,8 +18,8 @@ const GRIEVANCE_LABEL: Record<string, { label: string; setKey?: string }> = {
   ack: { label: 'sweep.fact.ack', setKey: 'sweep.fact.ackSet' }, resolve: { label: 'sweep.fact.resolve', setKey: 'sweep.fact.resolveSet' },
 };
 
-export function TrustScreen({ facts }: { facts: LoadResult<PlatformFacts> }) {
-  const t = getTranslator();
+export async function TrustScreen({ facts }: { facts: LoadResult<PlatformFacts> }) {
+  const t = await getTranslator();
   const params = { minutes: String(ZERO_SUM_EVERY_MINUTES), hours: String(QUALITY_WINDOW_HOURS) };
   return (
     <article className="kv-prose" data-kv-trust="">

@@ -15,8 +15,8 @@ import { IOT, iotState } from '../../../features/ops4/iot';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops4.iot.health.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops4.iot.health.title'), robots: { index: false, follow: false } };
 }
 
 export default async function IotHealthPage(
@@ -24,7 +24,7 @@ export default async function IotHealthPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(IOT.health);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const act = chain4State('device_act', searchParams);
   if (act) return <Ops4Chain t={t} chain="device_act" state={act} page={IOT.health} />;
   let status: 'ok' | number | 'failed' = 'ok';

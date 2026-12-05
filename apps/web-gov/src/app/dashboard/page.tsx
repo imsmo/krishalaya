@@ -21,8 +21,8 @@ import { chain6For, chain6State } from '../../features/gov6/refusals';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('gov1.dash.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('gov1.dash.title'), robots: { index: false, follow: false } };
 }
 
 export default async function DashboardPage(
@@ -30,7 +30,7 @@ export default async function DashboardPage(
 ) {
   const searchParams = await props.searchParams;
   const me = await requireGov('/dashboard');
-  const t = getTranslator();
+  const t = await getTranslator();
   const chain = dashChain(searchParams);
   const act = chain ? chain1State(chain, searchParams) : null;
   if (chain && act) return <Gov1Chain t={t} chain={chain} state={act} />;
@@ -42,5 +42,5 @@ export default async function DashboardPage(
   let errorStatus: number | null = null;
   try { overview = await govClient().gov.overview(); }
   catch (e) { errorStatus = e instanceof SdkError ? e.status : 500; }
-  return <DashboardView t={t} state={dashState(overview, errorStatus)} me={me} overview={overview} lang={getLang()} />;
+  return <DashboardView t={t} state={dashState(overview, errorStatus)} me={me} overview={overview} lang={await getLang()} />;
 }

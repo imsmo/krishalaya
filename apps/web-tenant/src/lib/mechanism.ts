@@ -4,23 +4,23 @@
 // (`parseThemePreference`/`isSeniorOn`) — this file's only job is the Next.js-specific `cookies()` read, same
 // separation `getLang()`/`resolveLanguage()` already has.
 import 'server-only';
-import { cookies, type UnsafeUnwrappedCookies } from 'next/headers';
+import { cookies } from 'next/headers';
 import { parseThemePreference, isSeniorOn, resolveThemeHtmlAttrs, type ThemePreference, type ThemeHtmlAttrs } from '@krishalaya/ui';
 
 export const THEME_COOKIE = 'kvt_theme';
 export const SENIOR_COOKIE = 'kvt_senior';
 
 /** The active theme preference for this request (cookie → 'system' default — never trust the raw value). */
-export function getThemePreference(): ThemePreference {
-  return parseThemePreference((cookies() as unknown as UnsafeUnwrappedCookies).get(THEME_COOKIE)?.value);
+export async function getThemePreference(): Promise<ThemePreference> {
+  return parseThemePreference((await cookies()).get(THEME_COOKIE)?.value);
 }
 
 /** The exact `<html>` attrs to render for the active theme preference — SSR-safe, computed server-side. */
-export function getThemeHtmlAttrs(): ThemeHtmlAttrs {
-  return resolveThemeHtmlAttrs(getThemePreference());
+export async function getThemeHtmlAttrs(): Promise<ThemeHtmlAttrs> {
+  return resolveThemeHtmlAttrs(await getThemePreference());
 }
 
 /** Whether senior mode is on for this request (cookie → OFF default — fail-closed). */
-export function getSeniorMode(): boolean {
-  return isSeniorOn((cookies() as unknown as UnsafeUnwrappedCookies).get(SENIOR_COOKIE)?.value);
+export async function getSeniorMode(): Promise<boolean> {
+  return isSeniorOn((await cookies()).get(SENIOR_COOKIE)?.value);
 }

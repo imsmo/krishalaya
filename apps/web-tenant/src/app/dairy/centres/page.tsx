@@ -43,8 +43,8 @@ import { assignOperatorAction, moveMembershipAction, releaseOperatorAction, setS
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dairy.centres.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dairy.centres.title'), robots: { index: false, follow: false } };
 }
 
 const TONE: Record<'ok' | 'bad' | 'warn' | 'muted', string> = {
@@ -58,8 +58,8 @@ export default async function DairyCentresPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(CENTRES_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const includeInactive = searchParams.includeInactive === '1';
 
   let view: DairyCentresConsole | null = null;
@@ -323,7 +323,7 @@ export default async function DairyCentresPage(
  * one write with the maker-checker step on only one of them — and the one without it decides who is answerable for a
  * village's milk. So the board points at the chain and the form is gone.
  */
-function AddCentreLink({ t }: { t: ReturnType<typeof getTranslator> }) {
+function AddCentreLink({ t }: { t: Awaited<ReturnType<typeof getTranslator>> }) {
   return (
     <p><Link href={CENTRE_NEW_HREF} className="kv-btn">{t.t('dairy.centres.add.submit')}</Link></p>
   );

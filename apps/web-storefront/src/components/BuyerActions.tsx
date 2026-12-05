@@ -24,11 +24,11 @@ const OFFERABLE = new Set(['direct', 'both']);
 // sits right above the field, named. Anonymous visitors are told a cart needs a sign-in to this store (no guest cart).
 // PC-56 STORE-3b · C2 ("Offer again" — a chain-form, DELTA vs the FM's "filter"): the offer form reads the old terms the buyer's offer list
 // links here with (`?qty=&price=`, shape-checked by features/store3b/offers.ts readOfferPrefill) as its first values; `#offer` is its anchor.
-export function BuyerActions({ listing, tenantSlug, offers = false, keptQty = null, refusal = null, signedIn = true, offerPrefill = null }: {
+export async function BuyerActions({ listing, tenantSlug, offers = false, keptQty = null, refusal = null, signedIn = true, offerPrefill = null }: {
   listing: PublicListingView; tenantSlug: string; offers?: boolean; keptQty?: string | null; refusal?: ReactNode; signedIn?: boolean;
   offerPrefill?: { qty: string | null; price: string | null } | null;
 }) {
-  const t = getTranslator();
+  const t = await getTranslator();
   const soldOut = listing.quantityAvailable <= 0;
   const purchasable = PURCHASABLE.has(listing.saleType) && !soldOut;
   const offerable = offers && OFFERABLE.has(listing.saleType) && !soldOut;

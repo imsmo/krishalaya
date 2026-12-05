@@ -14,7 +14,7 @@ import { SCREEN_REFUSALS, WA_HUB_HREF, transportState } from '../features/comms/
 export async function WhatsAppRefusalScreen({ screen, href, gu, instead }: {
   screen: 'conversation' | 'editor' | 'broadcast'; href: string; gu: string; instead: Array<{ href: string; key: string }>;
 }) {
-  const t = getTranslator();
+  const t = await getTranslator();
   let hub: WhatsAppHub | null = null; let state = 'data';
   try { hub = await tenantClient().notifications.whatsappHub(); }
   catch (e) { const err = e instanceof SdkError ? e : null; state = transportState(err?.code, err?.status); }

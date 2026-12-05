@@ -21,8 +21,8 @@ import { kccHref, type LenderFailure } from '../../../../features/partner4/figur
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner4.kcc.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner4.kcc.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LenderKccPage(
@@ -31,7 +31,7 @@ export default async function LenderKccPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await lenderGate();
   const self = kccHref(params.id);
   const form = chain4State('kcc_form', searchParams);

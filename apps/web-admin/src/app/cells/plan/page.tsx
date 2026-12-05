@@ -39,7 +39,7 @@ interface Plan {
 
 export default async function ScalePlanPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let p: Plan | null = null; let notice: string | undefined;

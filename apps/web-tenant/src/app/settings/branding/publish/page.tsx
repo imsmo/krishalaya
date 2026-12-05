@@ -19,15 +19,15 @@ import { BRANDING_HREF, BRAND_PUBLISH_HREF, brandProposalHref, brandRefusalKey, 
 import { proposePublishAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('br.pub.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('br.pub.title'), robots: { index: false, follow: false } };
 }
 
 export default async function PublishPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(BRAND_PUBLISH_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = mutateStep(searchParams.step);
   const kind = searchParams.kind === 'rollback' ? 'rollback' : 'publish';
   const version = Number(searchParams.version ?? 0) | 0;

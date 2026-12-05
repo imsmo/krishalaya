@@ -28,8 +28,8 @@ const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a
 
 export async function TraceExportScreen({ chrome, qrToken, searchParams }: { chrome: AccountChrome; qrToken: string; searchParams: SP }) {
   await requireSession(traceHref(chrome, qrToken, 'export'));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const api = serverClient(chrome.kind === 'tenant' ? chrome.slug : undefined);
   const jobId = one(searchParams.job);
   const failureRaw = one(searchParams.failure);

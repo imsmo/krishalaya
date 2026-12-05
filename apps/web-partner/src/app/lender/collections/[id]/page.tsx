@@ -15,8 +15,8 @@ import { collectionsCaseHref } from '../../../../features/partner5/figures';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner5.case.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner5.case.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LenderCollectionsCasePage(
@@ -25,7 +25,7 @@ export default async function LenderCollectionsCasePage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requirePartner();
-  const t = getTranslator();
+  const t = await getTranslator();
   await lenderGate();
   const form = chain5State('collections_form', searchParams);
   if (form) return <LenderChain5 t={t} chain="collections_form" state={form} back={collectionsCaseHref(params.id)} />;

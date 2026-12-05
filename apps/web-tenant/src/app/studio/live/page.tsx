@@ -14,8 +14,8 @@ import { DirArrow } from '../../../components/DirArrow'; // PC-56 RTL-1b-1: the 
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('channels.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('channels.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['channel']);
@@ -25,7 +25,7 @@ const PROVIDERS = ['youtube', 'vimeo', 'website', 'podcast', 'other'] as const;
 export default async function LiveStudioPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/studio/live');
-  const t = getTranslator();
+  const t = await getTranslator();
 
   let channels: EduChannel[] = []; let channelsFailed = false;
   try { channels = (await tenantClient().liveStudio.channels({ limit: 50 })).items; }

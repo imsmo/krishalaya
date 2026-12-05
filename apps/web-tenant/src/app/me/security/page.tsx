@@ -17,8 +17,8 @@ import { TwoFactorPanel } from './TwoFactorPanel';
 import { declareMyConflictAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swc.me.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swc.me.title'), robots: { index: false, follow: false } };
 }
 
 const PANEL_KEYS = ['swc.tfa.panel.off', 'swc.tfa.panel.disabled', 'swc.tfa.panel.enrol', 'swc.tfa.panel.scan', 'swc.tfa.panel.shownOnce', 'swc.tfa.panel.code',
@@ -28,7 +28,7 @@ const PANEL_KEYS = ['swc.tfa.panel.off', 'swc.tfa.panel.disabled', 'swc.tfa.pane
 export default async function MySecurityPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(ME_SECURITY_HREF);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   let tfa: TwoFactorState | null = null; let conflicts: ConflictDeclaration[] = []; let failed = false;
   try { [tfa, conflicts] = await Promise.all([tenantClient().meSecurity.twoFactor(), tenantClient().meSecurity.conflicts()]); }
   catch (e) { failed = !(e instanceof SdkError && e.status === 404); }

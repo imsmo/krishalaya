@@ -25,7 +25,7 @@ export default async function CatalogueTypesPage(
   props: { searchParams: Promise<{ cursor?: string; ok?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let rows: LookupTypeRow[] = []; let nextCursor: string | undefined; let notice: string | undefined;

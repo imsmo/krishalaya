@@ -17,8 +17,8 @@ import { bookingLifecycleAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('wh.detailTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('wh.detailTitle'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['confirm', 'store', 'cancel']);
@@ -30,8 +30,8 @@ export default async function BookingDetailPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(`/warehouse/${params.id}`);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const c = opsClient();
 
   let b: StorageBooking;

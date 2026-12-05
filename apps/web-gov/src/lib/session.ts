@@ -25,8 +25,8 @@ export type GovGate =
   | { kind: 'login' } | { kind: 'refresh' } | { kind: 'not_gov' } | { kind: 'off' } | { kind: 'unavailable' };
 
 export async function govGate(): Promise<GovGate> {
-  const token = getAccessToken();
-  const canRefresh = !!getRefreshToken();
+  const token = await getAccessToken();
+  const canRefresh = !!await getRefreshToken();
   const decision = gateDecision(token);
   if (decision === 'login') return canRefresh ? { kind: 'refresh' } : { kind: 'login' };
   if (decision === 'not_gov') return { kind: 'not_gov' };

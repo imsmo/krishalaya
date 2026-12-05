@@ -39,7 +39,7 @@ export default async function SettingsPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const prefix = (searchParams.prefix ?? '').trim() || undefined;
   const riskClass = ['ordinary', 'money_path', 'security'].includes(searchParams.riskClass ?? '')

@@ -65,8 +65,8 @@ import { ltrText } from '../../../../features/rtl/span';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('order.detailTitle'), robots: { index: false, follow: false } };
 }
 
@@ -77,8 +77,8 @@ export default async function TenantOrderPage(
   const params = await props.params;
   const slug = params.tenantSlug;
   await requireSession(orderHref(slug, params.id));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const api = serverClient(slug);
 
   let order: OrderDetail | null = null;

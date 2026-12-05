@@ -20,8 +20,8 @@ import { loadFormOptions } from '../../formOptions';
 import { editAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('amb.editTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('amb.editTitle'), robots: { index: false, follow: false } };
 }
 
 /** The profile as it stands → the form's values (stipend in rupees, clusters into the three slots). */
@@ -40,7 +40,7 @@ export default async function EditAmbassadorPage(
   const params = await props.params;
   const base = `${detailHref(params.id)}/edit`;
   await requireSession(base);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   if (!env.featureAmbassadors) {
     return <section><h1>{t.t('amb.editTitle')}</h1><div className="kv-card kv-card--notice" role="status"><strong>{t.t('amb.state.flaggedOff.title')}</strong><p>{t.t('amb.state.flaggedOff.body')}</p></div></section>;

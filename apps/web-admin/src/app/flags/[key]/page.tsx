@@ -31,7 +31,7 @@ export default async function FlagDetailPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const key = decodeURIComponent(params.key);
 

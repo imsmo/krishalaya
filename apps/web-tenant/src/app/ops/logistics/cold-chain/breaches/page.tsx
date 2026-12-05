@@ -22,15 +22,15 @@ import { AsOf } from '../../../../../components/AsOf';
 import { asOfLabels } from '../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.cold.breaches'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.cold.breaches'), robots: { index: false, follow: false } }; }
 
 export default async function BreachesPage(
   props: { searchParams: Promise<{ cursor?: string; hours?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
   await requireSession(BREACHES_HREF);
-  const t = getTranslator(); const lang = getLang();
-  const canManage = tenantHasPerm('logistics.manage');
+  const t = await getTranslator(); const lang = await getLang();
+  const canManage = await tenantHasPerm('logistics.manage');
   const hours = /^\d{1,5}$/.test(searchParams.hours ?? '') ? Number(searchParams.hours) : undefined;
   let p: ColdBreachPage | null = null; let state: string | null = null;
   try { p = await tenantClient().coldChain.breaches({ hours, cursor: searchParams.cursor, limit: 50 }); } catch (e) { state = swePageState(e instanceof SdkError ? e.status : undefined, true); }

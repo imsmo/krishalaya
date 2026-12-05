@@ -29,7 +29,7 @@ export default async function ReconAccountPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let acct: WalletAccount | undefined; let notice: string | undefined;

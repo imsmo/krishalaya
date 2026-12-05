@@ -16,9 +16,9 @@ import { orderStatusKey } from '../features/store3a/order-status';
 const ROLES = ['buyer', 'seller', 'system', 'moderator'] as const;
 export const when = (v: string, lang: string) => formatDate(v, lang, { dateStyle: 'medium', timeStyle: 'short' });
 
-export function OrderTimeline({ status, events = null }: { status: string; events?: ReadonlyArray<Pick<OrderTimelineEvent, 'toStatus' | 'actorRole' | 'at'>> | null }) {
-  const t = getTranslator();
-  const lang = getLang();
+export async function OrderTimeline({ status, events = null }: { status: string; events?: ReadonlyArray<Pick<OrderTimelineEvent, 'toStatus' | 'actorRole' | 'at'>> | null }) {
+  const t = await getTranslator();
+  const lang = await getLang();
   const model = orderTimeline(status);
 
   const hops = events && events.length > 0 ? (

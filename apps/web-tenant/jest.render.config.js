@@ -20,7 +20,11 @@
 // this substitution is sufficient for the intended proof, disclosed rather than silently done — a real
 // jsdom-backed harness remains ENGINEERING-OWED (flagged, not fixed here) for whenever this sandbox (or a
 // real CI runner with npm registry access) can install the package.
+// PC-56 ASYNC-1: server components that read the request are async now; react-dom 18 cannot render them, so the render tests use the
+// harness in tools/jest/async-server-components (header of its config.js says exactly what it does).
+const asyncServerComponents = require('../../tools/jest/async-server-components/config')(__dirname);
 module.exports = {
+  ...asyncServerComponents,
   preset: 'ts-jest',
   testEnvironment: 'node',
   rootDir: 'src',

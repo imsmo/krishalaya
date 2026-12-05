@@ -23,8 +23,8 @@ import type { TradeInvoiceRow, InvoiceMonthKpis } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('inv.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('inv.title'), robots: { index: false, follow: false } };
 }
 
 const ERR = new Set(['period', 'periodOpen', 'tooLarge', 'forbidden', 'generic']);
@@ -34,11 +34,11 @@ export default async function InvoicesPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/invoices');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const now = new Date();
   const period = isGstPeriod(searchParams.period) ? searchParams.period : undefined;
-  const canFinance = tenantHasPerm('report.view');
+  const canFinance = await tenantHasPerm('report.view');
 
   let rows: TradeInvoiceRow[] = [];
   let kpis: InvoiceMonthKpis | null = null;

@@ -28,8 +28,8 @@ import {
 import { DirArrow } from '../../../components/DirArrow'; // PC-56 RTL-1b-1: the arrow flips under dir="rtl"
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('gl.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('gl.title'), robots: { index: false, follow: false } };
 }
 const PAGE = 25;
 
@@ -38,8 +38,8 @@ export default async function GroupLotsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(GROUP_LOTS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const n = (v: number) => formatNumber(v, lang);
   const when = (iso: string) => formatDate(iso, lang, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
   const tab = isTab(searchParams.tab) ? searchParams.tab : 'all';

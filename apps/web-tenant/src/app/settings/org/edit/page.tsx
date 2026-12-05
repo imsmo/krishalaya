@@ -25,8 +25,8 @@ import { saveSettingAction } from '../actions';
 import { DirArrow } from '../../../../components/DirArrow'; // PC-56 RTL-1b-1: the arrow flips under dir="rtl"
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('os.form.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('os.form.title'), robots: { index: false, follow: false } };
 }
 
 export default async function EditSettingPage(
@@ -34,8 +34,8 @@ export default async function EditSettingPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(EDIT_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string | null | undefined) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' }) : '');
   const v = readCarried(searchParams, ['key', 'value', 'reason', 'error', 'route', 'proposal', 'history']);
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);

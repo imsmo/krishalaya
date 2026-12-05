@@ -16,8 +16,8 @@ import type { MembershipTier, UserMembership } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('members.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('members.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['tier', 'activated', 'deactivated', 'cancelled']);
@@ -28,8 +28,8 @@ export default async function MembersPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/members');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const status = isMembershipStatus(searchParams.status) ? searchParams.status : undefined;
 
   let roster: UserMembership[] = []; let nextCursor: string | null = null; let rosterFailed = false;

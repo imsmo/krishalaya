@@ -26,8 +26,8 @@ import { env } from '../../../../lib/env';
 import { COUPONS_HREF, MARKETPLACE_HREF, NEW_COUPON_HREF, NEW_PROMOTION_HREF, OFFERS_HREF, consoleState, couponPanelHref, couponStatusKey, cursorFrom, deleteHref, isUuid, moneyStateKey, outcomeKey, pageHref, usesKey } from '../../../../features/promos/offers';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('cpn.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('cpn.title'), robots: { index: false, follow: false } };
 }
 const PAGE = 25;
 
@@ -36,8 +36,8 @@ export default async function CouponsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(COUPONS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null) => moneyText(m ?? '0', 'INR', lang);
   const n = (v: number) => formatNumber(v, lang);
   const cursor = cursorFrom(searchParams.cursor);

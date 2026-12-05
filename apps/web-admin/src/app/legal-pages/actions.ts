@@ -43,7 +43,7 @@ function done(back: string, ok: string): never {
 
 /** Open the next version as a draft (prefilled from the live words by the page). Nothing on the storefront changes. */
 export async function createDraftAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back = backFor(formData);
   const slug = str(formData, 'slug');
   const built = buildCreateDraft(formData);
@@ -57,7 +57,7 @@ export async function createDraftAction(formData: FormData): Promise<void> {
 /** Save the open draft. Saving — even unchanged — names the caller as the draft's last editor ("adopting" a seeded
  *  draft), which is what lets a DIFFERENT operator publish it. */
 export async function saveDraftAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back = backFor(formData);
   const versionId = str(formData, 'versionId');
   if (!versionId) redirect(back);
@@ -72,7 +72,7 @@ export async function saveDraftAction(formData: FormData): Promise<void> {
 /** **THE ONLY ACTION HERE THE PUBLIC CAN SEE.** Elevated (hardware key + step-up), maker ≠ checker, and it archives the
  *  previously live version as `superseded`. */
 export async function publishAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back = backFor(formData);
   const versionId = str(formData, 'versionId');
   if (!versionId) redirect(back);
@@ -86,7 +86,7 @@ export async function publishAction(formData: FormData): Promise<void> {
 
 /** Archive a draft (manage) or the live version (publish — the storefront then shows "not published yet"). */
 export async function archiveAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back = backFor(formData);
   const versionId = str(formData, 'versionId');
   if (!versionId) redirect(back);

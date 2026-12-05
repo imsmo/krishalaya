@@ -22,8 +22,8 @@ import { AuditEntryCard } from '../../../../../people/ambassadors/AuditEntryCard
 import { deleteCouponAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('cpn.delete.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('cpn.delete.title'), robots: { index: false, follow: false } };
 }
 
 export default async function DeleteCouponPage(
@@ -33,8 +33,8 @@ export default async function DeleteCouponPage(
   const params = await props.params;
   const base = `${COUPONS_HREF}/${encodeURIComponent(params.id)}/delete`;
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = mutateStep(searchParams.step);
   const reason = (searchParams.reason ?? '').trim().slice(0, MAX_REASON + 50);
   const rs = reasonState(reason);

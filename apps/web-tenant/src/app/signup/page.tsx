@@ -42,17 +42,17 @@ import {
 import { codesFrom, parseCodes } from '../../features/swc/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
+export async function generateMetadata(): Promise<Metadata> {
   // noindex like every console page: this is a product surface, and the marketing site owns discovery.
-  return { title: getTranslator().t('signup.title'), robots: { index: false, follow: false } };
+  return { title: (await getTranslator()).t('signup.title'), robots: { index: false, follow: false } };
 }
 
 const ERR = new Set(['phone', 'code', 'name', 'org', 'orgType', 'otp', 'taken', 'plan', 'generic', 'unavailable', 'disabled']);
 const STAGES = ['form', 'confirm', 'failure'] as const;
 
 /** The NEW organisation's session — its token, no tenant header (the token carries the tenant; see the deployment caveat). */
-function sessionClient(token?: string): KrishalayaClient {
-  const tok = token ?? getAccessToken();
+async function sessionClient(token?: string): Promise<KrishalayaClient> {
+  const tok = token ?? await getAccessToken();
   return createClient({ baseUrl: env.serverApiUrl, getToken: () => tok, userAgent: 'kv-web-tenant', timeoutMs: 8000 });
 }
 const codesOf = (e: unknown) => { const err = e instanceof SdkError ? e : null; return codesFrom(err?.code, err?.status, err?.details); };
@@ -109,7 +109,7 @@ async function createOrg(formData: FormData) {
   try {
     res = await anonClient().tenancy.signUp(built.value, randomUUID());
     // The tokens are set as httpOnly cookies here and never handed to the browser's JS, the same way login does it.
-    setSession(res.tokens.accessToken, res.tokens.refreshToken, res.tokens.expiresInSec);
+    await setSession(res.tokens.accessToken, res.tokens.refreshToken, res.tokens.expiresInSec);
   } catch (e) {
     const code2 = e instanceof SdkError ? (e.code ?? '') : '';
     const status = e instanceof SdkError ? e.status : 0;
@@ -133,7 +133,7 @@ async function createOrg(formData: FormData) {
     if (r.onboardingStep === 'profile') redirect(profileHref('form', { resumed: '1' }));
     redirect(`/signup?${new URLSearchParams({ step: 'done', org: r.displayName, resumed: '1' }).toString()}`);
   }
-  try { await sessionClient(r.tokens.accessToken).orgOnboarding.saveDraft(draftPayload(values)); } catch { /* the organisation exists; the step reopens below */ }
+  try { await (await sessionClient(r.tokens.accessToken)).orgOnboarding.saveDraft(draftPayload(values)); } catch { /* the organisation exists; the step reopens below */ }
   if (intent === 'save') redirect(`/signup?step=saved&n=3&org=${encodeURIComponent(r.displayName)}`);
   redirect(profileHref('confirm', { created: '1', ...(r.trialEndsOn ? { trial: r.trialEndsOn } : {}) }));
 }
@@ -143,7 +143,7 @@ async function profileDraft(formData: FormData) {
   'use server';
   const intent = String(formData.get('intent') ?? 'review') === 'save' ? 'save' : 'review';
   const values = profileValuesFrom((k) => String(formData.get(k) ?? ''));
-  try { await sessionClient().orgOnboarding.saveDraft(draftPayload(values)); }
+  try { await (await sessionClient()).orgOnboarding.saveDraft(draftPayload(values)); }
   catch (e) { redirect(profileHref('failure', { error: codesOf(e).join(','), n: '2' })); }
   if (intent === 'save') redirect('/signup?step=saved&n=3');
   redirect(profileHref('confirm'));
@@ -158,7 +158,7 @@ async function profileConfirm(formData: FormData) {
   const k = String(formData.get('idempotencyKey') ?? '');
   let out: Awaited<ReturnType<KrishalayaClient['orgOnboarding']['save']>> | null = null;
   try {
-    out = await sessionClient().orgOnboarding.save({ ...values, ...(reason ? { reason } : {}), ...(confirmGstState ? { confirmGstState: true } : {}) }, isIdemKey(k) ? k : randomUUID());
+    out = await (await sessionClient()).orgOnboarding.save({ ...values, ...(reason ? { reason } : {}), ...(confirmGstState ? { confirmGstState: true } : {}) }, isIdemKey(k) ? k : randomUUID());
   } catch (e) { redirect(profileHref('failure', { error: codesOf(e).join(','), n: '3' })); }
   if (out!.status === 'needs_confirm') redirect(profileHref('confirm', { advisory: '1' }));
   const saved = out!.status === 'saved' ? out!.fields : [];
@@ -172,9 +172,9 @@ type Search = { step?: string; stage?: string; phone?: string; code?: string; fu
 
 export default async function SignupPage(props: { searchParams: Promise<Search> }) {
   const searchParams = await props.searchParams;
-  const t = getTranslator();
-  const lang = getLang();
-  const session = hasSessionCookie() && !(searchParams.phone && searchParams.code);
+  const t = await getTranslator();
+  const lang = await getLang();
+  const session = await hasSessionCookie() && !(searchParams.phone && searchParams.code);
   const saved = searchParams.step === 'saved';
   const step = saved ? 'done' : resolveStep(searchParams, session);
   const stage = (STAGES as readonly string[]).includes(searchParams.stage ?? '') ? (searchParams.stage as (typeof STAGES)[number]) : 'form';
@@ -210,10 +210,10 @@ export default async function SignupPage(props: { searchParams: Promise<Search> 
   // the organisation's own session: the step's state (the owner's draft, districts, the brand lock) and — on the review — the preview
   let state: OnboardingState | null = null; let preview: ProfileStepPreview | null = null; let stateFailed: string[] | null = null;
   if (step === 'profile' && session) {
-    try { state = await sessionClient().orgOnboarding.state(); } catch (e) { stateFailed = codesOf(e); }
+    try { state = await (await sessionClient()).orgOnboarding.state(); } catch (e) { stateFailed = codesOf(e); }
     if (state && stage === 'confirm') {
       const v = prefill(state.current as Record<string, string | null>, state.draft?.payload ?? null);
-      try { preview = await sessionClient().orgOnboarding.preview(v); } catch (e) { stateFailed = codesOf(e); }
+      try { preview = await (await sessionClient()).orgOnboarding.preview(v); } catch (e) { stateFailed = codesOf(e); }
     }
   }
   const values = state ? prefill(state.current as Record<string, string | null>, state.draft?.payload ?? null) : null;

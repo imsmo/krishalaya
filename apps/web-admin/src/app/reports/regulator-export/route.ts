@@ -11,7 +11,7 @@ import { buildReportQuery } from '../../../features/reports/report';
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  if (!isAdminAuthenticated()) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  if (!await isAdminAuthenticated()) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
 
   const sp = req.nextUrl.searchParams;
   const q = buildReportQuery({ from: sp.get('from') ?? undefined, to: sp.get('to') ?? undefined, currency: sp.get('currency') ?? undefined });

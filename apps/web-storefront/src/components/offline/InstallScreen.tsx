@@ -41,9 +41,9 @@ export interface InstallScreenProps {
   installState?: InstallPageState | null;
 }
 
-export function InstallScreen({ chrome, name, offlineReads, inviteOn = false, installState = null }: InstallScreenProps) {
-  const t = getTranslator();
-  const lang = getLang();
+export async function InstallScreen({ chrome, name, offlineReads, inviteOn = false, installState = null }: InstallScreenProps) {
+  const t = await getTranslator();
+  const lang = await getLang();
   const keep = chrome.kind === 'tenant'
     ? (offlineReads === true ? t.t('store6.offline.keep.on', { org: name, pages: PAGE_LIMIT, days: PAGE_DAYS }) : t.t('store6.offline.keep.off', { org: name }))
     : t.t('store6.offline.keep.platform', { pages: PAGE_LIMIT, days: PAGE_DAYS });
@@ -68,7 +68,7 @@ export function InstallScreen({ chrome, name, offlineReads, inviteOn = false, in
         {installState === 'failure' && <p className="kv-state" role="status" data-kv-install-state="failure">{t.t('store6b.app.failure')}</p>}
         {installState === 'error' && <p className="kv-state" role="status" data-kv-install-state="error">{t.t('store6b.app.cannot')}</p>}
         <p data-kv-invite-rule="">{inviteOn ? t.t('store6b.app.rule', { name, days: formatNumber(NOT_NOW_DAYS, lang) }) : t.t('store6b.app.off', { name })}</p>
-        <InstallStatus labels={statusLabels()} lang={lang} />
+        <InstallStatus labels={await statusLabels()} lang={lang} />
       </section>
 
       <section data-kv-install-section="polite" aria-labelledby="kv-i-polite">

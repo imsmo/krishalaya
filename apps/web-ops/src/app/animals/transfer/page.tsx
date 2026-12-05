@@ -8,10 +8,10 @@ import { AnimalHonestView } from '../../../components/ops4/AnimalViews';
 import { ANIMALS } from '../../../features/ops4/upkeep';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('ops4.animals.transfer.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('ops4.animals.transfer.title'), robots: { index: false, follow: false } }; }
 
 export default async function AnimalTransferPage() {
   await requireSession(ANIMALS.transfer);
-  const t = getTranslator();
+  const t = await getTranslator();
   return <AnimalHonestView t={t} surface="animal_transfer" />;
 }

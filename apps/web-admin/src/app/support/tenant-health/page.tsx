@@ -25,7 +25,7 @@ function ageLabel(t: ReturnType<typeof getTranslator>, sec: number | null): stri
 }
 
 export default async function TenantHealthPage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let rows: TenantHealthRow[] = []; let notice: string | undefined;

@@ -35,7 +35,7 @@ export default async function LedgerExplorerPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const f = {
     from: searchParams.from?.trim() || undefined,

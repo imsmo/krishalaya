@@ -29,8 +29,8 @@ import {
 } from '../../../features/ambassadors/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('amb.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('amb.title'), robots: { index: false, follow: false } };
 }
 
 const PAGE = 25;
@@ -40,8 +40,8 @@ export default async function AmbassadorsRosterPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(AMBASSADORS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const f = rosterFilters(searchParams);
   const money = (m: string) => moneyText(m, 'INR', lang);
   const n = (v: number) => formatNumber(v, lang);

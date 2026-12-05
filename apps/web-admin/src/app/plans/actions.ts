@@ -22,7 +22,7 @@ function errorKey(e: unknown): string {
 const enc = encodeURIComponent;
 
 export async function createPlanAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const built = buildCreatePlan({
     code: String(formData.get('code') ?? ''), defaultName: String(formData.get('defaultName') ?? ''),
     countryCode: String(formData.get('countryCode') ?? ''), currencyCode: String(formData.get('currencyCode') ?? ''),
@@ -39,7 +39,7 @@ export async function createPlanAction(formData: FormData): Promise<void> {
 }
 
 export async function lifecycleAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const action = String(formData.get('action') ?? '');
   const reason = String(formData.get('reason') ?? '');
@@ -53,7 +53,7 @@ export async function lifecycleAction(formData: FormData): Promise<void> {
 }
 
 export async function setPricingAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/plans');
   const built = buildPricing({
@@ -68,7 +68,7 @@ export async function setPricingAction(formData: FormData): Promise<void> {
 }
 
 export async function versionPlanAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/plans');
   const built = buildVersion({
@@ -84,7 +84,7 @@ export async function versionPlanAction(formData: FormData): Promise<void> {
 }
 
 export async function setFeatureAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const code = String(formData.get('code') ?? '').trim();
   const reason = String(formData.get('reason') ?? '');
@@ -99,7 +99,7 @@ export async function setFeatureAction(formData: FormData): Promise<void> {
 }
 
 export async function removeFeatureAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const code = String(formData.get('code') ?? '').trim();
   const reason = String(formData.get('reason') ?? '');
@@ -112,7 +112,7 @@ export async function removeFeatureAction(formData: FormData): Promise<void> {
 }
 
 export async function setLimitAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const code = String(formData.get('limitCode') ?? '').trim();
   if (!id) redirect('/plans');
@@ -125,7 +125,7 @@ export async function setLimitAction(formData: FormData): Promise<void> {
 }
 
 export async function removeLimitAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const code = String(formData.get('code') ?? '').trim();
   const reason = String(formData.get('reason') ?? '');

@@ -58,7 +58,7 @@ export default async function ResidencyLogPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const arrow = rangeArrow(getAdminDir());
   const days = searchParams.days && /^\d{1,3}$/.test(searchParams.days) ? searchParams.days : undefined;

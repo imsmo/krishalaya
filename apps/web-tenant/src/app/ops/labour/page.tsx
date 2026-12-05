@@ -31,8 +31,8 @@ import { AsOf } from '../../../components/AsOf';
 import { asOfLabels } from '../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('lab.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('lab.title'), robots: { index: false, follow: false } };
 }
 const PAGE = 25;
 
@@ -41,8 +41,8 @@ export default async function LabourJobsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(LABOUR_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null | undefined) => moneyText(m ?? '0', 'INR', lang);
   const n = (v: number) => formatNumber(v, lang);
   const day = (ymd: string) => formatDate(`${ymd}T00:00:00+05:30`, lang, { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' });

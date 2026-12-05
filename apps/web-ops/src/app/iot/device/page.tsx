@@ -15,8 +15,8 @@ import { IOT, deviceHref, hoursParam, iotState, subjectTypeParam, uuidParam } fr
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops4.iot.device.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops4.iot.device.title'), robots: { index: false, follow: false } };
 }
 
 export default async function IotDevicePage(
@@ -24,7 +24,7 @@ export default async function IotDevicePage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(IOT.device);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const type = subjectTypeParam(searchParams?.type);
   const id = uuidParam(searchParams?.id);
   const hours = hoursParam(searchParams?.hours);

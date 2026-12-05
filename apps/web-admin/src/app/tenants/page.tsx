@@ -32,7 +32,7 @@ export default async function TenantsPage(
   }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const status = (TENANT_STATUSES as readonly string[]).includes(searchParams.status ?? '') ? searchParams.status : undefined;
   // PC-56 ADMIN-1: `q` was already being forwarded to the API by this page and there was no input to type it into;

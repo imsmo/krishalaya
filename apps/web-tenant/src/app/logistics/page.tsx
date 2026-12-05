@@ -36,8 +36,8 @@ import type { Shipment } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('logistics.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('logistics.title'), robots: { index: false, follow: false } };
 }
 
 /** The API takes ONE status; a tab is a set of them. Fetched per status and merged, because the alternative
@@ -55,8 +55,8 @@ async function loadTab(statuses: string[], cursor?: string) {
 export default async function LogisticsPage(props: { searchParams: Promise<{ tab?: string; cursor?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/logistics');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const tab = tabOf(searchParams.tab);
 
   let items: Shipment[] = []; let nextCursor: string | null = null; let bounded = false; let failed = false;

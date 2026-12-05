@@ -32,16 +32,16 @@ import { StaleDiffChip } from '../../../../../components/StaleDiffChip';
 import { staleLabels } from '../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swb.adv.actTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swb.adv.actTitle'), robots: { index: false, follow: false } };
 }
 const AUDIT_ACTION = { request: 'labour.advance.requested', approve: 'labour.advance.approved', reject: 'labour.advance.rejected' } as const;
 
 export default async function AdvanceActPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(WAGES_ACT_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null | undefined) => moneyText(m && /^\d+$/.test(m) ? m : '0', 'INR', lang);
   const act = isAdvAct(searchParams.act) ? searchParams.act : 'request';
   const step = mutateStep(searchParams.step);

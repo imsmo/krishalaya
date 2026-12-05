@@ -36,7 +36,7 @@ function errorKey(e: unknown): string {
 const enc = encodeURIComponent;
 
 export async function escalateTicketAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/support');
   const built = buildEscalate({
@@ -59,7 +59,7 @@ export async function escalateTicketAction(formData: FormData): Promise<void> {
 /** Author a canned answer. Not elevated beyond the write permission: it moves no money and touches no tenant record —
  *  over-gating a harmless control trains people to treat elevation prompts as noise. */
 export async function createMacroAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back: (qs: string) => never = (qs) => redirect(`/support/macros?${qs}`);
   const built = buildMacro({
     slug: String(formData.get('slug') ?? ''),
@@ -81,7 +81,7 @@ export async function createMacroAction(formData: FormData): Promise<void> {
 /** Archive or restore. Never a delete — a macro used on a ticket must stay readable, or that ticket's history becomes a
  *  reply nobody can account for. */
 export async function toggleMacroAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const back: (qs: string) => never = (qs) => redirect(`/support/macros?${qs}`);
   if (!id) back('error=notFound');
@@ -107,7 +107,7 @@ export async function toggleMacroAction(formData: FormData): Promise<void> {
  * "P1 must have MORE first-response time than P0", not "invalid policy".
  */
 export async function publishSupportPolicyAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const back: (qs: string) => never = (qs) => redirect(`/support/escalation?${qs}`);
   const built = buildPolicy(
     (n) => String(formData.get(n) ?? ''),
@@ -137,7 +137,7 @@ export async function publishSupportPolicyAction(formData: FormData): Promise<vo
  * everybody except the person waiting for it. The page says so where an operator would otherwise assume otherwise.
  */
 export async function resolveTicketAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/support');
   const back: (qs: string) => never = (qs) => redirect(`/support/tickets/${enc(id)}?${qs}`);
@@ -158,7 +158,7 @@ export async function resolveTicketAction(formData: FormData): Promise<void> {
 /** File a verdict on a rating. NOT elevated: it records a judgement, changes nobody's access and moves no money, and
  *  over-gating a control a lead uses forty times a day trains people to click through elevation prompts. */
 export async function reviewCsatAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/support/insights/csat');
   const back: (qs: string) => never = (qs) => redirect(`/support/csat/${enc(id)}?${qs}`);
@@ -182,7 +182,7 @@ export async function reviewCsatAction(formData: FormData): Promise<void> {
  * employer can be shown; the hardware key is proportionate here and nowhere else in this module.
  */
 export async function createCoachingAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const returnTo = String(formData.get('returnTo') ?? '/support/coaching').trim() || '/support/coaching';
   const safeReturn = returnTo.startsWith('/support/') ? returnTo : '/support/coaching';
   const back: (qs: string) => never = (qs) => redirect(`${safeReturn}?${qs}`);
@@ -204,7 +204,7 @@ export async function createCoachingAction(formData: FormData): Promise<void> {
 /** Record what happened to a scheduled session. The server refuses a second settlement, so two leads cannot overwrite
  *  each other's account of the same conversation. */
 export async function settleCoachingAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const back: (qs: string) => never = (qs) => redirect(`/support/coaching?${qs}`);
   if (!id) back('error=notFound');
@@ -229,7 +229,7 @@ export async function settleCoachingAction(formData: FormData): Promise<void> {
  * through the notification spine, so this action cannot and must not report a send. The ticket page shows the real state.
  */
 export async function replyToFarmerAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/support');
   const back: (qs: string) => never = (qs) => redirect(`/support/tickets/${enc(id)}?${qs}`);
@@ -251,7 +251,7 @@ export async function replyToFarmerAction(formData: FormData): Promise<void> {
 /** "Next in queue" carries nothing but the click — which ticket you get is the queue's decision (worst
  *  first-response deadline nobody owns in either realm), never a parameter. Success lands ON the claimed case. */
 export async function hubTakeNextAction(): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   let r: { claimed: boolean; ticketId?: string };
   try { r = (await adminPost<{ claimed: boolean; ticketId?: string }>('support/hub/next', { body: {} })).data; }
   catch (e) {
@@ -265,7 +265,7 @@ export async function hubTakeNextAction(): Promise<void> {
 
 /** "Take a break 🌾" / "I'm back" — a recorded, audited fact the claim gate reads; not a UI mood. */
 export async function hubPresenceAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const built = buildHubPresence({ status: String(formData.get('status') ?? '') });
   if (!built.ok) redirect(`/support/hub?error=${built.error}`);
   try { await adminPost('support/hub/presence', { body: built.value }); }
@@ -279,7 +279,7 @@ export async function hubPresenceAction(formData: FormData): Promise<void> {
 /** "Join" carries nothing but the click — who joined is the token's fact, and the register is of people in the
  *  room. Idempotent server-side: a double click is one presence. */
 export async function joinCaseAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/support/emergency');
   let already = false;
@@ -293,7 +293,7 @@ export async function joinCaseAction(formData: FormData): Promise<void> {
 /** Record a protocol step. The provider_pending honesty text is composed SERVER-side — this form cannot write a
  *  sentence claiming a page was sent. */
 export async function recordStepAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/support/emergency');
   const built = buildEmergencyStep({

@@ -48,14 +48,14 @@ export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('checkout.title'), robots: { index: false, follow: false } };
 }
 
 /** The three steps as a navigation list (the current one marked); a step past its prerequisite is not a link. */
-function Steps({ slug, step, state }: { slug: string; step: CheckoutStep; state: CheckoutState }) {
-  const t = getTranslator();
+async function Steps({ slug, step, state }: { slug: string; step: CheckoutStep; state: CheckoutState }) {
+  const t = await getTranslator();
   return (
     <ol className="kv-checkout__steps" data-kv-steps={step}>
       {CHECKOUT_STEPS.map((s, i) => {
@@ -76,8 +76,8 @@ export default async function TenantCheckout(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const slug = params.tenantSlug;
   const shell = await loadTenantShell(slug);
   const org = (shell.kind === 'ok' ? shell.tenant.displayName : '') || slug;
@@ -98,10 +98,10 @@ export default async function TenantCheckout(
     );
   }
   // ONE STORE PER SESSION (2b D3): signed in to another organisation → said, with both doors — never another store's cart under this name
-  const sessionTenant = getSessionTenant();
+  const sessionTenant = await getSessionTenant();
   if (shell.kind === 'ok' && sessionTenant && sessionTenant !== shell.tenant.tenantId) {
     let home: StorefrontTenant | null = null;
-    try { home = await sessionTenantClient().storefront.tenant(); } catch { home = null; }
+    try { home = await (await sessionTenantClient()).storefront.tenant(); } catch { home = null; }
     return (
       <section className="kv-checkout">{head}
         <div className="kv-state" role="status" data-kv-state="wrong-store">
@@ -118,7 +118,7 @@ export default async function TenantCheckout(
   if (flags?.storefront_cart === false || status === 'cart_off') return <section className="kv-checkout">{head}<CartOff /><RefusalList surface="checkout" /></section>;
   const onlinePayments = flags?.online_payments === true;
 
-  const state = readCheckout(slug);
+  const state = await readCheckout(slug);
   const step = resolveStep(searchParams.step, state);
   const api = serverClient(slug);
   let cart: Cart | null = null; let addresses: Address[] = [];
@@ -164,7 +164,7 @@ export default async function TenantCheckout(
       <Steps slug={slug} step={step} state={state} />
       {step === 'address' && (await AddressStep({ slug, state, addresses, chosen, preview, previewRefusal, status, add: one(searchParams.add) === '1', lang }))}
       {step === 'payment' && (await PaymentStep({ slug, state, preview, onlinePayments, lang }))}
-      {step === 'review' && ReviewStep({ slug, org, state, preview, previewRefusal, onlinePayments, status, available: readDecimal(searchParams.available), region: one(searchParams.region) ?? null, lang })}
+      {step === 'review' && await ReviewStep({ slug, org, state, preview, previewRefusal, onlinePayments, status, available: readDecimal(searchParams.available), region: one(searchParams.region) ?? null, lang })}
     </section>
   );
 }
@@ -176,7 +176,7 @@ async function AddressStep({ slug, state, addresses, chosen, preview, previewRef
   slug: string; state: CheckoutState; addresses: Address[]; chosen: Address | null; preview: CheckoutPreview | null;
   previewRefusal: { code: string; details: Record<string, unknown> | null } | null; status: string | null; add: boolean; lang: string;
 }) {
-  const t = getTranslator();
+  const t = await getTranslator();
   let labels = new Map<string, string>();
   try { labels = new Map((await publicClient(slug).lookups.values('address_label')).map((v) => [v.id, v.name])); } catch { labels = new Map(); }
   const selected = chosen ?? addresses.find((a) => a.isDefault) ?? addresses[0] ?? null;
@@ -311,7 +311,7 @@ async function AddressStep({ slug, state, addresses, chosen, preview, previewRef
 /* W284 · PAYMENT                                                                                                                      */
 /* ---------------------------------------------------------------------------------------------------------------------------------- */
 async function PaymentStep({ slug, state, preview, onlinePayments, lang }: { slug: string; state: CheckoutState; preview: CheckoutPreview | null; onlinePayments: boolean; lang: string }) {
-  const t = getTranslator();
+  const t = await getTranslator();
   // D6: the wallet is offered ONLY when online payments are ON and the balance covers the whole bill (the API's figures, same currency)
   let balance: WalletBalance | null = null;
   if (onlinePayments && preview) { try { balance = await serverClient(slug).wallet.balance(preview.currencyCode); } catch { balance = null; } }
@@ -357,11 +357,11 @@ async function PaymentStep({ slug, state, preview, onlinePayments, lang }: { slu
 /* ---------------------------------------------------------------------------------------------------------------------------------- */
 /* W285 · REVIEW & PLACE                                                                                                               */
 /* ---------------------------------------------------------------------------------------------------------------------------------- */
-function ReviewStep({ slug, org, state, preview, previewRefusal, onlinePayments, status, available, region, lang }: {
+async function ReviewStep({ slug, org, state, preview, previewRefusal, onlinePayments, status, available, region, lang }: {
   slug: string; org: string; state: CheckoutState; preview: CheckoutPreview | null; previewRefusal: { code: string; details: Record<string, unknown> | null } | null;
   onlinePayments: boolean; status: string | null; available: string | null; region: string | null; lang: string;
 }) {
-  const t = getTranslator();
+  const t = await getTranslator();
   const idempotencyKey = randomUUID();   // minted at render: a double submit of THIS review is one placement
   const money = (minor: string) => (preview ? moneyText(minor, preview.currencyCode, lang) : null) ?? t.t('money.unavailable');
   const money2 = readMoneyRefusal(status);

@@ -32,7 +32,7 @@ function readContent(formData: FormData) {
 }
 
 export async function createAnnouncementAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const built = readContent(formData);
   if (!built.ok) redirect(`/announcements?error=${built.error}`);
   let id: string | undefined;
@@ -43,7 +43,7 @@ export async function createAnnouncementAction(formData: FormData): Promise<void
 }
 
 export async function updateAnnouncementAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/announcements');
   const built = readContent(formData);
@@ -55,7 +55,7 @@ export async function updateAnnouncementAction(formData: FormData): Promise<void
 }
 
 export async function scheduleAnnouncementAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/announcements');
   const built = buildSchedule({ startsAt: String(formData.get('startsAt') ?? ''), endsAt: String(formData.get('endsAt') ?? ''), reason: String(formData.get('reason') ?? '') });
@@ -67,7 +67,7 @@ export async function scheduleAnnouncementAction(formData: FormData): Promise<vo
 }
 
 export async function publishAnnouncementAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/announcements');
   const built = buildPublish({ endsAt: String(formData.get('endsAt') ?? ''), reason: String(formData.get('reason') ?? '') });
@@ -80,7 +80,7 @@ export async function publishAnnouncementAction(formData: FormData): Promise<voi
 }
 
 export async function expireAnnouncementAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/announcements');
   const built = buildReason({ reason: String(formData.get('reason') ?? '') });
@@ -92,7 +92,7 @@ export async function expireAnnouncementAction(formData: FormData): Promise<void
 }
 
 export async function archiveAnnouncementAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   if (!id) redirect('/announcements');
   const built = buildReason({ reason: String(formData.get('reason') ?? '') });

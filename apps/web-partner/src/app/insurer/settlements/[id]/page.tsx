@@ -15,8 +15,8 @@ import { settlementHref } from '../../../../features/partner6/figures';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner6.settlement.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner6.settlement.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InsurerSettlementPage(
@@ -25,7 +25,7 @@ export default async function InsurerSettlementPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requirePartner();
-  const t = getTranslator();
+  const t = await getTranslator();
   await insurerGate();
   const act = chain6State('settlement_detail_act', searchParams);
   if (act) return <InsurerChain6 t={t} chain="settlement_detail_act" state={act} back={settlementHref(params.id)} />;

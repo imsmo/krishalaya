@@ -22,12 +22,12 @@ import { MethodLine, RefusedLine } from '../RefusedLine';
 import { exportDemandAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swf.demand.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swf.demand.title'), robots: { index: false, follow: false } }; }
 
 export default async function DemandMapPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(DEMAND_HREF);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const reach = searchParams.reach === 'districts' ? 'districts' : 'all';
   let m: DemandMap | null = null; let state: string | null = null;
   try { m = await tenantClient().insights.demandMap({ cursor: searchParams.cursor, limit: 25, reach }); }

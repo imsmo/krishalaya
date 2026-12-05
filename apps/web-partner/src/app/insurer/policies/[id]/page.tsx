@@ -16,8 +16,8 @@ import type { InsurerFailure } from '../../../../features/partner2/figures';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner2.policy.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner2.policy.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InsurerPolicyPage(
@@ -26,7 +26,7 @@ export default async function InsurerPolicyPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await insurerGate();
   const self = `/insurer/policies/${encodeURIComponent(params.id)}`;
   const exp = chain2State('policy_export', searchParams);

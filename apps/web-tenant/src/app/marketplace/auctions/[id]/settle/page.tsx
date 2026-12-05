@@ -28,16 +28,16 @@ import { auditHref } from '../../../../../features/forms/chain';
 import { AUCTIONS_HREF, actHref, consoleState, declineHref, isUuid, kindKey, liveHref, outcomeKey, qtyText, statusKey } from '../../../../../features/auctions/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('auc.settle.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('auc.settle.title'), robots: { index: false, follow: false } };
 }
 
 export default async function AuctionSettlePage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const base = `${AUCTIONS_HREF}/${encodeURIComponent(params.id)}/settle`;
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null | undefined) => moneyText(m ?? '0', 'INR', lang);
   const n = (v: number) => formatNumber(v, lang);
   const when = (iso: string) => formatDate(iso, lang, { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });

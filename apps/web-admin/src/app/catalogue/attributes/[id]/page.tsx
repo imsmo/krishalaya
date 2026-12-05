@@ -44,7 +44,7 @@ export default async function AttributeEditorPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let view: EditorView | null = null; let units: UnitRow[] = []; let notice: string | undefined;

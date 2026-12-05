@@ -25,8 +25,8 @@ import { DirArrow } from '../../../components/DirArrow'; // PC-56 RTL-1b-1: the 
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('stl.statementsTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('stl.statementsTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function StatementsPage(
@@ -36,9 +36,9 @@ export default async function StatementsPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/settlements/statements');
-  const t = getTranslator();
-  const lang = getLang();
-  const canClose = tenantHasPerm('settlement.close');
+  const t = await getTranslator();
+  const lang = await getLang();
+  const canClose = await tenantHasPerm('settlement.close');
 
   if (!canClose) {
     return (

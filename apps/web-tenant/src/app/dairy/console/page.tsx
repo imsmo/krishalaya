@@ -26,8 +26,8 @@ import {
 import type { DairyMcc, DairyMembership, DairyRateCard, MilkBill } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dairy.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dairy.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['mcc', 'mcc.on', 'mcc.off', 'member', 'ratecard', 'ratecard.approved', 'collection', 'bill', 'bill.previewed', 'bill.approved', 'bill.paid']);
@@ -36,8 +36,8 @@ export default async function DairyOperatorConsolePage(props: { searchParams: Pr
   const searchParams = await props.searchParams;
   if (!env.featureDairy) notFound();
   await requireSession('/dairy');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let mccs: DairyMcc[] = []; let cards: DairyRateCard[] = []; let members: DairyMembership[] = []; let bills: MilkBill[] = [];
   let mccsFailed = false; let cardsFailed = false; let membersFailed = false; let billsFailed = false;

@@ -13,8 +13,8 @@ import { chain6State } from '../../../features/partner6/refusals';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner6.notifications.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner6.notifications.title'), robots: { index: false, follow: false } };
 }
 
 export default async function AccountNotificationsPage(
@@ -22,7 +22,7 @@ export default async function AccountNotificationsPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator();
+  const t = await getTranslator();
   const act = chain6State('notifications_act', searchParams);
   if (act) return <AccountChain6 t={t} chain="notifications_act" state={act} />;
   return <AccountNotificationsView t={t} state={await partnerConsoleSwitch()} />;

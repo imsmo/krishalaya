@@ -113,7 +113,7 @@ export default async function LegalPageDetail(props: {
 }) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   if (!isPlatformPageSlug(params.slug)) notFound();
   const t = getTranslator();
   const slug = params.slug;

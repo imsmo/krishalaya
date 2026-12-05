@@ -17,7 +17,7 @@ import { AuditEntryCard } from '../../../../../people/ambassadors/AuditEntryCard
 import { addDropPointAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.run.addDropPoint'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.run.addDropPoint'), robots: { index: false, follow: false } }; }
 
 export default async function AddDropPointPage(
   props: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string | undefined>> }
@@ -27,7 +27,7 @@ export default async function AddDropPointPage(
   const routeId = isUuid(params.id) ? params.id : '';
   const back = routeHref(params.id); const base = `${back}/drop-point`;
   await requireSession(base);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const step = chainStep(searchParams.step);
   let page: VillageRunPage | null = null; let state: string | null = routeId ? null : 'notFound';
   if (routeId && (step === 'edit' || step === 'review')) { try { page = await tenantClient().villageRun.route(routeId); } catch (e) { state = swePageState(e instanceof SdkError ? e.status : undefined, false); } }
@@ -36,7 +36,7 @@ export default async function AddDropPointPage(
   const err = (f: string) => refusals.filter((r) => r.field === f).map((r) => t.t(`swe.dp.err.${r.code}`)).join(' ');
   const carried = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== ''));
   const dropPointId = isUuid(searchParams.dropPointId) ? searchParams.dropPointId : null;
-  if (!tenantHasPerm('logistics.manage')) return <section><h1>{t.t('swe.run.addDropPoint')}</h1><div className="kv-card kv-card--notice" role="alert"><strong>{t.t('swe.state.restricted.title')}</strong><p>{t.t('swe.state.restricted.body')}</p></div></section>;
+  if (!await tenantHasPerm('logistics.manage')) return <section><h1>{t.t('swe.run.addDropPoint')}</h1><div className="kv-card kv-card--notice" role="alert"><strong>{t.t('swe.state.restricted.title')}</strong><p>{t.t('swe.state.restricted.body')}</p></div></section>;
   const f = (name: string, label: string, input: JSX.Element) => <label className="kv-field" htmlFor={`d-${name}`}><span>{label}</span>{input}{step === 'review' && err(name) && <span className="kv-error">{err(name)}</span>}</label>;
   return (
     <section>

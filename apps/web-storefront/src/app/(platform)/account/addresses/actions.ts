@@ -12,7 +12,7 @@
 //   named, with the same key (Retry).
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { cookies, type UnsafeUnwrappedCookies } from 'next/headers';
+import { cookies } from 'next/headers';
 import { SdkError } from '@krishalaya/sdk-js';
 import { serverClient } from '../../../../lib/api-client';
 import { requireSession } from '../../../../lib/session';
@@ -27,8 +27,8 @@ const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a
 const api = (c: AccountChrome) => serverClient(c.kind === 'tenant' ? c.slug : undefined);
 const cookieOpts = (c: AccountChrome, maxAge: number) => ({ httpOnly: true, sameSite: 'lax' as const, secure: true, path: accountHref(c, 'addresses'), maxAge });
 const formHref = (c: AccountChrome, id: string | null, q: Record<string, string>) => (id ? accountHref(c, { edit: id }, q) : accountHref(c, 'addresses/new', q));
-const keep = (c: AccountChrome, d: AccountAddressDraft) => (cookies() as unknown as UnsafeUnwrappedCookies).set(ADDRESS_DRAFT_COOKIE, encodeAddressDraft(d), cookieOpts(c, 600));
-const spend = (c: AccountChrome) => (cookies() as unknown as UnsafeUnwrappedCookies).set(ADDRESS_DRAFT_COOKIE, '', cookieOpts(c, 0));
+const keep = async (c: AccountChrome, d: AccountAddressDraft) => (await cookies()).set(ADDRESS_DRAFT_COOKIE, encodeAddressDraft(d), cookieOpts(c, 600));
+const spend = async (c: AccountChrome) => (await cookies()).set(ADDRESS_DRAFT_COOKIE, '', cookieOpts(c, 0));
 
 async function labelIds(c: AccountChrome): Promise<Set<string>> {
   try { return new Set((await api(c).lookups.values('address_label')).map((v) => v.id)); } catch { return new Set(); }
@@ -43,7 +43,7 @@ export async function reviewAddressAction(fd: FormData): Promise<void> {
   const values = accountAddressValues((k) => fd.get(k));
   const errors = checkAccountAddress(values, await labelIds(c));
   const mode = id ? 'edit' : 'create';
-  keep(c, { v: 1, mode, id, values, errors, failure: null });
+  await keep(c, { v: 1, mode, id, values, errors, failure: null });
   if (Object.keys(errors).length > 0) redirect(formHref(c, id, { k: key, error: 'form' }));   // W3034: every refusal, values kept
   redirect(formHref(c, id, { k: key, step: 'review' }));                                       // W3035
 }
@@ -57,7 +57,7 @@ export async function submitAddressAction(fd: FormData): Promise<void> {
   const draft = decodeAddressDraft((await cookies()).get(ADDRESS_DRAFT_COOKIE)?.value, mode, id);
   if (!key || !draft) redirect(formHref(c, id, key ? { k: key } : {}));
   const errors = checkAccountAddress(draft.values, await labelIds(c));
-  if (Object.keys(errors).length > 0) { keep(c, { ...draft, errors }); redirect(formHref(c, id, { k: key, error: 'form' })); }
+  if (Object.keys(errors).length > 0) { await keep(c, { ...draft, errors }); redirect(formHref(c, id, { k: key, error: 'form' })); }
   let ok: { id: string; copied: boolean } | null = null;
   let failure: string | null = null;
   try {
@@ -73,8 +73,8 @@ export async function submitAddressAction(fd: FormData): Promise<void> {
   } catch (e) {
     failure = addressFailureOf(e instanceof SdkError ? e.code : null, e instanceof SdkError ? e.status : null);
   }
-  if (!ok) { keep(c, { ...draft, failure }); redirect(formHref(c, id, { k: key, step: 'review', failure: failure ?? 'server' })); }   // W3037
-  spend(c);
+  if (!ok) { await keep(c, { ...draft, failure }); redirect(formHref(c, id, { k: key, step: 'review', failure: failure ?? 'server' })); }   // W3037
+  await spend(c);
   revalidatePath(accountHref(c, 'addresses'));
   redirect(accountHref(c, 'addresses', { ok: !id ? 'created' : ok.copied ? 'copied' : 'saved', id: ok.id }));   // W3036
 }

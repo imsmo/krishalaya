@@ -15,14 +15,14 @@ import { iotState } from '../../../features/ops4/iot';
 import { ALERTS, incidentHref, uuidParam } from '../../../features/ops5/alerts';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('ops5.incident.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('ops5.incident.title'), robots: { index: false, follow: false } }; }
 
 export default async function AlertIncidentPage(
   props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }
 ) {
   const searchParams = await props.searchParams;
   await requireSession(ALERTS.incident);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const id = uuidParam(searchParams?.id);
   const act = chain5State('incident_act', searchParams);
   if (act) return <Ops5Chain t={t} chain="incident_act" state={act} page={id ? incidentHref(id) : ALERTS.incident} />;

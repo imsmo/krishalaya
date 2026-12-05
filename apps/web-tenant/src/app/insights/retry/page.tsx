@@ -11,14 +11,14 @@ import { mutateStep, mutateStepKey, gapRetryIsMutation } from '../../../features
 import { RETRY_HREF, backHrefFor, isInsightFrom } from '../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swf.retry'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swf.retry'), robots: { index: false, follow: false } }; }
 
 export default async function InsightsRetryPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   const from = isInsightFrom(searchParams.from) ? searchParams.from : 'mandi';
   const back = backHrefFor(from);
   await requireSession(`${RETRY_HREF}?from=${from}`);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = mutateStep(searchParams.step);
   return (
     <section>

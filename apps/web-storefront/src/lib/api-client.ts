@@ -15,7 +15,7 @@ export function serverClient(tenantSlug?: string): KrishalayaClient {
   return createClient({
     baseUrl: env.serverApiUrl,
     tenantSlug,
-    getToken: () => getSessionToken(),
+    getToken: async () => await getSessionToken(),
     getHeaders: callerHeaders,
     userAgent: 'kv-web-storefront',
     timeoutMs: 8000,
@@ -33,11 +33,11 @@ export function tokenClient(accessToken: string, tenantSlug?: string): Krishalay
 /** PC-56 HOTFIX-4 · C1/C5: an ANONYMOUS client scoped to the tenant this browser's session was minted for (`kv_tid` → `X-Tenant-Id`). The
  *  platform's cart / checkout / pay / confirm routes carry no tenant slug, yet the organisation that sells (D3) and its public switches
  *  (`online_payments`, founder D2) are the SESSION tenant's — asked without the bearer, exactly as a tenant store page asks them. */
-export function sessionTenantClient(): KrishalayaClient {
-  const tid = getSessionTenant();
+export async function sessionTenantClient(): Promise<KrishalayaClient> {
+  const tid = await getSessionTenant();
   return createClient({
     baseUrl: env.serverApiUrl,
-    getHeaders: () => ({ ...callerHeaders(), ...(tid ? { 'x-tenant-id': tid } : {}) }),
+    getHeaders: async () => ({ ...await callerHeaders(), ...(tid ? { 'x-tenant-id': tid } : {}) }),
     userAgent: 'kv-web-storefront', timeoutMs: 8000,
   });
 }
@@ -47,5 +47,5 @@ export function sessionTenantClient(): KrishalayaClient {
  *  language, so a vocabulary read through them answers the English default names (named in the STORE-5b report). */
 export function publicClientIn(lang: string, tenantSlug?: string): KrishalayaClient {
   const l = /^[a-z]{2}(-[A-Z]{2})?$/.test(lang) ? lang : 'en';
-  return createClient({ baseUrl: env.serverApiUrl, tenantSlug, getHeaders: () => ({ ...callerHeaders(), 'x-lang': l }), userAgent: 'kv-web-storefront', timeoutMs: 8000 });
+  return createClient({ baseUrl: env.serverApiUrl, tenantSlug, getHeaders: async () => ({ ...await callerHeaders(), 'x-lang': l }), userAgent: 'kv-web-storefront', timeoutMs: 8000 });
 }

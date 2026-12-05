@@ -13,8 +13,8 @@ import { actsOf, type ActEntry } from '../../features/store6/acts';
 import { store6Href } from '../../features/store6/paths';
 import { syncHref } from '../../features/store6b/paths';
 
-export function QueuedActionsScreen({ chrome }: { chrome: AccountChrome }) {
-  const t = getTranslator();
+export async function QueuedActionsScreen({ chrome }: { chrome: AccountChrome }) {
+  const t = await getTranslator();
   const needs = t.t('store6.signal.needsSignal');
   const row = (a: ActEntry) => (
     <li key={`${a.file}#${a.name}`} data-kv-act={a.id} data-kv-act-class={a.cls} data-kv-reason={a.reason}>

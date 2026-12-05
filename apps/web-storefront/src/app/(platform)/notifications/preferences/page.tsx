@@ -8,8 +8,8 @@ import { accountHref, PLATFORM_CHROME } from '../../../../features/store4a/accou
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('store4c.prefs.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('store4c.prefs.title'), robots: { index: false, follow: false } };
 }
 
 export default function PreferencesDoor(): never {

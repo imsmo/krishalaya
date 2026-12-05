@@ -25,8 +25,8 @@ import { reportMessageAction } from './actions';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('store4b.report.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('store4b.report.title'), robots: { index: false, follow: false } };
 }
 
 export default async function ReportMessagePage(
@@ -36,7 +36,7 @@ export default async function ReportMessagePage(
   const params = await props.params;
   const { tenantSlug: slug, id, messageId } = params;
   await requireSession(reportHref(slug, id, messageId));
-  const t = getTranslator();
+  const t = await getTranslator();
   const { failure, key: carried, reason: chosen } = readReportQuery(searchParams);
   const cancel = <Link href={threadHref(slug, id)} className="kv-btn--link" data-kv-cancel>{t.t('store4b.report.cancel')}</Link>;
 

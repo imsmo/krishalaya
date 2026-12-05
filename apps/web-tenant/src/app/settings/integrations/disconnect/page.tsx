@@ -18,15 +18,15 @@ import { INTEGRATIONS_HREF, consumersKey, isProviderCode, pageState, parseCodes,
 import { proposeDisconnectAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('int.disconnect.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('int.disconnect.title'), robots: { index: false, follow: false }, referrer: 'no-referrer' };
 }
 
 export default async function DisconnectPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(INTEGRATIONS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const when = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : '—');
   const provider = isProviderCode(searchParams.provider) ? searchParams.provider : null;
   const step = mutateStep(searchParams.step);

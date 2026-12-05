@@ -10,14 +10,14 @@ export async function POST(req: NextRequest) {
   const form = await req.formData();
   if (form.get('_action') === 'logout') {
     await partnerClient().partner.auth.logout().catch(() => undefined);
-    clearSession();
+    await clearSession();
   }
   return NextResponse.redirect(new URL('/login', req.url), { status: 303 });
 }
 
 export async function GET(req: NextRequest) {
   if (req.nextUrl.searchParams.get('clear') === 'NOT_A_PARTNER') {
-    clearSession();
+    await clearSession();
     return NextResponse.redirect(new URL('/login?error=NOT_A_PARTNER', req.url), { status: 303 });
   }
   return NextResponse.redirect(new URL('/login', req.url), { status: 303 });

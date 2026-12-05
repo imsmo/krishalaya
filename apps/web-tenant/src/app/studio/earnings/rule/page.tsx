@@ -21,8 +21,8 @@ import { DirArrow } from '../../../../components/DirArrow'; // PC-56 RTL-1b-1: t
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('earnings.rule.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('earnings.rule.title'), robots: { index: false, follow: false } };
 }
 
 const when = (iso: string | null, lang: string) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : null);
@@ -33,8 +33,8 @@ export default async function RulePage(
   const searchParams = await props.searchParams;
   const PATH = RULE_PATH;
   await requireSession(PATH);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const rawStep = typeof searchParams.step === 'string' ? searchParams.step : undefined;
   const step = rawStep ? mutateStep(rawStep) : null;   // no step = the desk's VIEW; a step = the chain
   const values = readCarried(searchParams, RULE_FIELDS);

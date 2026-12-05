@@ -14,13 +14,13 @@ import { AuditEntryCard } from '../../../../people/ambassadors/AuditEntryCard';
 import { createCarrierAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.carriers.new'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.carriers.new'), robots: { index: false, follow: false } }; }
 
 export default async function NewCarrierPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   const base = `${CARRIERS_HREF}/new`;
   await requireSession(base);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const step = chainStep(searchParams.step);
   const d = readCarrierDraft(searchParams);
   const refusals = carrierRefusals(d);
@@ -28,7 +28,7 @@ export default async function NewCarrierPage(props: { searchParams: Promise<Reco
   const carried = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== ''));
   const failed = failedCodes(searchParams.error);
   const carrierId = isUuid(searchParams.carrierId) ? searchParams.carrierId : null;
-  if (!tenantHasPerm('logistics.manage')) {
+  if (!await tenantHasPerm('logistics.manage')) {
     return <section><h1>{t.t('swe.carriers.new')}</h1><div className="kv-card kv-card--notice" role="alert"><strong>{t.t('swe.state.restricted.title')}</strong><p>{t.t('swe.state.restricted.body')}</p></div></section>;
   }
   const field = (name: string, label: string, input: JSX.Element, hint?: string) => (

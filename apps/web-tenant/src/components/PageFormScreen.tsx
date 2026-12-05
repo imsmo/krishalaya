@@ -31,7 +31,7 @@ import {
 import { savePageAction } from '../app/content/pages/new/actions';
 
 export async function PageFormScreen({ chain, slug, searchParams }: { chain: PageChain; slug?: string | null; searchParams: Record<string, string | string[] | undefined> }) {
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const PATH = chainPath(chain, slug);
   const backHref = chainBackHref(chain, slug);

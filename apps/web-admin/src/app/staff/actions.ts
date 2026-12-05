@@ -36,7 +36,7 @@ const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 /** Suspend. One operator, no checker — an emergency control that needed two people would be bypassed the first time it
  *  mattered. Live sessions end in the same transaction. */
 export async function suspendOperatorAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'adminUserId');
   const reason = str(formData, 'reason');
   if (!id) redirect('/staff');
@@ -49,7 +49,7 @@ export async function suspendOperatorAction(formData: FormData): Promise<void> {
 
 /** The maker's half of the fourteenth maker-checker site. */
 export async function requestReinstateAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'adminUserId');
   const reason = str(formData, 'reason');
   if (!id) redirect('/staff');
@@ -63,7 +63,7 @@ export async function requestReinstateAction(formData: FormData): Promise<void> 
 /** The checker's half. This action does NOT re-check maker≠checker: the server does, and a second copy of the rule in
  *  the console is a second place for it to drift. What the console does instead is not render the control at all. */
 export async function reinstateOperatorAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'adminUserId');
   if (!id) redirect('/staff');
   try { await adminPost(`staff/operators/${enc(id)}/reinstate`, { body: {} }); }
@@ -75,7 +75,7 @@ export async function reinstateOperatorAction(formData: FormData): Promise<void>
 /** Deny only. `permissionCode` is validated server-side against the live catalogue — a restriction on a misspelled code
  *  would sit in the table, show on the roster, deny nothing, and be believed. */
 export async function restrictOperatorAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'adminUserId');
   const permissionCode = str(formData, 'permissionCode');
   const reason = str(formData, 'reason');
@@ -97,7 +97,7 @@ export async function restrictOperatorAction(formData: FormData): Promise<void> 
 }
 
 export async function liftRestrictionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'adminUserId');
   const rid = str(formData, 'restrictionId');
   const reason = str(formData, 'reason');
@@ -111,7 +111,7 @@ export async function liftRestrictionAction(formData: FormData): Promise<void> {
 
 /** End somebody else's session — the narrow version of a suspension, and elevated the same way. */
 export async function revokeOperatorSessionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = str(formData, 'adminUserId');
   const sid = str(formData, 'sessionId');
   const reason = str(formData, 'reason');
@@ -132,7 +132,7 @@ export async function revokeOperatorSessionAction(formData: FormData): Promise<v
  * refusal has actually happened, and the refusal is the login redirect.
  */
 export async function revokeOwnSessionAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const sid = str(formData, 'sessionId');
   const reason = str(formData, 'reason');
   if (!sid) redirect('/staff/security');
@@ -145,7 +145,7 @@ export async function revokeOwnSessionAction(formData: FormData): Promise<void> 
 
 /** The two numbers that decide when the realm locks somebody out. */
 export async function setAccessPolicyAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const dormantAfterDays = Number(str(formData, 'dormantAfterDays'));
   const suspendAfterDays = Number(str(formData, 'suspendAfterDays'));
   const touchIntervalSec = Number(str(formData, 'touchIntervalSec') || '60');

@@ -26,7 +26,7 @@ export function generateMetadata(): Metadata {
 
 export default async function CalendarPage(props: { searchParams: Promise<{ onDate?: string; cursor?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const arrow = rangeArrow(getAdminDir());
   const onDate = isMmDd(searchParams.onDate) ? searchParams.onDate : undefined;

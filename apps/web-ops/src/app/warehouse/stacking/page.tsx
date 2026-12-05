@@ -9,8 +9,8 @@ import { Ops2Chain } from '../../../components/ops2/Ops2Chain';
 import { chain2State } from '../../../features/ops2/refusals';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops2.stacking.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops2.stacking.title'), robots: { index: false, follow: false } };
 }
 
 export default async function StackingPage(
@@ -18,7 +18,7 @@ export default async function StackingPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/warehouse/stacking');
-  const t = getTranslator();
+  const t = await getTranslator();
   const form = chain2State('stacking_form', searchParams);
   if (form) return <Ops2Chain t={t} chain="stacking_form" state={form} />;
   const act = chain2State('stacking_act', searchParams);

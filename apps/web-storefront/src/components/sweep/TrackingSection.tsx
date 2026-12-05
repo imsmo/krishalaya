@@ -19,9 +19,9 @@ import { journeyRows, partnerLine, type TrackingLoad, type TrackingState } from 
 
 const TONE: Record<string, 'done' | 'waiting' | 'closed' | 'trouble'> = { delivered: 'done', cancelled: 'closed', returned: 'closed', failed: 'trouble' };
 
-export function TrackingSection({ state, load, reloadHref }: { state: TrackingState; load: TrackingLoad; reloadHref: string }) {
-  const t = getTranslator();
-  const lang = getLang();
+export async function TrackingSection({ state, load, reloadHref }: { state: TrackingState; load: TrackingLoad; reloadHref: string }) {
+  const t = await getTranslator();
+  const lang = await getLang();
   const data = load && load.ok ? load.data : null;
   const rows = state === 'journey' ? journeyRows(data) : [];
   const partner = state === 'journey' ? partnerLine(data?.shipment) : null;

@@ -14,7 +14,7 @@ import { WhatsAppRefusalScreen } from '../../../../../components/WhatsAppRefusal
 import { TEMPLATES_HREF, WA_EDITOR_HREF, WA_TEMPLATES_HREF } from '../../../../../features/comms/broadcasts';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('wa.editor.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('wa.editor.title'), robots: { index: false, follow: false } }; }
 
 export default async function WhatsAppTemplateEditorPage() {
   await requireSession(WA_EDITOR_HREF);

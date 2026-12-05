@@ -23,8 +23,8 @@ import { bannerSlotAction } from './actions';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('mutate.banners.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('mutate.banners.title'), robots: { index: false, follow: false } };
 }
 
 const FIELDS = ['id', 'direction', 'reason'] as const;
@@ -34,7 +34,7 @@ export default async function BannerSlotPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(BANNER_SLOT_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = mutateStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = readCarried(searchParams, FIELDS);
   const carried = carryValues(step, values);

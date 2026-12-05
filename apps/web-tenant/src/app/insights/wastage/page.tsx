@@ -24,13 +24,13 @@ import { MethodLine, RefusedLine } from '../RefusedLine';
 import { exportWastageAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swf.wastage.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swf.wastage.title'), robots: { index: false, follow: false } }; }
 
 export default async function WastagePage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(WASTAGE_HREF);
-  const t = getTranslator(); const lang = getLang();
-  const canRerun = tenantHasPerm('insights.manage');
+  const t = await getTranslator(); const lang = await getLang();
+  const canRerun = await tenantHasPerm('insights.manage');
   let w: Wastage | null = null; let ev: { items: WastageEvent[]; nextCursor: string | null } | null = null; let state: string | null = null;
   try { [w, ev] = await Promise.all([tenantClient().insights.wastage(), tenantClient().insights.wastageEvents({ cursor: searchParams.cursor, limit: 25 })]); }
   catch (e) { state = swfPageState(e instanceof SdkError ? e.status : undefined); }

@@ -19,12 +19,12 @@ import { AsOf } from '../../../../components/AsOf';
 import { asOfLabels } from '../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.cold.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.cold.title'), robots: { index: false, follow: false } }; }
 
 export default async function ColdChainPage() {
   await requireSession(COLD_HREF);
-  const t = getTranslator(); const lang = getLang();
-  const canManage = tenantHasPerm('logistics.manage');
+  const t = await getTranslator(); const lang = await getLang();
+  const canManage = await tenantHasPerm('logistics.manage');
   let o: ColdOverview | null = null; let state: string | null = null;
   try { o = await tenantClient().coldChain.subjects(); } catch (e) { state = swePageState(e instanceof SdkError ? e.status : undefined, true); }
   const when = (iso: string | null) => (iso ? formatDate(iso, lang, { dateStyle: 'medium', timeStyle: 'short' }) : t.t('common.dash'));

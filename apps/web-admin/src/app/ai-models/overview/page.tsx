@@ -40,7 +40,7 @@ interface Overview {
 }
 
 export default async function AiOverviewPage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const arrow = rangeArrow(getAdminDir());
 

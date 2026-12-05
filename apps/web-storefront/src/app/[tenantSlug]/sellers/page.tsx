@@ -23,8 +23,8 @@ import { browseOff, countOf, readBrowse, readState, showMoreHref, toSearchQuery 
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  const t = getTranslator();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslator();
   return { title: t.t('sellers.title') };
 }
 
@@ -33,8 +33,8 @@ export default async function OrganisationSellerPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const slug = params.tenantSlug;
   const base = `/${slug}/sellers`;
   const api = publicClient(slug);

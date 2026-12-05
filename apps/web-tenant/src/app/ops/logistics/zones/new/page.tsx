@@ -15,13 +15,13 @@ import { AuditEntryCard } from '../../../../people/ambassadors/AuditEntryCard';
 import { proposeZoneAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swa.zone.new'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swa.zone.new'), robots: { index: false, follow: false } }; }
 
 export default async function NewZonePage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   const base = `${ZONES_HREF}/new`;
   await requireSession(base);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const step = chainStep(searchParams.step);
   const d = readZoneDraft(searchParams);
   let defs: ZoneFeeDefinition[] = [];
@@ -32,7 +32,7 @@ export default async function NewZonePage(props: { searchParams: Promise<Record<
   const failed = (searchParams.error ?? '').split(',').filter((x) => /^[A-Za-z0-9_]{2,60}$/.test(x));
   const carried = Object.fromEntries(Object.entries(d).filter(([, v]) => v !== ''));
   const proposalId = isUuid(searchParams.proposalId) ? searchParams.proposalId : null;
-  if (!tenantHasPerm('logistics.zones.manage')) {
+  if (!await tenantHasPerm('logistics.zones.manage')) {
     return <section><h1>{t.t('swa.zone.new')}</h1><div className="kv-card kv-card--notice" role="alert"><strong>{t.t('swa.zone.state.restricted.title')}</strong><p>{t.t('swa.zone.state.restricted.body')}</p></div></section>;
   }
   return (

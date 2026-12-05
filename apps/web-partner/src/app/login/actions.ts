@@ -9,7 +9,7 @@
 // Errors surface as an error CODE in the query (never a phone, never a token). Tokens land in the httpOnly session cookies only.
 // 'use server' files export ONLY async functions.
 import { redirect } from 'next/navigation';
-import { cookies, type UnsafeUnwrappedCookies } from 'next/headers';
+import { cookies } from 'next/headers';
 import { anonClient } from '../../lib/api-client';
 import { setSession } from '../../lib/partner-auth';
 import { env } from '../../lib/env';
@@ -22,19 +22,19 @@ const short = (maxAge: number) => ({ httpOnly: true, secure: env.isProduction, s
 const str = (fd: FormData, k: string) => String(fd.get(k) ?? '').trim();
 const enc = encodeURIComponent;
 
-function clearPending(): void {
-  for (const k of [PENDING_PHONE, CHOICE, CHALLENGE]) (cookies() as unknown as UnsafeUnwrappedCookies).set(k, '', { ...short(0) });
+async function clearPending(): Promise<void> {
+  for (const k of [PENDING_PHONE, CHOICE, CHALLENGE]) (await cookies()).set(k, '', { ...short(0) });
 }
 /** After a sign-in answer: a session, a chooser, or the second factor. Never returns. */
-function land(e: unknown): never {
+async function land(e: unknown): Promise<never> {
   if (e instanceof SdkError && e.code === 'PARTNER_CHOICE_REQUIRED') {
     const d = (e.details ?? {}) as { choiceToken?: string; partners?: Array<{ id: string; name: string }> };
-    (cookies() as unknown as UnsafeUnwrappedCookies).set(CHOICE, JSON.stringify({ token: d.choiceToken ?? '', partners: d.partners ?? [] }), short(300));
+    (await cookies()).set(CHOICE, JSON.stringify({ token: d.choiceToken ?? '', partners: d.partners ?? [] }), short(300));
     redirect('/login?step=choose');
   }
   if (e instanceof SdkError && e.code === 'TWO_FACTOR_PENDING') {
     const d = (e.details ?? {}) as { challengeToken?: string };
-    (cookies() as unknown as UnsafeUnwrappedCookies).set(CHALLENGE, d.challengeToken ?? '', short(300));
+    (await cookies()).set(CHALLENGE, d.challengeToken ?? '', short(300));
     redirect('/login?step=2fa');
   }
   const code = e instanceof SdkError ? e.code : 'LOGIN_FAILED';
@@ -53,9 +53,9 @@ export async function verifyOtpAction(formData: FormData): Promise<void> {
   if (!phone) redirect('/login?error=PHONE_MISSING');
   let tokens;
   try { tokens = await anonClient().partner.auth.verify(phone, str(formData, 'code')); }
-  catch (e) { land(e); }
-  setSession(tokens.accessToken, tokens.refreshToken, tokens.expiresInSec);
-  clearPending();
+  catch (e) { await land(e); }
+  await setSession(tokens.accessToken, tokens.refreshToken, tokens.expiresInSec);
+  await clearPending();
   redirect('/dashboard');
 }
 
@@ -65,9 +65,9 @@ export async function chooseAction(formData: FormData): Promise<void> {
   if (!rec.token) redirect('/login?error=PARTNER_CHOICE_INVALID');
   let tokens;
   try { tokens = await anonClient().partner.auth.choose(rec.token, str(formData, 'partnerId')); }
-  catch (e) { land(e); }
-  setSession(tokens.accessToken, tokens.refreshToken, tokens.expiresInSec);
-  clearPending();
+  catch (e) { await land(e); }
+  await setSession(tokens.accessToken, tokens.refreshToken, tokens.expiresInSec);
+  await clearPending();
   redirect('/dashboard');
 }
 
@@ -77,12 +77,12 @@ export async function twoFactorAction(formData: FormData): Promise<void> {
   let tokens;
   try { tokens = await anonClient().partner.auth.verifyTwoFactor({ challengeToken, code: str(formData, 'code') }); }
   catch (e) { const code = e instanceof SdkError ? e.code : 'LOGIN_FAILED'; redirect(`/login?step=2fa&error=${enc(code)}`); }
-  setSession(tokens.accessToken, tokens.refreshToken, tokens.expiresInSec);
-  clearPending();
+  await setSession(tokens.accessToken, tokens.refreshToken, tokens.expiresInSec);
+  await clearPending();
   redirect('/dashboard');
 }
 
 export async function startOverAction(): Promise<void> {
-  clearPending();
+  await clearPending();
   redirect('/login');
 }

@@ -21,7 +21,7 @@ function errorKey(e: unknown): string {
 }
 
 export async function exportProfileAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const userId = String(formData.get('userId') ?? '').trim();
   if (!userId) redirect('/analytics/farmer-360');
   const built = buildExport({ reason: String(formData.get('reason') ?? '') });

@@ -12,14 +12,14 @@ import { POS, ROLL_PAGE_SIZE, parseCode, parseId, parseReason } from '../../../f
 import { loadCounter } from '../../../features/ops3/counter-load';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('ops3.pos.collect.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('ops3.pos.collect.title'), robots: { index: false, follow: false } }; }
 
 export default async function PosCollectPage(
   props: { searchParams?: Promise<Record<string, string | string[] | undefined>> }
 ) {
   const searchParams = await props.searchParams;
   await requireSession(POS.collect);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const ctx = await loadCounter(parseId(searchParams?.mcc));
   const code = parseCode(searchParams?.code);
   const cursorRaw = searchParams?.cursor; const cursor = typeof cursorRaw === 'string' && /^[A-Za-z0-9+/=_-]{1,200}$/.test(cursorRaw) ? cursorRaw : undefined;

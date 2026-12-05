@@ -29,9 +29,9 @@ const STATUSES: DraftStatus[] = ['awaiting_checker', 'drafting', 'posted', 'reje
 
 export default async function CorrectionQueuePage(props: { searchParams: Promise<{ status?: string; cursor?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
-  const viewer = adminUserId();
+  const viewer = await adminUserId();
   const status = searchParams.status && (STATUSES as string[]).includes(searchParams.status) ? searchParams.status : undefined;
 
   let rows: Row[] = []; let next: string | null = null; let notice: string | undefined;

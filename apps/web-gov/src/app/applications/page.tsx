@@ -15,8 +15,8 @@ import { appChainBack, appChainFor, applicationsState, cursorParam, schemeFilter
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('gov2.apps.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('gov2.apps.title'), robots: { index: false, follow: false } };
 }
 
 const errOf = (e: unknown): ReadError => (e instanceof SdkError ? { status: e.status, code: e.code } : { status: 500, code: 'UNKNOWN' });
@@ -26,7 +26,7 @@ export default async function ApplicationsPage(
 ) {
   const searchParams = await props.searchParams;
   const me = await requireGov('/applications');
-  const t = getTranslator();
+  const t = await getTranslator();
   const chain = appChainFor(searchParams, false);
   const act = chain ? chain2State(chain, searchParams) : null;
   if (chain && act) return <Gov2Chain t={t} chain={chain} state={act} back={appChainBack(null)} />;
@@ -45,5 +45,5 @@ export default async function ApplicationsPage(
   let schemes: GovScheme[] = [];
   try { schemes = await client.gov.schemes.list(); } catch { schemes = []; }
   return <ApplicationsListView t={t} state={applicationsState(items, err)} me={me} items={items ?? []} schemes={schemes}
-    status={status} scheme={scheme} cursor={cursor} nextCursor={nextCursor} lang={getLang()} />;
+    status={status} scheme={scheme} cursor={cursor} nextCursor={nextCursor} lang={await getLang()} />;
 }

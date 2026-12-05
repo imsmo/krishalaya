@@ -21,7 +21,7 @@ import { AsOf } from '../../../../../components/AsOf';
 import { asOfLabels } from '../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swe.cold.subjectTitle'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swe.cold.subjectTitle'), robots: { index: false, follow: false } }; }
 
 export default async function ColdSubjectPage(
   props: { params: Promise<{ id: string }>; searchParams: Promise<{ type?: string; hours?: string; cursor?: string; error?: string; recorded?: string }> }
@@ -32,8 +32,8 @@ export default async function ColdSubjectPage(
   const id = isUuid(params.id) ? params.id : '';
   const self = coldSubjectHref(type, params.id);
   await requireSession(self);
-  const t = getTranslator(); const lang = getLang();
-  const canManage = tenantHasPerm('logistics.manage');
+  const t = await getTranslator(); const lang = await getLang();
+  const canManage = await tenantHasPerm('logistics.manage');
   const hours = Math.min(24 * 90, Math.max(1, Number(searchParams.hours) || 72));
   let s: ColdSubjectDetail | null = null; let state: string | null = id ? null : 'notFound';
   if (id) { try { s = await tenantClient().coldChain.subject(type, id, { hours, cursor: searchParams.cursor, limit: 200 }); } catch (e) { state = swePageState(e instanceof SdkError ? e.status : undefined, false); } }

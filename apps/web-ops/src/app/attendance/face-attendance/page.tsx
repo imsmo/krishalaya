@@ -8,10 +8,10 @@ import { getTranslator } from '../../../lib/i18n';
 import { FaceAttendanceView } from '../../../components/ops1/FaceViews';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops1.face.attendance.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops1.face.attendance.title'), robots: { index: false, follow: false } };
 }
 export default async function FaceAttendancePage() {
   await requireSession('/attendance/face-attendance');
-  return <FaceAttendanceView t={getTranslator()} />;
+  return <FaceAttendanceView t={await getTranslator()} />;
 }

@@ -26,8 +26,8 @@ import {
 import { cancelRemittanceAction, depositRemittanceAction, openRemittanceAction, reconcileRemittanceAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('cod.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('cod.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['opened', 'deposited', 'reconciled', 'cancelled']);
@@ -44,12 +44,12 @@ export default async function CodPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/cod');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const now = Date.now();
   const status = isRemittanceStatus(searchParams.status) ? searchParams.status : undefined;
   // Display gating only — the API re-enforces the permission AND maker≠checker on the reconcile call.
-  const canReconcile = tenantHasPerm('payout.manage');
+  const canReconcile = await tenantHasPerm('payout.manage');
 
   let outstanding: OutstandingRow[] = []; let outFailed = false;
   try { outstanding = (await tenantClient().shipments.codOutstanding()) as OutstandingRow[]; }

@@ -48,7 +48,7 @@ export default async function BreachDetailPage(
 ) {
   const searchParams = await props.searchParams;
   const params = await props.params;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let breach: BreachRow | undefined; let notice: string | undefined;
@@ -68,7 +68,7 @@ export default async function BreachDetailPage(
   }
 
   // DISPLAY GATING ONLY — the unverified `sub` claim. `ck_breach_signoff_ne_opener` and the service both refuse.
-  const viewerId = adminUserId();
+  const viewerId = await adminUserId();
   const notifyOK = notifyOfferable(nv?.notifiable);
   const blockedKey = notifyBlockedKey(nv?.notifiable);
   const shortfall = reachShortfall(nv?.affectedCount, nv?.reached);

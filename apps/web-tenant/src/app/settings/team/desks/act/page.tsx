@@ -19,15 +19,15 @@ import { AuditEntryCard } from '../../../../people/ambassadors/AuditEntryCard';
 import { proposeDeskAction } from '../actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dk.act.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dk.act.title'), robots: { index: false, follow: false } };
 }
 
 export default async function DeskActPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(DESKS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const kind = isActKind(searchParams.kind) ? searchParams.kind : 'install_templates';
   const deskId = isUuid(searchParams.deskId) ? searchParams.deskId : '';
   const step = mutateStep(searchParams.step);

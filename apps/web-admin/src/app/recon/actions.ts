@@ -21,7 +21,7 @@ function errorKey(e: unknown): string {
 }
 
 export async function openInvestigationAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const runId = String(formData.get('runId') ?? '').trim();
   const summary = String(formData.get('summary') ?? '');
   const sevRaw = String(formData.get('severity') ?? 'high');
@@ -38,7 +38,7 @@ export async function openInvestigationAction(formData: FormData): Promise<void>
 }
 
 export async function updateInvestigationAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const action = String(formData.get('action') ?? '');
   const note = String(formData.get('note') ?? '');
@@ -52,7 +52,7 @@ export async function updateInvestigationAction(formData: FormData): Promise<voi
 }
 
 export async function freezeAccountAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
   const action = String(formData.get('action') ?? '');
   const reason = String(formData.get('reason') ?? '');
@@ -74,7 +74,7 @@ export async function freezeAccountAction(formData: FormData): Promise<void> {
  *  last thing anybody wants. The verification is also recorded server-side, so the URL is a convenience and never the
  *  record. */
 export async function verifyChainAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const txnId = String(formData.get('txnId') ?? '').trim();
   const accountId = String(formData.get('accountId') ?? '').trim();
   if (!txnId || !accountId) redirect('/recon/ledger');
@@ -91,7 +91,7 @@ export async function verifyChainAction(formData: FormData): Promise<void> {
  *  whole message: "they disagree" without the size and direction does not tell an operator whether a farmer has been
  *  shown money they do not have. */
 export async function verifyBalanceAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const accountId = String(formData.get('accountId') ?? '').trim();
   if (!accountId) redirect('/recon/accounts');
   let matches = true; let delta = '0';

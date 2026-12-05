@@ -26,7 +26,7 @@ import { text } from './store1b-harness';
 import { C, ORG, SLUG, reset } from './store6a-fixtures';
 
 beforeEach(() => reset());
-const tenant = async (sp: Record<string, string> = {}) => renderToStaticMarkup(await TenantApp({ params: Promise.resolve({ tenantSlug: SLUG }), searchParams: Promise.resolve(sp) }));
+const tenant = async (sp: Record<string, string> = {}) => await renderToStaticMarkup(await TenantApp({ params: Promise.resolve({ tenantSlug: SLUG }), searchParams: Promise.resolve(sp) }));
 const SL = { notNow: en['store6b.app.status.notNow'], added: en['store6b.app.status.added'], cannot: en['store6b.app.cannot'] };
 
 describe('STORE-6b · /app — the invitation section', () => {
@@ -38,13 +38,13 @@ describe('STORE-6b · /app — the invitation section', () => {
     expect(await tenant()).not.toContain('data-kv-install-state');
     expect(await tenant({ install: 'junk' })).not.toContain('data-kv-install-state');
   });
-  it('the device\'s status line: "Not now — until <date>" · "added" · W3137 for a browser with no prompt · nothing', () => {
+  it('the device\'s status line: "Not now — until <date>" · "added" · W3137 for a browser with no prompt · nothing', async () => {
     const until = Date.parse('2026-11-16T10:00:00.000Z');
-    const r = (view: Parameters<typeof InstallStatusView>[0]['view']) => renderToStaticMarkup(<InstallStatusView view={view} labels={SL} fmt={() => '16 Nov 2026'} />);
-    expect(text(r({ kind: "notnow", until })).trim()).toBe('You said "Not now" on this phone — the invitation waits until 16 Nov 2026.');
-    expect(r({ kind: 'added' })).toContain('data-kv-install-status="added"');
-    expect(text(r({ kind: "cannot" })).trim()).toBe(en['store6b.app.cannot']);
-    expect(r(null)).toBe('');
+    const r = async (view: Parameters<typeof InstallStatusView>[0]['view']) => await renderToStaticMarkup(<InstallStatusView view={view} labels={SL} fmt={() => '16 Nov 2026'} />);
+    expect(text(await r({ kind: "notnow", until })).trim()).toBe('You said "Not now" on this phone — the invitation waits until 16 Nov 2026.');
+    expect(await r({ kind: 'added' })).toContain('data-kv-install-status="added"');
+    expect(text(await r({ kind: "cannot" })).trim()).toBe(en['store6b.app.cannot']);
+    expect(await r(null)).toBe('');
   });
   it('the switch ON → the rule (second visit, 30 days, the organisation named); OFF → the honest line; the platform → OFF', async () => {
     C.flags = { storefront_install_prompt: true };
@@ -54,12 +54,12 @@ describe('STORE-6b · /app — the invitation section', () => {
     C.flags = { storefront_install_prompt: false };
     h = await tenant();
     expect(h).toContain('data-kv-invite="off"'); expect(text(h)).toContain(en['store6b.app.off'].replace('{name}', ORG));
-    const p = renderToStaticMarkup(await PlatformApp({ searchParams: Promise.resolve({ install: 'error' }) }));
+    const p = await renderToStaticMarkup(await PlatformApp({ searchParams: Promise.resolve({ install: 'error' }) }));
     expect(p).toContain('data-kv-invite="off"'); expect(text(p)).toContain(en['store6b.app.off'].replace('{name}', PLATFORM_BRAND.platformStoreName));
     expect(p).toContain('data-kv-install-state="error"');
   });
   it('still no install button or form on this page; no size figure; the drafts line is TRUE and links On this phone', async () => {
-    for (const h of [await tenant({ install: 'success' }), renderToStaticMarkup(await PlatformApp({ searchParams: Promise.resolve({}) }))]) {
+    for (const h of [await tenant({ install: 'success' }), await renderToStaticMarkup(await PlatformApp({ searchParams: Promise.resolve({}) }))]) {
       expect(h).not.toMatch(/<button|<form/);
       expect(text(h)).not.toMatch(/\d+(\.\d+)?\s?MB|under \d|6,?000/i);
       expect(h).toContain('data-kv-drafts="kept"'); expect(h).not.toContain('data-kv-coming');

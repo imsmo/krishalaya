@@ -16,8 +16,8 @@ import { issuanceQuery, listState, type InsurerFailure } from '../../../features
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner2.issuance.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner2.issuance.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InsurerIssuancePage(
@@ -25,7 +25,7 @@ export default async function InsurerIssuancePage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await insurerGate();
   const form = chain2State('issuance_form', searchParams);
   if (form) return <InsurerChain t={t} chain="issuance_form" state={form} />;

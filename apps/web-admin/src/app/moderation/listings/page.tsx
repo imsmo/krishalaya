@@ -33,9 +33,9 @@ interface Row {
 
 export default async function HeldListingsPage(props: { searchParams: Promise<{ cursor?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
-  const viewer = adminUserId();
+  const viewer = await adminUserId();
 
   let rows: Row[] = []; let next: string | null = null; let notice: string | undefined;
   try {

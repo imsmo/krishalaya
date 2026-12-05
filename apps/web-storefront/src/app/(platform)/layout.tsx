@@ -16,7 +16,7 @@
 // platform's public flags (no tenant: the four platform-scoped keys; unreadable → no ribbon, the switches fail open); and a `BoundaryProvider` (no
 // store, the request's language) so `(platform)/not-found.tsx` / `(platform)/error.tsx` render inside this chrome with "Back to the bazaar" → `/`.
 import type { Metadata } from 'next';
-import { headers, type UnsafeUnwrappedHeaders } from 'next/headers';
+import { headers } from 'next/headers';
 import type { StorefrontFlags } from '@krishalaya/sdk-js';
 import { publicClient } from '../../lib/api-client';
 import { getLang } from '../../lib/i18n';
@@ -36,28 +36,28 @@ import { PLATFORM_BRAND, PLATFORM_ICONS } from '../../features/branding/brand-th
 import { PLATFORM_CHROME } from '../../features/store4a/account';
 import { appHref } from '../../features/store6b/paths';
 
-const cacheable = () => (headers() as unknown as UnsafeUnwrappedHeaders).get(CACHEABLE_HEADER) === 'public';
+const cacheable = async () => (await headers()).get(CACHEABLE_HEADER) === 'public';
 
-export function generateMetadata(): Metadata {
-  return cacheable() ? { other: { 'kv-cacheable': 'public' } } : {};
+export async function generateMetadata(): Promise<Metadata> {
+  return await cacheable() ? { other: { 'kv-cacheable': 'public' } } : {};
 }
 
 export default async function PlatformLayout({ children }: { children: React.ReactNode }) {
-  const signal = signalLabels('/offline');
+  const signal = await signalLabels('/offline');
   let flags: StorefrontFlags | null = null;
   try { flags = await publicClient().storefront.flags(); } catch { flags = null; }
-  const renderedAt = cacheable() ? new Date().toISOString() : null;
+  const renderedAt = await cacheable() ? new Date().toISOString() : null;
   return (
     <>
       <SiteHeader />
       <main className="kv-container" id="main" {...(renderedAt ? { 'data-kv-rendered-at': renderedAt } : {})}>
         <OnlineGuard labels={signal} />
         <KillSwitchRibbon chrome={PLATFORM_CHROME} flags={flags} />
-        <SignalReasons words={reasonWords()} needsSignal={signal.needsSignal} />
-        <UpdateNotice labels={updateLabels()} />
-        {renderedAt && <CachedBand at={renderedAt} labels={bandLabels()} />}
-        <BoundaryProvider store={null} lang={getLang()}>{children}</BoundaryProvider>
-        <InstallInvite name={PLATFORM_BRAND.platformStoreName} iconHref={PLATFORM_ICONS[0].src} flagOn={false} appHref={appHref(PLATFORM_CHROME)} labels={inviteLabels()} />
+        <SignalReasons words={await reasonWords()} needsSignal={signal.needsSignal} />
+        <UpdateNotice labels={await updateLabels()} />
+        {renderedAt && <CachedBand at={renderedAt} labels={await bandLabels()} />}
+        <BoundaryProvider store={null} lang={await getLang()}>{children}</BoundaryProvider>
+        <InstallInvite name={PLATFORM_BRAND.platformStoreName} iconHref={PLATFORM_ICONS[0].src} flagOn={false} appHref={appHref(PLATFORM_CHROME)} labels={await inviteLabels()} />
       </main>
       <SiteFooter />
     </>

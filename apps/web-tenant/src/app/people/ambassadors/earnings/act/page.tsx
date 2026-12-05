@@ -30,8 +30,8 @@ import { StaleDiffChip } from '../../../../../components/StaleDiffChip';
 import { staleLabels } from '../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('swb.run.actTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('swb.run.actTitle'), robots: { index: false, follow: false } };
 }
 const AUDIT_ACTION = { prepare: 'ambassador.payout_run.prepared', confirm: 'ambassador.payout_run.confirmed', pay: 'ambassador.payout_run.paid', refuse: 'ambassador.payout_run.refused' } as const;
 const num = (v: string | undefined) => (/^\d{1,9}$/.test(v ?? '') ? Number(v) : 0);
@@ -39,8 +39,8 @@ const num = (v: string | undefined) => (/^\d{1,9}$/.test(v ?? '') ? Number(v) : 
 export default async function RunActPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(EARNINGS_ACT_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null | undefined) => moneyText(m && /^\d+$/.test(m) ? m : '0', 'INR', lang);
   const act = isRunAct(searchParams.act) ? searchParams.act : 'confirm';
   const step = mutateStep(searchParams.step);

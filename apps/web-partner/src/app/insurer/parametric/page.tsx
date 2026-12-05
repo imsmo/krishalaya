@@ -15,8 +15,8 @@ import { honestState, parametricCounts, type InsurerFailure, type ParametricCoun
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner2.parametric.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner2.parametric.title'), robots: { index: false, follow: false } };
 }
 
 export default async function InsurerParametricPage(
@@ -24,7 +24,7 @@ export default async function InsurerParametricPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   await insurerGate();
   const act = chain2State('parametric_act', searchParams);
   if (act) return <InsurerChain t={t} chain="parametric_act" state={act} />;

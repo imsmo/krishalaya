@@ -29,8 +29,8 @@ export const dynamic = 'force-dynamic';
 
 const MODULE = 'live';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('mutate.live.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('mutate.live.title'), robots: { index: false, follow: false } };
 }
 
 export default async function LiveActPage(
@@ -40,8 +40,8 @@ export default async function LiveActPage(
   const params = await props.params;
   const PATH = liveActPath(params.id);
   await requireSession(PATH);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const step = mutateStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = readCarried(searchParams, LIVE_MUTATE_FIELDS);
   const carried = carryValues(step, values);

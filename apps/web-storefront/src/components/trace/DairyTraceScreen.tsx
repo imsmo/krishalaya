@@ -9,8 +9,8 @@ import { chromeField } from '../../features/store4a/account';
 import { isTraceToken, traceHref } from '../../features/store5b/trace';
 import { RefusalList } from '../RefusalList';
 
-export function DairyTraceScreen({ chrome, qrToken }: { chrome: AccountChrome; qrToken: string }) {
-  const t = getTranslator();
+export async function DairyTraceScreen({ chrome, qrToken }: { chrome: AccountChrome; qrToken: string }) {
+  const t = await getTranslator();
   return (
     <article className="kv-prose" data-kv-screen="dairy-trace" data-kv-chrome={chromeField(chrome)} data-kv-dairy="refused">
       <h1>{t.t('store5b.dairy.title')}</h1>

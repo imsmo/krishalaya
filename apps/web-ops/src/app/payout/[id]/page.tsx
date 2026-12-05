@@ -10,14 +10,14 @@ import { PayoutBillView } from '../../../components/ops1/PayoutBillView';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops1.payout.billTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops1.payout.billTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function PayoutBillPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   await requireSession(`/payout/${params.id}`);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const client = opsClient();
   let bill: MilkBill | null = null; let state: 'ok' | 'not_found' | 'off' = 'ok';
   try { bill = await client.dairy.getBill(params.id); }

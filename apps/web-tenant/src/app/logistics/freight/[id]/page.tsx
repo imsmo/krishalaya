@@ -42,8 +42,8 @@ import { closeFreightAction, disputeFreightLineAction, reconcileFreightAction, r
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('freight.recon.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('freight.recon.title'), robots: { index: false, follow: false } };
 }
 
 const TONE_CLASS: Record<'ok' | 'warn' | 'bad' | 'muted', string> = {
@@ -59,8 +59,8 @@ export default async function FreightReconPage(
   const searchParams = await props.searchParams;
   const params = await props.params;
   await requireSession(`/logistics/freight/${params.id}`);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let detail: FreightReconDetail | null = null;
   let state = 'ok' as ReturnType<typeof detailState>;

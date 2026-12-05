@@ -39,7 +39,7 @@ export default async function CropCalendarsPage(
   props: { searchParams: Promise<{ categoryId?: string; season?: string; ok?: string; error?: string; why?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   const season = (SEASONS as readonly string[]).includes(searchParams.season ?? '') ? searchParams.season : undefined;

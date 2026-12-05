@@ -16,8 +16,8 @@ import type { RoleDef, PermissionDef, RoleAssignment } from '@krishalaya/sdk-js'
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('roles.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('roles.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['assigned', 'revoked', 'override']);
@@ -25,7 +25,7 @@ const OK = new Set(['assigned', 'revoked', 'override']);
 export default async function RolesPage(props: { searchParams: Promise<{ ok?: string; error?: string }> }) {
   const searchParams = await props.searchParams;
   await requireSession('/team/roles');
-  const t = getTranslator();
+  const t = await getTranslator();
 
   let roles: RoleDef[] = []; let perms: PermissionDef[] = []; let assignments: RoleAssignment[] = [];
   let rolesFailed = false; let permsFailed = false; let asgFailed = false;

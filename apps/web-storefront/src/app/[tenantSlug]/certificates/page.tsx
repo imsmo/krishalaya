@@ -9,8 +9,8 @@ import { tenantChrome } from '../../../features/store4a/account';
 export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('store5b.cert.title'), robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('store5b.cert.title'), robots: { index: false } };
 }
 
 export default async function Page(

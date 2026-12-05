@@ -29,7 +29,7 @@ interface CropsView { items: CropRow[]; seasons: string[]; basis: string }
 
 export default async function CropsPage(props: { searchParams: Promise<{ season?: string }> }) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   const season = (SEASONS as readonly string[]).includes(searchParams.season ?? '') ? searchParams.season : undefined;

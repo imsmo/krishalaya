@@ -22,8 +22,8 @@ import {
 import type { SchemeApplication, DbtTransfer, Scheme, ApplicationStatus } from '@krishalaya/sdk-js';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('scm.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('scm.title'), robots: { index: false, follow: false } };
 }
 
 const OK = new Set(['verify', 'clarify', 'approve', 'reject', 'close', 'dbt']);
@@ -41,8 +41,8 @@ export default async function SchemesPage(
   const searchParams = await props.searchParams;
   if (!env.featureSchemes) notFound();
   await requireSession('/schemes');
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const selected = searchParams.application || null;
   const statusFilter = (searchParams.status && (APPLICATION_STATUSES as readonly string[]).includes(searchParams.status)) ? searchParams.status as ApplicationStatus : undefined;
 

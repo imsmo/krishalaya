@@ -28,7 +28,7 @@ export function generateMetadata(): Metadata {
 }
 
 export default async function StuckRepliesPage() {
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
 
   let rows: ReplyRow[] = []; let notice: string | undefined;

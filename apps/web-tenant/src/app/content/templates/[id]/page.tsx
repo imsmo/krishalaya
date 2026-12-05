@@ -30,15 +30,15 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('templates.editor.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('templates.editor.title'), robots: { index: false, follow: false } };
 }
 
 export default async function TemplateEditorPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   await requireSession(templateHref(params.id));
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
 
   let v: TemplateView | null = null;
   let state: TemplatesPageState | null = null;

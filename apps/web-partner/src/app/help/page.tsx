@@ -12,8 +12,8 @@ import { chainState } from '../../features/partner1/refusals';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('partner1.help.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('partner1.help.title'), robots: { index: false, follow: false } };
 }
 
 export default async function HelpPage(
@@ -21,7 +21,7 @@ export default async function HelpPage(
 ) {
   const searchParams = await props.searchParams;
   await requirePartner();
-  const t = getTranslator();
+  const t = await getTranslator();
   const ticket = chainState('help_ticket', searchParams);
   if (ticket) return <ChainNotice t={t} chain="help_ticket" state={ticket} />;
   const retry = chainState('help_retry', searchParams);
@@ -34,5 +34,5 @@ export default async function HelpPage(
   } catch {
     mailbox = { kind: 'error' };
   }
-  return <HelpView t={t} lang={getLang()} mailbox={mailbox} />;
+  return <HelpView t={t} lang={await getLang()} mailbox={mailbox} />;
 }

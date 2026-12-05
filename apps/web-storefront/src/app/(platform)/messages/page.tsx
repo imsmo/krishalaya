@@ -14,8 +14,8 @@ export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 const KEEP = ['cursor'] as const;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('messages.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('messages.title'), robots: { index: false, follow: false } };
 }
 
 export default async function PlatformMessagesDoor(props: { searchParams: Promise<SP> }) {

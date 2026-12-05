@@ -21,10 +21,10 @@ import { RefusalList } from '../RefusalList';
 
 type SP = Record<string, string | string[] | undefined>;
 
-export function AccessibilityScreen({ chrome, searchParams }: { chrome: AccountChrome; searchParams: SP }) {
-  const t = getTranslator();
-  const lang = getLang();
-  const on: Record<AccessibilityMode, boolean> = { senior: getSeniorMode(), contrast: getContrastMode(), motion: getCalmMotion() };
+export async function AccessibilityScreen({ chrome, searchParams }: { chrome: AccountChrome; searchParams: SP }) {
+  const t = await getTranslator();
+  const lang = await getLang();
+  const on: Record<AccessibilityMode, boolean> = { senior: await getSeniorMode(), contrast: await getContrastMode(), motion: await getCalmMotion() };
   const { status, mode, want } = readA11yQuery(searchParams);
   const active = A11Y_MODES.filter((m) => on[m]);
   return (

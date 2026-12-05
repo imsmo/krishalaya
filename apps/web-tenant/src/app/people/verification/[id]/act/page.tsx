@@ -25,8 +25,8 @@ import { staleLabels } from '../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('kyc.act.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('kyc.act.title'), robots: { index: false, follow: false } };
 }
 
 export default async function KycActPage(
@@ -36,7 +36,7 @@ export default async function KycActPage(
   const params = await props.params;
   const base = `${docHref(params.id)}/act`;
   await requireSession(base);
-  const t = getTranslator();
+  const t = await getTranslator();
   const act = isDeskAct(searchParams.act) ? searchParams.act : 'reveal';
   const step = mutateStep(searchParams.step);
   const reasonCode = (searchParams.reasonCode ?? '').trim();

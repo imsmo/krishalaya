@@ -5,6 +5,6 @@ import { clearSession } from '../../../lib/auth';
 
 export async function POST(req: NextRequest) {
   const form = await req.formData();
-  if (form.get('_action') === 'logout') clearSession();
+  if (form.get('_action') === 'logout') await clearSession();
   return NextResponse.redirect(new URL('/login', req.url), { status: 303 });
 }

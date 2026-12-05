@@ -19,14 +19,14 @@ import { addDomainAction } from '../actions';
 import { DirArrow } from '../../../../../components/DirArrow'; // PC-56 RTL-1b-1: the arrow flips under dir="rtl"
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('dom.new.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('dom.new.title'), robots: { index: false, follow: false } };
 }
 
 export default async function AddDomainPage(props: { searchParams: Promise<Record<string, string | undefined>> }) {
   const searchParams = await props.searchParams;
   await requireSession(DOMAIN_NEW_HREF);
-  const t = getTranslator();
+  const t = await getTranslator();
   const step = chainStep(searchParams.step);
   const domain = (searchParams.domain ?? '').slice(0, 255);
   const reason = (searchParams.reason ?? '').slice(0, 500);

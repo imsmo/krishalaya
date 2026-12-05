@@ -26,7 +26,7 @@ export default async function PlacementsPage(
   props: { searchParams: Promise<{ cursor?: string; cellId?: string; shardId?: string; ok?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const cellId = (searchParams.cellId ?? '').trim() || undefined;
   const shardId = (searchParams.shardId ?? '').trim() || undefined;

@@ -29,8 +29,8 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('banners.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('banners.title'), robots: { index: false, follow: false } };
 }
 
 const str = (v: string | string[] | undefined) => (typeof v === 'string' && v.trim().length > 0 ? v.trim() : null);
@@ -40,8 +40,8 @@ export default async function BannersPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession(BANNERS_HREF);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const filters = { phase: str(searchParams.phase), placement: str(searchParams.placement), languageCode: str(searchParams.languageCode) };
   const cursor = str(searchParams.cursor);
 

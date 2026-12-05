@@ -15,7 +15,7 @@
 //     is answered from memory, never applied twice). Success → `?ok=saved` (W3135: "applied to your account; senior mode on this device").
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
-import { cookies, type UnsafeUnwrappedCookies } from 'next/headers';
+import { cookies } from 'next/headers';
 import { SdkError } from '@krishalaya/sdk-js';
 import type { NotificationMatrix } from '@krishalaya/sdk-js';
 import { isSupported } from '@krishalaya/i18n';
@@ -32,8 +32,8 @@ const ONE_YEAR = 60 * 60 * 24 * 365;
 const api = (c: AccountChrome) => serverClient(c.kind === 'tenant' ? c.slug : undefined);
 const page = (c: AccountChrome, q: Record<string, string> = {}) => accountHref(c, 'preferences', q);
 const cookieOpts = (c: AccountChrome, maxAge: number) => ({ httpOnly: true, sameSite: 'lax' as const, secure: true, path: accountHref(c, 'preferences'), maxAge });
-const keep = (c: AccountChrome, d: PrefsDraft) => (cookies() as unknown as UnsafeUnwrappedCookies).set(PREFS_DRAFT_COOKIE, encodePrefsDraft(d), cookieOpts(c, 900));
-const spend = (c: AccountChrome) => (cookies() as unknown as UnsafeUnwrappedCookies).set(PREFS_DRAFT_COOKIE, '', cookieOpts(c, 0));
+const keep = async (c: AccountChrome, d: PrefsDraft) => (await cookies()).set(PREFS_DRAFT_COOKIE, encodePrefsDraft(d), cookieOpts(c, 900));
+const spend = async (c: AccountChrome) => (await cookies()).set(PREFS_DRAFT_COOKIE, '', cookieOpts(c, 0));
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export async function reviewPreferencesAction(fd: FormData): Promise<void> {
@@ -54,7 +54,7 @@ export async function reviewPreferencesAction(fd: FormData): Promise<void> {
   const language = allowed.has(langRaw) && langRaw !== matrix.language.current ? langRaw : null;
   const draft: PrefsDraft = { v: 1, key, changes, consent, quiet, language };
   if (draftIsEmpty(draft)) redirect(page(c, { error: 'nothing', k: key }));
-  keep(c, draft);
+  await keep(c, draft);
   redirect(page(c, { step: 'review', k: key }));                                                       // W3134
 }
 
@@ -84,10 +84,10 @@ export async function submitPreferencesAction(fd: FormData): Promise<void> {
     if (!st.failure) (await cookies()).set(LANG_COOKIE, draft.language, { httpOnly: false, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: ONE_YEAR });
   }
   if (st.failure) {
-    keep(c, draft);
+    await keep(c, draft);
     redirect(page(c, { step: 'review', k: key, failure: st.failure, ...(st.event ? { event: st.event } : {}) }));   // W3136
   }
-  spend(c);
+  await spend(c);
   revalidatePath(page(c));
   redirect(page(c, { ok: 'saved' }));                                                                    // W3135
 }

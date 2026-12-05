@@ -12,7 +12,7 @@ type SP = Record<string, string | string[] | undefined>;
 
 export async function generateMetadata(props: { params: Promise<{ tenantSlug: string; qrToken: string }> }): Promise<Metadata> {
   const params = await props.params;
-  const t = getTranslator();
+  const t = await getTranslator();
   const r = await loadTrace(tenantChrome(params.tenantSlug), params.qrToken);
   if (r.kind === 'ok') return { title: t.t('trace.title') };
   return { title: t.t(r.kind === 'no_longer' ? 'store5b.trace.noLongerTitle' : r.kind === 'not_published' ? 'trace.notPublishedTitle' : 'trace.notFoundTitle'), robots: { index: false } };

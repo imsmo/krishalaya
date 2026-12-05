@@ -11,15 +11,15 @@ import { EnwrReceiptView, type ReceiptState } from '../../../../components/ops2/
 import { parseId } from '../../../../features/ops2/receipts';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops2.enwrReceipt.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops2.enwrReceipt.title'), robots: { index: false, follow: false } };
 }
 
 export default async function EnwrReceiptPage(props: { params: Promise<{ id: string }> }) {
   const params = await props.params;
   const id = parseId(params.id);
   await requireSession(id ? `/warehouse/enwr/${id}` : '/warehouse/enwr/registry');
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   let state: ReceiptState = 'unavailable'; let receipt: NwrReceipt | null = null; let unitCode: string | null = null;
   if (id) {
     try {

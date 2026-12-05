@@ -22,7 +22,7 @@ function errorKey(e: unknown): string {
 const enc = encodeURIComponent;
 
 export async function toggleProviderAction(formData: FormData): Promise<void> {
-  requireAdmin();
+  await requireAdmin();
   const code = String(formData.get('code') ?? '').trim();
   if (!code) redirect('/providers');
   const built = buildToggle({ action: String(formData.get('action') ?? ''), reason: String(formData.get('reason') ?? '') });

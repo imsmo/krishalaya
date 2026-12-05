@@ -22,8 +22,8 @@ import { AuditEntryCard } from '../../../../people/ambassadors/AuditEntryCard';
 import { cancelJobAction } from './actions';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('lab.cancel.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('lab.cancel.title'), robots: { index: false, follow: false } };
 }
 
 export default async function CancelJobPage(
@@ -33,8 +33,8 @@ export default async function CancelJobPage(
   const params = await props.params;
   const base = cancelHref(params.id);
   await requireSession(base);
-  const t = getTranslator();
-  const lang = getLang();
+  const t = await getTranslator();
+  const lang = await getLang();
   const money = (m: string | null | undefined) => moneyText(m ?? '0', 'INR', lang);
   const step = chainStep(typeof searchParams.step === 'string' ? searchParams.step : undefined);
   const values = carried(CANCEL_KEYS, (k) => searchParams[k]);

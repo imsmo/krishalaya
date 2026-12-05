@@ -30,7 +30,7 @@ export default async function ShardsPage(
   props: { searchParams: Promise<{ cursor?: string; cellId?: string; status?: string; ok?: string; error?: string }> }
 ) {
   const searchParams = await props.searchParams;
-  requireAdmin();
+  await requireAdmin();
   const t = getTranslator();
   const status = isNodeStatus(searchParams.status ?? '') ? searchParams.status : undefined;
   const cellId = (searchParams.cellId ?? '').trim() || undefined;

@@ -6,10 +6,10 @@ import { getTranslator } from '../../../lib/i18n';
 import { BiometricCanonView } from '../../../components/ops1/FaceViews';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('ops1.bio.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('ops1.bio.title'), robots: { index: false, follow: false } };
 }
 export default async function BiometricCanonPage() {
   await requireSession('/canon/biometric');
-  return <BiometricCanonView t={getTranslator()} />;
+  return <BiometricCanonView t={await getTranslator()} />;
 }

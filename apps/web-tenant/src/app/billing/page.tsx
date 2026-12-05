@@ -36,8 +36,8 @@ import type { Plan, Subscription, BillingConsoleView, SaasInvoiceRow, SaasPayQuo
 
 export const dynamic = 'force-dynamic';
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('billing.title'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('billing.title'), robots: { index: false, follow: false } };
 }
 
 const ERR = new Set(['plan', 'apply', 'cancel']);
@@ -48,9 +48,9 @@ export default async function BillingPage(
 ) {
   const searchParams = await props.searchParams;
   await requireSession('/billing');
-  const t = getTranslator();
-  const lang = getLang();
-  const canBilling = tenantHasPerm('tenant.settings');
+  const t = await getTranslator();
+  const lang = await getLang();
+  const canBilling = await tenantHasPerm('tenant.settings');
   const tab = tabOf(searchParams.tab);
 
   let current: { subscription: Subscription | null; limits?: Record<string, string>; usage?: Record<string, string> } = { subscription: null };

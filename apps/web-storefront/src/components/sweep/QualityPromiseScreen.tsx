@@ -13,8 +13,8 @@ import type { AccountChrome } from '../../features/store4a/account';
 import { QUALITY_WINDOW_HOURS, rulesFor, type DisputesState, type QualityRule } from '../../features/sweep/quality-rules';
 import { helpLinkHref } from './HelpScreen';
 
-export function QualityPromiseScreen({ chrome, disputes }: { chrome: AccountChrome; disputes: DisputesState }) {
-  const t = getTranslator();
+export async function QualityPromiseScreen({ chrome, disputes }: { chrome: AccountChrome; disputes: DisputesState }) {
+  const t = await getTranslator();
   const hours = String(QUALITY_WINDOW_HOURS);
   const rules = rulesFor(chrome.kind, disputes);
   const general = rules.filter((r) => !r.disputes);

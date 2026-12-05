@@ -10,8 +10,8 @@ export const dynamic = 'force-dynamic';
 type SP = Record<string, string | string[] | undefined>;
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 
-export function generateMetadata(): Metadata {
-  return { title: getTranslator().t('store4a.form.editTitle'), robots: { index: false, follow: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslator()).t('store4a.form.editTitle'), robots: { index: false, follow: false } };
 }
 
 export default async function Page(

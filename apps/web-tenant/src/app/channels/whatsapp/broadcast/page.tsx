@@ -13,7 +13,7 @@ import { WhatsAppRefusalScreen } from '../../../../components/WhatsAppRefusalScr
 import { BROADCAST_FORM_HREF, COMMS_HREF, WA_BROADCAST_HREF, WA_SETTINGS_HREF } from '../../../../features/comms/broadcasts';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('wa.broadcast.title'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('wa.broadcast.title'), robots: { index: false, follow: false } }; }
 
 export default async function WhatsAppBroadcastPage() {
   await requireSession(WA_BROADCAST_HREF);

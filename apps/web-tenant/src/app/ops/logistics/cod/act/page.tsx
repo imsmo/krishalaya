@@ -21,7 +21,7 @@ import { StaleDiffChip } from '../../../../../components/StaleDiffChip';
 import { staleLabels } from '../../../../../features/swf/console';
 
 export const dynamic = 'force-dynamic';
-export function generateMetadata(): Metadata { return { title: getTranslator().t('swa.cod.actTitle'), robots: { index: false, follow: false } }; }
+export async function generateMetadata(): Promise<Metadata> { return { title: (await getTranslator()).t('swa.cod.actTitle'), robots: { index: false, follow: false } }; }
 const AUDIT: Record<string, [string, string]> = {
   openDay: ['cod_cash_day', 'logistics.cod_cash_day_opened'], closeDay: ['cod_cash_day', 'logistics.cod_cash_day_closed'], collectShortfall: ['cod_shortfall', 'logistics.cod_shortfall_collected'],
 };
@@ -31,7 +31,7 @@ export default async function CodActPage(props: { searchParams: Promise<Record<s
   const searchParams = await props.searchParams;
   const base = `${COD_HREF}/act`;
   await requireSession(base);
-  const t = getTranslator(); const lang = getLang();
+  const t = await getTranslator(); const lang = await getLang();
   const money = (m: string) => moneyText(m, 'INR', lang);
   const act = isCodAct(searchParams.act) ? searchParams.act : 'openDay';
   const step = mutateStep(searchParams.step);

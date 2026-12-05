@@ -26,7 +26,7 @@ const FOUNDER_16 = ['placeOrder', 'pay', 'payFromWallet', 'chooseDelivery', 'cho
 
 describe('STORE-6a · W314 · money never queues', () => {
   it.each([['the platform', () => PlatformQueued()], ['the organisation', () => TenantQueued({ params: Promise.resolve({ tenantSlug: SLUG }) })]])('%s: the full list from the registry, in order, each with its reason', async (_n, make) => {
-    const h = renderToStaticMarkup(await make()); const words = text(h);
+    const h = await renderToStaticMarkup(await make()); const words = text(h);
     const printed = [...h.matchAll(/data-kv-act="([^"]+)" data-kv-act-class="(money|countdown)"/g)].map((m) => [m[1], m[2]]);
     expect(printed).toEqual(neverQueued().map((a) => [a.id, a.cls]));          // derived from acts.ts — never a copy
     expect(printed.filter((p) => p[1] === 'money').map((p) => p[0])).toEqual(FOUNDER_16);
@@ -44,7 +44,7 @@ describe('STORE-6a · W314 · money never queues', () => {
     expect(words).not.toMatch(/\b\d+ waiting/);
   });
   it('the organisation\'s page links back to ITS offline page; the platform\'s to /offline', async () => {
-    expect(renderToStaticMarkup(await TenantQueued({ params: Promise.resolve({ tenantSlug: SLUG }) }))).toContain(`href="/${SLUG}/offline"`);
-    expect(renderToStaticMarkup(PlatformQueued())).toContain('href="/offline"');
+    expect(await renderToStaticMarkup(await TenantQueued({ params: Promise.resolve({ tenantSlug: SLUG }) }))).toContain(`href="/${SLUG}/offline"`);
+    expect(await renderToStaticMarkup(PlatformQueued())).toContain('href="/offline"');
   });
 });

@@ -31,8 +31,8 @@ import { STORE6B_REFUSALS, type Store6bSurface } from '../features/store6b/refus
 // `SweepSurface`. PC-56 STORE-SWEEP-b: + `tracking` (the order page's delivery section) and `language` (the language page) — the same registry.
 import { SWEEP_REFUSALS, type SweepSurface } from '../features/sweep/refusals';
 
-export function RefusalList({ surface }: { surface: Store2aSurface | Store2bSurface | Store2cSurface | Store3aSurface | Store3bSurface | Store3cSurface | Store4Surface | Store5Surface | Store6Surface | Store6bSurface | SweepSurface }) {
-  const t = getTranslator();
+export async function RefusalList({ surface }: { surface: Store2aSurface | Store2bSurface | Store2cSurface | Store3aSurface | Store3bSurface | Store3cSurface | Store4Surface | Store5Surface | Store6Surface | Store6bSurface | SweepSurface }) {
+  const t = await getTranslator();
   const rows = [
     ...STORE2A_REFUSALS.filter((r) => (r.surfaces as readonly string[]).includes(surface)),
     ...STORE2B_REFUSALS.filter((r) => (r.surfaces as readonly string[]).includes(surface)),
@@ -61,8 +61,8 @@ export function RefusalList({ surface }: { surface: Store2aSurface | Store2bSurf
 }
 
 /** The catalogue's kill-switch is OFF (founder D4): the same sentence on every STORE-2a surface — platform-wide, never "for this tenant/plan". */
-export function BrowseOff() {
-  const t = getTranslator();
+export async function BrowseOff() {
+  const t = await getTranslator();
   return (
     <div className="kv-state" role="status" data-kv-state="browse-off">
       <p><strong>{t.t('store2a.browseOff.title')}</strong></p>
@@ -72,8 +72,8 @@ export function BrowseOff() {
 }
 
 /** PC-56 STORE-2b · founder D2: buying's kill-switch is OFF — the same sentence on the cart and checkout, platform-wide. */
-export function CartOff() {
-  const t = getTranslator();
+export async function CartOff() {
+  const t = await getTranslator();
   return (
     <div className="kv-state" role="status" data-kv-state="cart-off">
       <p><strong>{t.t('store2b.cartOff.title')}</strong></p>

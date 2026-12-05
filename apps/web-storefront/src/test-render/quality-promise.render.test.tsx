@@ -20,14 +20,14 @@ import { text } from './store1b-harness';
 import { S, SLUG, reset } from './sweep-fixtures';
 
 beforeEach(() => reset());
-const platform = () => renderToStaticMarkup(PlatformQuality());
-const store = async () => renderToStaticMarkup(await TenantQuality({ params: Promise.resolve({ tenantSlug: SLUG }) }));
+const platform = async () => await renderToStaticMarkup(PlatformQuality());
+const store = async () => await renderToStaticMarkup(await TenantQuality({ params: Promise.resolve({ tenantSlug: SLUG }) }));
 const rule = (k: string) => en[k].replace('{hours}', String(QUALITY_WINDOW_HOURS));
 const printedRules = (h: string) => [...h.matchAll(/data-kv-rule="([a-z_]+)" data-kv-mechanism="([a-z_]+)"/g)].map((m) => m[1]);
 
 describe('STORE-SWEEP-a · W309 · the rules, derived from the registry', () => {
-  it('the platform: EVERY rule in registry order (general, then the dispute rules under "each organisation decides"), each with its words', () => {
-    const h = platform(); const w = text(h);
+  it('the platform: EVERY rule in registry order (general, then the dispute rules under "each organisation decides"), each with its words', async () => {
+    const h = await platform(); const w = text(h);
     const general = QUALITY_RULES.filter((r) => !r.disputes).map((r) => r.id);
     const disputes = QUALITY_RULES.filter((r) => r.disputes).map((r) => r.id);
     expect(printedRules(h)).toEqual([...general, ...disputes]);
@@ -64,7 +64,7 @@ describe('STORE-SWEEP-a · W309 · the rules, derived from the registry', () => 
 describe('STORE-SWEEP-a · W309 · the refusals, the links, the chrome', () => {
   it.each([['the platform', false], ['the organisation', true]] as const)('%s: the refusals by name; none of the canon\'s false promises as an offer', async (_n, isStore) => {
     S.flags = { disputes: true };
-    const h = isStore ? await store() : platform(); const w = text(h);
+    const h = isStore ? await store() : await platform(); const w = text(h);
     for (const k of sweepRefusalKeys('quality')) expect([k, w.includes(en[k])]).toEqual([k, true]);
     // outside the refusal block, nothing promises the refused rules
     const body = text(h.split('data-kv-refused="quality"')[0]);
@@ -72,7 +72,7 @@ describe('STORE-SWEEP-a · W309 · the refusals, the links, the chrome', () => {
     expect(w).not.toMatch(/disputed value only|held until|\b3\s?%|\b6 hours|\bcredits\b/i);
   });
   it('the cancel rule links the person\'s orders (no ladder page); the trace rule links the code entry /trace — under the store, its own orders', async () => {
-    expect(platform()).toContain('href="/orders"');
+    expect(await platform()).toContain('href="/orders"');
     const h = await store();
     expect(h).toContain(`href="/${SLUG}/orders"`);
     expect(h).toContain(`href="/${SLUG}/trace"`);   // PC-56 STORE-SWEEP-b · D5: the store's own trace entry (was the platform's /trace)
