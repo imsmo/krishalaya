@@ -39,7 +39,7 @@
 //   4. BOUNDED RETRIES. `attempts` is incremented on every try and a row that has failed MAX_ATTEMPTS times is left
 //      `failed` for a human. A reply that retries forever is a loop nobody is watching.
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { TxContext } from '../../../core/database/unit-of-work';
 import { METRICS, Metrics } from '../../../core/observability/metrics';
 import { ScheduledJob } from '../../../core/jobs/scheduled-job';
@@ -182,7 +182,7 @@ export class PlatformReplyDeliveryCadenceJob implements ScheduledJob {
 
   /** Settle a claimed reply. `detail` is mandatory for anything that is not a delivery — 0101 CHECKs it too. */
   private async settle(
-    client: { query: (sql: string, params?: unknown[]) => Promise<unknown> },
+    client: PoolClient,
     id: string, status: 'delivered' | 'refused' | 'failed',
     detail: string | null, recipientUserId?: string,
   ): Promise<void> {

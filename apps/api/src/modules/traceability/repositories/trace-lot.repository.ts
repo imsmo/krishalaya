@@ -3,6 +3,7 @@
 // here — it calls the SECURITY DEFINER trace_scan() function (db/migrations/0028), the only RLS-bypass path.
 import { Inject, Injectable } from '@nestjs/common';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
+import type { Pool } from 'pg';
 import { TxContext } from '../../../core/database/unit-of-work';
 import { TraceLot } from '../domain/trace-lot.entity';
 import { US_SQL } from '../../../shared/pagination/us-keyset';
@@ -72,7 +73,7 @@ export class TraceLotRepository {
 
   /** PC-56 STORE-5b · D3 — THE SEAL CLOCK'S CANDIDATES (the runner's kv_relay pool, read only): organisations with at least one lot whose chain
    *  head is not what its seal stamps (never sealed, or events added since). Bounded. */
-  async tenantsDueForSeal(relay: { query: TxContext['query'] }, limit: number): Promise<string[]> {
+  async tenantsDueForSeal(relay: Pool, limit: number): Promise<string[]> {
     const r = await relay.query(
       `SELECT DISTINCT l.tenant_id FROM trace_lots l
          CROSS JOIN LATERAL (SELECT e.event_hash FROM trace_events e WHERE e.trace_lot_id = l.id AND e.tenant_id = l.tenant_id ORDER BY e.created_at DESC, e.id DESC LIMIT 1) h

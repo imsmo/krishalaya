@@ -23,6 +23,10 @@ const stale = (n, m) => ({ messageId: 'staleAllowance', line: 1, column: 1, data
 const R = 'A synthetic allowance for the spec: its reason is long enough to pass the reason check.';
 const X = '/repo/apps/api/src/x/a.ts';
 const one = (counts, extra = {}) => [{ allow: [{ files: ['apps/api/src/x/a.ts'], counts, reason: R, ...extra }] }];
+// FOLLOW-6 G2: the worker's wiring (eslint.config.mjs) — the real list plus the JobCtx context type.
+const optsCtx = [{ allow: ALLOW, contextTypes: { JobCtx: ['client'] } }];
+const W = '/repo/apps/worker/src/jobs/demo.job.ts';   // a worker job NOT on the list
+const escape = (recv, kind, callee) => ({ messageId: 'rawEscape', data: { recv, kind, callee } });
 const Q = (k) => `import { Pool } from 'pg'; declare const p: Pool;\n` + Array.from({ length: k }, (_, i) => `p.query('q${i}');`).join('\n');
 
 tester.run('tenant-guard', rule, {
@@ -44,11 +48,14 @@ tester.run('tenant-guard', rule, {
     { filename: F, options: opts, code: `class S { constructor(private readonly search: { query(x: string): void }) {} f() { this.search.query('x'); } }` },
     // a binding cycle terminates (and is not a pg connection)
     { filename: F, options: opts, code: `import { Pool } from 'pg'; let a: any = b; var b: any = a; a.query('x');` },
-    // ALLOW-LIST (real list): a named kv_relay job AT its count (1), admin-api (an uncounted glob), a named platform read-model at
-    // its count (1), a worker file at its count (1), a spec (an uncounted glob)
+    // ALLOW-LIST (real list): a named kv_relay job AT its count (1), a named platform job at its count (1, FOLLOW-6: moved from the kv_relay
+    // entry), admin-api (an uncounted glob), a named platform read-model at its count (1), a worker file at its count (1), a spec (an
+    // uncounted glob)
+    { filename: '/repo/apps/api/src/core/search/jobs/reindex.job.ts', options: opts, code: `import { Pool } from 'pg'; async function run(pool: Pool) { await pool.query('SELECT 1'); }` },
     { filename: '/repo/apps/api/src/core/tenancy-context/storefront-public-stats.job.ts', options: opts, code: `import { Pool } from 'pg'; async function run(pool: Pool) { await pool.query('SELECT 1'); }` },
     { filename: '/repo/apps/admin-api/src/modules/x/repositories/x.repository.ts', options: opts, code: `import { Pool } from 'pg'; const p = new Pool(); p.query('SELECT 1'); p.query('SELECT 2'); p.query('SELECT 3');` },
     { filename: '/repo/apps/api/src/core/health/health.controller.ts', options: opts, code: `import { PgPoolProvider } from 'x'; class H { constructor(private readonly pools: PgPoolProvider) {} f() { return this.pools.writer(0).query('SELECT 1'); } }` },
+    { filename: '/repo/apps/worker/src/jobs/outbox-gauge.job.ts', options: optsCtx, code: `import { JobCtx } from './index'; async function run({ client }: JobCtx) { await client.query('x'); }` },
     { filename: '/repo/apps/worker/src/db.ts', options: opts, code: `import { Pool } from 'pg'; declare const p: Pool; p.query('x');` },
     { filename: '/repo/apps/api/src/modules/orders/__tests__/x.integration.spec.ts', options: opts, code: `import { Pool } from 'pg'; new Pool().query('SELECT 1'); new Pool().query('SELECT 2');` },
     { filename: '/repo/apps/worker/src/__tests__/webhook-delivery.spec.ts', options: opts, code: `import { Pool } from 'pg'; declare const p: Pool; p.query('x');` },   // worker specs: the tests glob
@@ -58,6 +65,23 @@ tester.run('tenant-guard', rule, {
     { filename: '/repo/apps/api/src/x/b.ts', options: [{ allow: [{ files: ['apps/api/src/x/a.ts', 'apps/api/src/x/b.ts'], counts: { 'apps/api/src/x/a.ts': 5, 'apps/api/src/x/b.ts': 2 }, reason: R }] }], code: Q(2) },
     // an uncounted glob with a reason and an `uncounted` why exempts its files whole, as before
     { filename: X, options: [{ allow: [{ files: ['apps/api/src/x/**'], reason: R, uncounted: 'why a count cannot be exact here' }] }], code: Q(4) },
+    // ---- FOLLOW-6 R-1: one VALID case per new pattern (the near-miss each must not flag) -------------------------------------------
+    // G1: the helper declared in this file hands its callback a TxContext, not a pg client; and a helper declared ELSEWHERE is not read
+    { filename: F, options: opts, code: `import type { TxContext } from 'x';
+      class S { private w<T>(fn: (c: TxContext) => Promise<T>): Promise<T> { return fn(null as any); }
+        a() { return this.w(async (c) => c.query('SELECT 1')); } }` },
+    { filename: F, options: opts, code: `import type { PoolClient } from 'pg'; import { withAxis } from './elsewhere';
+      export const a = () => withAxis(0, async (c) => c.query('SELECT 1'));` },
+    // G2: a member the context type does not name is not raw, and without the option the type means nothing to the rule
+    { filename: W, options: optsCtx, code: `import { JobCtx } from './index'; async function run({ metrics }: JobCtx) { metrics.query('x'); }` },
+    { filename: W, options: opts, code: `import { JobCtx } from './index'; async function run({ client }: JobCtx) { await client.query('x'); }` },
+    // G4: a conditional whose branches are both tenancy-context executors
+    { filename: F, options: opts, code: `class R { constructor(private readonly replica: any, private readonly uow: any) {}
+      f(t: string, c: boolean) { const exec = c ? this.replica.forTenant(t) : this.uow; return exec.query('x'); } }` },
+    // G5: only a provider pool or a new Pool passed straight as an argument escapes — a binding handed on is the callee's to type (G3)
+    { filename: F, options: opts, code: `import { Pool } from 'pg'; class S { constructor(private readonly repo: any) {} v(pool: Pool, id: string) { return this.repo.verify(pool, id); } }` },
+    // G6: an uncalled `.query` on a tenancy-context executor
+    { filename: F, options: opts, code: `import type { TxContext } from 'x'; async function f(tx: TxContext, outbox: any) { await outbox.write({ query: tx.query.bind(tx) }); }` },
   ],
   invalid: [
     { filename: F, options: opts, code: `import { Pool } from 'pg'; const pool = new Pool(); pool.query('SELECT * FROM orders');`, errors: [raw('pool', 'pool')] },
@@ -81,6 +105,38 @@ tester.run('tenant-guard', rule, {
     { filename: '/repo/apps/api/src/core/database/pg-pool.provider.ts', options: opts, code: `import { Pool } from 'pg'; declare const p: Pool; p.query('x');`, errors: [raw('p', 'pool')] },
     // no options at all: nothing is allowed
     { filename: '/repo/apps/admin-api/src/x.ts', code: `import { Pool } from 'pg'; declare const p: Pool; p.query('x');`, errors: [raw('p', 'pool')] },
+    // ---- FOLLOW-6 R-1: one INVALID case per new pattern ------------------------------------------------------------------------
+    // G1: the realm shape — `withAxis(s, id, async (c) => …, async (c2, out) => …)`, the helper's parameters typed PoolClient
+    { filename: F, options: opts, code: `import type { PoolClient } from 'pg';
+      class S { private async withAxis<T>(s: number, id: string, fn: (c: PoolClient) => Promise<T>, then?: (c: PoolClient, out: T) => Promise<void>): Promise<T> { return null as any; }
+        a() { return this.withAxis(0, 'p', async (c) => c.query('SELECT 1'), async (c2, out) => { await c2.query('SELECT 2'); }); } }`,
+      errors: [raw('c', 'client'), raw('c2', 'client')] },
+    { filename: F, options: opts, code: `import type { Pool } from 'pg';
+      function scatter<T>(id: string, run: (p: Pool) => Promise<T[]>): Promise<T[]> { return run(null as any); }
+      export const a = () => scatter('x', async (p) => (await p.query('SELECT 1')).rows);`,
+      errors: [raw('p', 'pool')] },
+    // G2: the four shapes of the worker's JobCtx client
+    { filename: W, options: optsCtx, code: `import { JobCtx } from './index';
+      async function a({ client }: JobCtx) { await client.query('1'); }
+      async function b(ctx: JobCtx) { const { client } = ctx; await client.query('2'); await ctx.client.query('3'); }
+      async function c(client: JobCtx['client']) { await client.query('4'); }`,
+      errors: [raw('client', 'client'), raw('client', 'client'), raw('ctx.client', 'client'), raw('client', 'client')] },
+    // G4: a provider pool behind a conditional, cast to something else (payment.repository's shape)
+    { filename: F, options: opts, code: `import { PgPoolProvider } from 'x';
+      class R { constructor(private readonly pools: PgPoolProvider, private readonly replica: any) {}
+        f(t: string) { const exec: any = this.pools ? (this.pools.writer(0) as unknown as any) : this.replica.forTenant(t); return exec.query('x'); } }`,
+      errors: [raw('exec', 'pool')] },
+    // G5: a provider pool handed to a callee (agm-pack.service's shape), and a new Pool handed to a function
+    { filename: F, options: opts, code: `import { PgPoolProvider } from 'x'; import { Pool } from 'pg';
+      class S { constructor(private readonly pools: PgPoolProvider, private readonly repo: any) {}
+        v(id: string) { return this.repo.verify(this.pools.writer(0), id); } }
+      declare function use(p: unknown): void; use(new Pool());`,
+      errors: [escape('this.pools.writer(0)', 'pool', 'this.repo.verify'), escape('new Pool()', 'pool', 'use')] },
+    // G6: `client.query.bind(client)` handed to the outbox writer as a TxContext (live-session.service's shape)
+    { filename: F, options: opts, code: `import type { PoolClient } from 'pg'; async function f(client: PoolClient, outbox: any) { await outbox.write({ query: client.query.bind(client) }); }`,
+      errors: [raw('client', 'client')] },
+    // the worker wiring with the real list: a listed worker job at its count is clean only WITH the context type
+    { filename: '/repo/apps/worker/src/jobs/outbox-gauge.job.ts', options: opts, code: `import { JobCtx } from './index'; async function run({ client }: JobCtx) { await client.query('x'); }`, errors: [stale(1, 0)] },
     // ---- FOLLOW-5 L-1 · OVER the allowance: every hit past n is reported, in source order, as overAllowance -----------------------
     { filename: X, options: one({ 'apps/api/src/x/a.ts': 2 }), code: Q(3), errors: [over(2, 3, 'p', 'pool', 4)] },
     { filename: X, options: one({ 'apps/api/src/x/a.ts': 1 }), code: Q(3), errors: [over(1, 3, 'p', 'pool', 3), over(1, 3, 'p', 'pool', 4)] },
@@ -93,7 +149,7 @@ tester.run('tenant-guard', rule, {
     { filename: X, options: one({ 'apps/api/src/x/a.ts': 1 }), code: `const a = 1;`, errors: [stale(1, 0)] },
     // the real list's counts are enforced: the tenancy context allows 6, a worker job 10
     { filename: '/repo/apps/api/src/core/database/unit-of-work.pg.ts', options: opts, code: `import { PoolClient } from 'pg'; async function f(c: PoolClient) { await c.query('BEGIN'); }`, errors: [stale(6, 1)] },
-    { filename: '/repo/apps/worker/src/jobs/webhook-delivery.job.ts', options: opts, code: `import { Pool } from 'pg'; declare const p: Pool; p.query('x');`, errors: [stale(10, 1)] },
+    { filename: '/repo/apps/worker/src/jobs/webhook-delivery.job.ts', options: opts, code: `import { Pool } from 'pg'; declare const p: Pool; p.query('x');`, errors: [stale(12, 1)] },
     // ---- MISSING COUNT: reported on line 1, like a missing reason --------------------------------------------------------------
     { filename: X, options: [{ allow: [{ files: ['apps/api/src/x/a.ts'], reason: R }] }], code: Q(1), errors: [{ messageId: 'noCount', line: 1, data: { files: 'apps/api/src/x/a.ts', file: 'apps/api/src/x/a.ts' } }] },
     { filename: X, options: one({ 'apps/api/src/x/OTHER.ts': 1 }), code: Q(1), errors: [{ messageId: 'noCount' }] },   // a count for another file
@@ -143,9 +199,17 @@ describe('tenant-guard allow-list', () => {
     }
     const named = ALLOW.flatMap((e) => e.files.filter((f) => !/[*?]/.test(f)));
     assert.equal(new Set(named).size, named.length, 'no file is named twice');
-    // the measured totals at FOLLOW-5 (a real run with allowances off): 97 named files, 374 raw queries
-    assert.equal(named.length, 97);
-    assert.equal(ALLOW.reduce((a, e) => a + Object.values(e.counts ?? {}).reduce((x, y) => x + y, 0), 0), 374);
+    // the measured totals (a real run with allowances off): FOLLOW-5 97 named files, 374 raw queries; FOLLOW-6 R-1 +106 in 18 more
+    // files (G1 46, G2 51, G3 6, G4 1, G5 1, G6 1 — survey_follow6.md §2)
+    assert.equal(named.length, 115);
+    assert.equal(ALLOW.reduce((a, e) => a + Object.values(e.counts ?? {}).reduce((x, y) => x + y, 0), 0), 480);
+  });
+  it('FOLLOW-6: no entry claims kv_relay holds "its own grants" — its privileges are per table, checked by the N-5 gate', () => {
+    for (const e of ALLOW) assert.doesNotMatch(e.reason, /its own grants/, e.files[0]);
+    // the entries for code that RUNS AS kv_relay open their reason by saying so (apps/api/test/kv-relay/extract.js reads them that way)
+    const relay = ALLOW.filter((e) => /^(kv_relay\b|apps\/worker connects only as kv_relay)/.test(e.reason));
+    assert.equal(relay.length, 3);
+    for (const e of relay) assert.match(e.reason, /N-5 gate/, e.files[0]);
   });
   it('the true positives left in place are marked with a follow item', () => {
     const tp = ALLOW.filter((e) => /TRUE POSITIVE/.test(e.reason));

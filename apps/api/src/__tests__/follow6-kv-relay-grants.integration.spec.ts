@@ -1,0 +1,135 @@
+// src/__tests__/follow6-kv-relay-grants.integration.spec.ts · PC-56 FOLLOW-6 N-5 — CAN THE kv_relay JOBS RUN THEIR OWN STATEMENTS?
+//
+// kv_relay is BYPASSRLS, but it is not granted everything: its privileges are per table and per column (0079 revoked ALL on 62 tables,
+// later jobs read some of them with no re-grant). A refused statement raises 42501, the runner catches it, and the act silently never
+// happens. FOLLOW-6 found the moderation notice executor and the live-class reminders dead that way in production, and two more refused
+// (M-1 plan changes, N-3 notification retention).
+//
+// THE GATE: on the database the harness builds from the real chain, this LOGS IN AS kv_relay and, for every statement each kv_relay job
+// runs (test/kv-relay/statements.js — kept complete by follow6-kv-relay-registry.spec.ts), PREPAREs it and EXPLAINs it with NULL
+// parameters inside a READ ONLY transaction. Privileges (tables, columns, functions) are checked when the executor starts, which EXPLAIN
+// does without running anything — so no data is needed and nothing is written. A missing grant is a red test naming the file and the
+// statement. It went red on HEAD f7221985 (before 0265) for N-1's and N-2's statements (FOLLOW-6 build notes, logs/n5-head.log).
+//
+// What it does NOT run, each listed rather than hidden: transaction control (no table), a session SET, the TxContext hand-offs (their
+// statements are the callee's — see the registry header), and M-1's statement, pinned `it.skip` below: STOPPED for the founder.
+import { createRequire } from 'node:module';
+import { Pool, PoolClient } from 'pg';
+
+const load = createRequire(__filename);
+type Found = { src: string; line: number; sqls: string[] | null; adapter: boolean };
+type Entry = string | { src: string; sql?: string[]; types?: string[][]; handoff?: string; notExplainable?: string; executes?: string; stopped?: string; note?: string; refused?: Array<{ sql: string; why: string }> };
+const REGISTRY = load('../../test/kv-relay/statements.js') as Record<string, Entry[]>;
+const { extractAll } = load('../../test/kv-relay/extract.js') as { extractAll: () => Record<string, Found[]> };
+
+const APP_URL = process.env.DATABASE_URL;
+const ADMIN_URL = process.env.DATABASE_ADMIN_URL;
+const run = APP_URL && ADMIN_URL ? describe : describe.skip;
+
+/** Transaction control and savepoints touch no table: nothing for a grant to refuse. */
+const TX_CONTROL = /^['`"]?\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)\b/i;
+
+type Outcome = { ok: true } | { ok: false; code: string; message: string };
+
+run('PC-56 FOLLOW-6 N-5 · every kv_relay job statement is EXPLAINable as kv_relay (integration, kv_relay login)', () => {
+  let admin: Pool; let relay: Pool;
+  const found = extractAll();
+  const tally = { explained: 0, txControl: 0, handoff: 0, notExplainable: 0, executes: 0, refused: 0, stopped: 0 };
+
+  /** PREPARE + EXPLAIN EXECUTE with NULLs, as kv_relay, in a READ ONLY transaction that is always rolled back. */
+  async function explain(c: PoolClient, sql: string, types?: string[]): Promise<Outcome> {
+    await c.query('BEGIN READ ONLY');
+    try {
+      await c.query(`SET LOCAL statement_timeout = '10s'`);
+      await c.query(`PREPARE f6_gate${types && types.length ? `(${types.join(', ')})` : ''} AS ${sql}`);
+      const n = (await c.query(`SELECT cardinality(parameter_types) AS n FROM pg_prepared_statements WHERE name = 'f6_gate'`)).rows[0].n as number;
+      await c.query(`EXPLAIN EXECUTE f6_gate${n > 0 ? `(${Array.from({ length: n }, () => 'NULL').join(', ')})` : ''}`);
+      return { ok: true };
+    } catch (e: any) {
+      return { ok: false, code: String(e?.code ?? '?'), message: String(e?.message ?? e) };
+    } finally {
+      await c.query('ROLLBACK').catch(() => undefined);
+      await c.query('DEALLOCATE ALL').catch(() => undefined);
+    }
+  }
+
+  beforeAll(async () => {
+    admin = new Pool({ connectionString: ADMIN_URL });
+    // LOGS IN as kv_relay (production's role for the runner, the relay and the worker; locally its password is 'dev', as notify1b sets it)
+    let relayUrl = process.env.RELAY_TEST_DATABASE_URL;
+    if (!relayUrl) {
+      await admin.query(`ALTER ROLE kv_relay WITH LOGIN PASSWORD 'dev'`);
+      const u = new URL(APP_URL as string); u.username = 'kv_relay'; u.password = 'dev'; relayUrl = u.toString();
+    }
+    relay = new Pool({ connectionString: relayUrl, max: 1, application_name: 'follow6-kv-relay-gate' });
+  });
+  afterAll(async () => { await relay?.end(); await admin?.end(); });
+
+  it('the gate runs as kv_relay (BYPASSRLS, not a superuser), so a refusal here is a refusal in production', async () => {
+    const r = (await relay.query(`SELECT current_user AS u, r.rolbypassrls AS b, r.rolsuper AS s FROM pg_roles r WHERE r.rolname = current_user`)).rows[0];
+    expect(r).toEqual({ u: 'kv_relay', b: true, s: false });
+  });
+
+  for (const [file, entries] of Object.entries(REGISTRY)) {
+    const stopped = entries.filter((e): e is Exclude<Entry, string> => typeof e !== 'string' && !!e.stopped);
+    // M-1 — STOPPED for the founder (FOLLOW-6 M-1). The statement is refused today (kv_relay holds nothing on subscription_plan_changes,
+    // 0126:137). Unskipping this is the founder's decision, together with a grant: see apps/worker/src/__tests__/follow6-pending-plan-change
+    // .kv-relay.spec.ts for his two questions (the backlog, and past over-charges).
+    for (const e of stopped) {
+      it.skip(`${file} · ${e.stopped} · ${e.src.slice(0, 60)}`, async () => {
+        const c = await relay.connect();
+        try { expect(await explain(c, e.src.replace(/^`|`$/g, ''))).toEqual({ ok: true }); } finally { c.release(); }
+      });
+    }
+
+    it(`${file}: every statement it runs is EXPLAINable as kv_relay`, async () => {
+      const c = await relay.connect();
+      const failures: string[] = [];
+      try {
+        for (let i = 0; i < entries.length; i++) {
+          const e = entries[i];
+          const src = typeof e === 'string' ? e : e.src;
+          const at = `${file}:${found[file]?.[i]?.line ?? '?'}`;
+          if (typeof e !== 'string' && e.stopped) { tally.stopped += 1; continue; }
+          if (typeof e !== 'string' && e.handoff) { tally.handoff += 1; continue; }
+          if (typeof e !== 'string' && e.notExplainable) {
+            tally.notExplainable += 1;
+            if (e.executes) {
+              const ok = (await c.query(`SELECT count(*) > 0 AND bool_and(has_function_privilege(p.oid, 'EXECUTE')) AS ok FROM pg_proc p
+                                          WHERE p.proname = $1 AND p.pronamespace = 'public'::regnamespace`, [e.executes])).rows[0].ok;
+              if (ok) tally.executes += 1; else failures.push(`${at}: kv_relay cannot EXECUTE ${e.executes} (${src.slice(0, 60)})`);
+            }
+            continue;
+          }
+          const sqls = typeof e === 'string' || !e.sql ? found[file]?.[i]?.sqls ?? [] : e.sql;
+          if (sqls.length === 0) { failures.push(`${at}: no SQL to EXPLAIN for ${src.slice(0, 80)}`); continue; }
+          if (sqls.every((s) => TX_CONTROL.test(s))) { tally.txControl += 1; continue; }
+          for (let v = 0; v < sqls.length; v++) {
+            const out = await explain(c, sqls[v], typeof e === 'string' ? undefined : e.types?.[v]);
+            if (out.ok) tally.explained += 1;
+            else failures.push(`${at} [${out.code}] ${out.message} — ${sqls[v].slice(0, 100)}`);
+          }
+          for (const r of (typeof e === 'string' ? [] : e.refused ?? [])) {
+            // a KNOWN refusal is asserted refused: granting it (or the table vanishing) must change the registry, by review
+            const out = await explain(c, r.sql);
+            if (!out.ok && out.code === '42501') tally.refused += 1;
+            else failures.push(`${at}: listed as a known refusal (${r.why.split(':')[0]}) but ${out.ok ? 'it is no longer refused' : `it fails otherwise [${out.code}] ${out.message}`}`);
+          }
+        }
+      } finally { c.release(); }
+      expect(failures).toEqual([]);
+    });
+  }
+
+  it('the tally: the gate EXPLAINed what the registry holds, and every exclusion is one of the named kinds', () => {
+    // runs after the per-file cases (jest runs a describe's tests in order)
+    // eslint-disable-next-line no-console
+    console.log(`[N-5] kv_relay gate: ${JSON.stringify(tally)}`);
+    expect(tally.explained).toBeGreaterThanOrEqual(150);   // 153 SQL shapes at FOLLOW-6 (the rest of the 268 are BEGIN/COMMIT/ROLLBACK)
+    expect(tally.refused).toBe(1);                   // N-3, the notifications retention DELETE
+    expect(tally.stopped).toBe(1);                   // M-1, pending-plan-change.job.ts — pinned it.skip above
+    expect(tally.notExplainable).toBe(2);            // the worker's SET statement_timeout, and CALL ensure_partitions()
+    expect(tally.executes).toBe(1);                  // … whose EXECUTE privilege is checked instead
+    expect(tally.handoff).toBeGreaterThanOrEqual(20);
+  });
+});

@@ -4,6 +4,7 @@
 // is bigint minor.
 import { Inject, Injectable } from '@nestjs/common';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
+import type { Pool } from 'pg';
 import { TxContext } from '../../../core/database/unit-of-work';
 import { GroupLot } from '../domain/group-lot.entity';
 import { Cursor } from '../domain/cursor';
@@ -153,7 +154,7 @@ export class GroupLotRepository {
   // --- PC-56 STORE-3c · B8 — the deadline clock's reads, and the PUBLIC lot -----------------------------------------------------
   /** The tenants holding a lot past its deadline while still pledging — the clock's ONLY read on the runner's kv_relay pool (0188.8: kv_relay
    *  keeps SELECT on `group_lots`). Everything after it — the claim, the lock, the act — runs per tenant in kv_app's unit of work. */
-  async tenantsWithDueDeadline(pool: { query: (sql: string, p?: unknown[]) => Promise<{ rows: Array<{ tenant_id: string }> }> }, now: Date, limit = 500): Promise<string[]> {
+  async tenantsWithDueDeadline(pool: Pool, now: Date, limit = 500): Promise<string[]> {
     const r = await pool.query(`SELECT DISTINCT tenant_id FROM group_lots WHERE status = 'pledging' AND pledge_deadline < $1 AND deleted_at IS NULL LIMIT $2`, [now, limit]);
     return r.rows.map((x) => x.tenant_id);
   }

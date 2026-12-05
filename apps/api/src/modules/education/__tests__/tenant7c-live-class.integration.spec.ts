@@ -13,6 +13,10 @@
 //     of the course's last module, once; every act with its reason on the audit row; the same key never acts twice;
 //   • the reminder cadence claims each (class, kind) once through the UNIQUE row and writes the outbox rows the
 //     notification spine fans out — with the wall-clock digits the database resolved — and the templates resolve.
+//   • PC-56 FOLLOW-6 N-2: the cadence runs on a pool that LOGS IN AS kv_relay, as the ScheduledJobsRunner does in production. It drove
+//     remindTick with the OWNER pool until FOLLOW-6, which is why kv_relay's refused SELECT on live_sessions (0079) and missing UPDATE on
+//     live_class_reminders (0172) never went red; 0265 grants exactly the columns the job uses, pinned below. A class that has already
+//     started is never reminded.
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
@@ -56,7 +60,7 @@ function future(mins: number): { at: Date; date: string; time: string } {
 }
 
 run('PC-56 TENANT-7c · the live class (integration, real Postgres + RLS + 0172)', () => {
-  let pools: PgPoolProvider; let admin: Pool; let app: Pool; let uow: PgUnitOfWork;
+  let pools: PgPoolProvider; let admin: Pool; let app: Pool; let uow: PgUnitOfWork; let relay: Pool; let sRepo: LiveSessionRepository;
   let live: LiveSessionService; let liveWithProvider: LiveSessionService; let courses: CourseService; let instructors: InstructorService;
   const tenantA = randomUUID(); const tenantB = randomUUID();
   const host = randomUUID(); const other = randomUUID(); const desk = randomUUID(); const m1 = randomUUID(); const m2 = randomUUID();
@@ -78,6 +82,15 @@ run('PC-56 TENANT-7c · the live class (integration, real Postgres + RLS + 0172)
 
   beforeAll(async () => {
     admin = new Pool({ connectionString: ADMIN_URL ?? APP_URL });
+    // FOLLOW-6 N-2: the reminder cadence's pool LOGS IN as kv_relay (production's shape; locally the role's password is 'dev', as notify1b
+    // and the relay gate set it)
+    let relayUrl = process.env.RELAY_TEST_DATABASE_URL;
+    if (!relayUrl) {
+      await admin.query(`ALTER ROLE kv_relay WITH LOGIN PASSWORD 'dev'`);
+      const u = new URL(APP_URL as string); u.username = 'kv_relay'; u.password = 'dev'; relayUrl = u.toString();
+    }
+    relay = new Pool({ connectionString: relayUrl, max: 2, application_name: 't7c-reminders' });
+    expect((await relay.query(`SELECT current_user AS u`)).rows[0].u).toBe('kv_relay');
     await makeTenant(admin, tenantA, 'A'); await makeTenant(admin, tenantB, 'B');
     for (const u of [host, other, desk, m1, m2]) await makeUser(admin, u);
     video = await media(tenantA, 'video', 'video/mp4'); pdf = await media(tenantA, 'document', 'application/pdf', 'clean'); foreignVideo = await media(tenantB, 'video', 'video/mp4', 'clean');
@@ -87,7 +100,7 @@ run('PC-56 TENANT-7c · the live class (integration, real Postgres + RLS + 0172)
     uow = new PgUnitOfWork(pools, shards);
     const replica = new PgReadReplicaProvider(pools, shards);
     const outbox = new PgOutboxWriter(); const idem = new PgIdempotencyService(pools); const metrics = new PromMetrics(); const audit = new AuditWriter(pools);
-    const iRepo = new InstructorRepository(replica as any); const cRepo = new CourseRepository(replica as any); const lRepo = new CourseLessonRepository(replica as any); const sRepo = new LiveSessionRepository(replica as any);
+    const iRepo = new InstructorRepository(replica as any); const cRepo = new CourseRepository(replica as any); const lRepo = new CourseLessonRepository(replica as any); sRepo = new LiveSessionRepository(replica as any);
     instructors = new InstructorService(uow, metrics, iRepo, audit, idem, cRepo);
     const lessons = new LessonService(uow, metrics, audit, idem, cRepo, lRepo, iRepo);
     courses = new CourseService(uow, outbox, metrics, audit, idem, cRepo, lRepo, iRepo, lessons);
@@ -100,7 +113,7 @@ run('PC-56 TENANT-7c · the live class (integration, real Postgres + RLS + 0172)
     courseId = ((await courses.create(tenantA, H, key(), { defaultTitle: 'Buffalo Dairy Nutrition', topicCode: 'crop_care', level: 'basic', priceMajor: '', certEnabled: '' }, null)) as any).id;
     otherCourseId = ((await courses.create(tenantA, O, key(), { defaultTitle: 'Somebody else\'s course', topicCode: 'crop_care', level: 'basic', priceMajor: '', certEnabled: '' }, null)) as any).id;
   }, 30000);
-  afterAll(async () => { await pools?.onModuleDestroy(); await app?.end(); await admin?.end(); });
+  afterAll(async () => { await pools?.onModuleDestroy(); await app?.end(); await relay?.end(); await admin?.end(); });
 
   it('the review refuses by name and the write refuses with the same codes, writing nothing', async () => {
     expect((await live.preview(tenantA, H, F({ courseId: '' }))).refusals).toEqual([{ field: 'courseId', code: 'COURSE_REQUIRED' }]);
@@ -304,7 +317,7 @@ run('PC-56 TENANT-7c · the live class (integration, real Postgres + RLS + 0172)
     await live.register(tenantA, M1, key(), s.id, null); await live.register(tenantA, M2, key(), s.id, null);
     const quiet: any = await live.create(tenantA, H, key(), { courseId, title: 'No reminders please', date: future(120).date, time: future(120).time, durationMins: '30' }, null);   // remind unchecked; 90 minutes clear of the class above
     const now = new Date();
-    const t1 = await live.remindTick(admin, now);
+    const t1 = await live.remindTick(relay, now);
     const mine = (await admin.query(`SELECT kind, recipients FROM live_class_reminders WHERE session_id=$1 ORDER BY kind`, [s.id])).rows;
     expect(mine).toEqual([{ kind: 'day', recipients: 2 }, { kind: 'hour', recipients: 2 }]);
     expect(t1.sent).toBeGreaterThanOrEqual(2);
@@ -314,19 +327,43 @@ run('PC-56 TENANT-7c · the live class (integration, real Postgres + RLS + 0172)
     expect(evts[0]).toMatchObject({ v: 1, sessionId: s.id, title: 'Reminder test', time: f.time, day: `${f.date.slice(8, 10)}/${f.date.slice(5, 7)}` });
     expect([...evts[0].recipientUserIds].sort()).toEqual([m1, m2].sort());
     // a second tick sends nothing new for this class
-    await live.remindTick(admin, new Date(now.getTime() + 60_000));
+    await live.remindTick(relay, new Date(now.getTime() + 60_000));
     expect((await admin.query(`SELECT count(*)::int n FROM live_class_reminders WHERE session_id=$1`, [s.id])).rows[0].n).toBe(2);
     // the "soon" reminder becomes due inside ten minutes of the start
-    await live.remindTick(admin, new Date(new Date(s.scheduledAt).getTime() - 9 * 60_000));
+    await live.remindTick(relay, new Date(new Date(s.scheduledAt).getTime() - 9 * 60_000));
     expect((await admin.query(`SELECT count(*)::int n FROM live_class_reminders WHERE session_id=$1`, [s.id])).rows[0].n).toBe(3);
     expect((await live.get(tenantA, H, s.id)).reminders.map((r) => r.kind)).toEqual(['day', 'hour', 'soon']);
     // the words exist: catalogue row + six templates with a serving version, en/hi/gu × push/inapp
     expect((await admin.query(`SELECT priority, user_can_opt_out FROM notification_events WHERE code='education.live_reminder'`)).rows[0]).toEqual({ priority: 'important', user_can_opt_out: true });
     const tpl = (await admin.query(`SELECT t.channel, t.language_code FROM notification_templates t JOIN notification_template_versions v ON v.id=t.serving_version_id WHERE t.event_code='education.live_reminder' AND v.lifecycle='approved' ORDER BY 1,2`)).rows;
     expect(tpl.map((x) => `${x.channel}/${x.language_code}`)).toEqual(['inapp/en', 'inapp/gu', 'inapp/hi', 'push/en', 'push/gu', 'push/hi']);
-    // the grants: kv_app reads the reminders and cannot write them; kv_relay writes them
+    // the grants: kv_app reads the reminders and cannot write them; kv_relay writes them — table-level SELECT, INSERT (0172) and, since
+    // FOLLOW-6 0265, the ONE column its claim's follow-up writes: UPDATE (recipients). Nothing else, at either level.
     const grants = (await admin.query(`SELECT grantee, privilege_type FROM information_schema.role_table_grants WHERE table_name='live_class_reminders' AND grantee IN ('kv_app','kv_relay') ORDER BY 1,2`)).rows;
     expect(grants).toEqual([{ grantee: 'kv_app', privilege_type: 'SELECT' }, { grantee: 'kv_relay', privilege_type: 'INSERT' }, { grantee: 'kv_relay', privilege_type: 'SELECT' }]);
+    const columnGrants = async (table: string) => (await admin.query(
+      `SELECT a.privilege_type || '(' || col.attname || ')' AS x FROM pg_attribute col CROSS JOIN LATERAL aclexplode(col.attacl) a
+        WHERE col.attrelid = $1::regclass AND col.attnum > 0 AND a.grantee = 'kv_relay'::regrole ORDER BY 1`, [table])).rows.map((r) => r.x);
+    expect(await columnGrants('live_class_reminders')).toEqual(['UPDATE(recipients)']);
+    // live_sessions: no table-level privilege for kv_relay (0079 Group 4), and exactly the seven columns reminderCandidates reads (0265)
+    expect((await admin.query(`SELECT count(*)::int n FROM information_schema.role_table_grants WHERE table_name='live_sessions' AND grantee='kv_relay'`)).rows[0].n).toBe(0);
+    expect(await columnGrants('live_sessions')).toEqual(['SELECT(deleted_at)', 'SELECT(id)', 'SELECT(remind)', 'SELECT(scheduled_at)', 'SELECT(status)', 'SELECT(tenant_id)', 'SELECT(title)']);
+    await expect(relay.query(`SELECT join_url FROM live_sessions LIMIT 1`)).rejects.toMatchObject({ code: '42501' });   // nothing it does not read
+    await expect(relay.query(`UPDATE live_class_reminders SET kind = kind WHERE false`)).rejects.toMatchObject({ code: '42501' });
     expect((await admin.query(`SELECT relforcerowsecurity FROM pg_class WHERE relname IN ('live_session_registrations','live_class_reminders')`)).rows.every((r) => r.relforcerowsecurity)).toBe(true);
+  });
+
+  it('FOLLOW-6 N-2: a class that has already started is never reminded — the scan leaves it out, and the tick writes nothing for it', async () => {
+    const a = future(200); const b = future(260);   // clear of every class above; 30 minutes each
+    const started: any = await live.create(tenantA, H, key(), { courseId, title: 'Already begun', date: a.date, time: a.time, durationMins: '30', remind: '1' }, null);
+    const upcoming: any = await live.create(tenantA, H, key(), { courseId, title: 'Still ahead', date: b.date, time: b.time, durationMins: '30', remind: '1' }, null);
+    for (const id of [started.id, upcoming.id]) await live.register(tenantA, M1, key(), id, null);
+    const tick = new Date(new Date(started.scheduledAt).getTime() + 60_000);   // a minute after `started` began; `upcoming` is 59 minutes out
+    const candidates = (await sRepo.reminderCandidates(relay, tick)).map((c) => c.id);
+    expect(candidates).toContain(upcoming.id);
+    expect(candidates).not.toContain(started.id);
+    await live.remindTick(relay, tick);
+    expect((await admin.query(`SELECT count(*)::int n FROM live_class_reminders WHERE session_id=$1`, [started.id])).rows[0].n).toBe(0);
+    expect((await admin.query(`SELECT kind, recipients FROM live_class_reminders WHERE session_id=$1 ORDER BY kind`, [upcoming.id])).rows).toEqual([{ kind: 'day', recipients: 1 }, { kind: 'hour', recipients: 1 }]);
   });
 });

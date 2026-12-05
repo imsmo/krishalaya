@@ -29,8 +29,16 @@
 //      delivering transaction, so a crash mid-delivery cannot double-notify.
 //   4. BOUNDED RETRIES. `attempts` is incremented on every try, whatever the outcome, and a row that has failed
 //      MAX_ATTEMPTS times is left `failed` for a human. A notice that retries for ever is a loop nobody watches.
+//
+// PC-56 FOLLOW-6 N-1 — THIS JOB WAS REFUSED UNTIL 0265. kv_relay held nothing on moderation_action_notices (0112:213), so the scan
+// raised 42501 every tick and no notice was ever delivered. 0265 grants the columns the statements below use and nothing more.
+// THE BACKLOG RULE (lead): the first ticks after 0265 deliver every notice queued since 0112, so a notice is delivered only while
+// its decision is still in force. The claim reads whether the decision was REVERSED before delivery — the schema records two ways:
+// a LATER moderation order on the same listing (a hold released, a release re-held, a hold escalated to removal; that later order
+// queues its own notice), or the removal OVERTURNED on appeal. Such a notice is settled `refused` with the reason, never sent. A
+// report or appeal decision has no recorded reversal; a withdrawn notice is `deleted_at`, already filtered.
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { TxContext } from '../../../core/database/unit-of-work';
 import { METRICS, Metrics } from '../../../core/observability/metrics';
 import { ScheduledJob } from '../../../core/jobs/scheduled-job';
@@ -78,12 +86,27 @@ export class ModerationNoticeDeliveryCadenceJob implements ScheduledJob {
 
         // CLAIM. SKIP LOCKED so a second pod moves on rather than waiting, and the status re-check inside the lock
         // means a row settled since the scan is simply skipped.
+        // FOLLOW-6 N-1: `reversed` names why the decision is no longer in force (null while it is) — see the header.
         const claim = await client.query(
-          `SELECT id, tenant_id, order_id, report_id, recipient_kind, recipient_user_id,
-                  body, language_code, appeal_path, idempotency_key, attempts
-             FROM moderation_action_notices
-            WHERE id = $1 AND status IN ('queued', 'failed') AND deleted_at IS NULL
-            FOR UPDATE SKIP LOCKED`, [row.id]);
+          `SELECT m.id, m.tenant_id, m.order_id, m.report_id, m.recipient_kind, m.recipient_user_id,
+                  m.body, m.language_code, m.appeal_path, m.idempotency_key, m.attempts,
+                  CASE
+                    WHEN m.order_id IS NULL THEN NULL
+                    WHEN EXISTS (SELECT 1 FROM listing_moderation_orders o
+                                   JOIN listing_moderation_orders later ON later.listing_id = o.listing_id
+                                    AND (later.created_at, later.id) > (o.created_at, o.id)
+                                  WHERE o.id = m.order_id)
+                      THEN 'a later moderation order on the same listing superseded this decision before it was delivered'
+                    WHEN EXISTS (SELECT 1 FROM listing_moderation_orders o
+                                   JOIN appeals a ON a.subject_ref = 'listing:' || o.listing_id::text
+                                    AND a.subject_action = 'listing_removed' AND a.status = 'overturned'
+                                    AND a.decided_at > o.created_at AND a.deleted_at IS NULL
+                                  WHERE o.id = m.order_id AND o.action = 'remove')
+                      THEN 'the removal was overturned on appeal before this notice was delivered'
+                  END AS reversed
+             FROM moderation_action_notices m
+            WHERE m.id = $1 AND m.status IN ('queued', 'failed') AND m.deleted_at IS NULL
+            FOR UPDATE OF m SKIP LOCKED`, [row.id]);
         const n = claim.rows[0] as Record<string, any> | undefined;
         if (!n) { await client.query('ROLLBACK'); continue; }
 
@@ -93,13 +116,18 @@ export class ModerationNoticeDeliveryCadenceJob implements ScheduledJob {
           `UPDATE moderation_action_notices SET attempts = attempts + 1, updated_at = now() WHERE id = $1`, [n.id]);
 
         // ---- REFUSALS: recorded with the reason, never left queued ----
-        // A system-filed report has no reporter, and a listing can have no seller recorded. Both are real states and
+        // FOLLOW-6 N-1, first: a decision reversed before delivery is never delivered; the row says why.
+        // Then: a system-filed report has no reporter, and a listing can have no seller recorded. Both are real states and
         // both must read as "there was nobody to tell" rather than as a delivery.
-        if (!n.recipient_user_id) {
-          await this.settle(client, n.id, 'refused',
-            n.recipient_kind === 'reporter'
+        const refusal: string | null = n.reversed
+          ? `not sent: ${n.reversed}`
+          : !n.recipient_user_id
+            ? (n.recipient_kind === 'reporter'
               ? 'the report has no reporter recorded (system-filed), so there is nobody to notify'
-              : 'the listing has no seller recorded, so there is nobody to notify');
+              : 'the listing has no seller recorded, so there is nobody to notify')
+            : null;
+        if (refusal) {
+          await this.settle(client, n.id, 'refused', refusal);
           refused += 1;
           await client.query('COMMIT');
           continue;
@@ -161,12 +189,14 @@ export class ModerationNoticeDeliveryCadenceJob implements ScheduledJob {
   }
 
   /** `ck_man_detail` refuses a non-delivering status with no reason and `ck_man_settled` requires a settle time on
-   *  anything that is not queued, so this one statement is the only shape the database accepts. */
-  private async settle(client: { query: (sql: string, params?: unknown[]) => Promise<unknown> }, id: string, status: 'delivered' | 'refused', detail: string | null): Promise<void> {
+   *  anything that is not queued, so this one statement is the only shape the database accepts.
+   *  FOLLOW-6 N-1: `$2` is cast once, explicitly — written as `status = $2 … CASE WHEN $2 = 'delivered'` Postgres deduced varchar AND
+   *  text for it and refused the statement (42P08) every time. Nobody saw it because the job never got past its first, refused, read. */
+  private async settle(client: PoolClient, id: string, status: 'delivered' | 'refused', detail: string | null): Promise<void> {
     await client.query(
       `UPDATE moderation_action_notices
-          SET status = $2, detail = $3, settled_at = now(),
-              notification_event_code = CASE WHEN $2 = 'delivered' THEN $4 ELSE notification_event_code END,
+          SET status = $2::varchar, detail = $3, settled_at = now(),
+              notification_event_code = CASE WHEN $2::varchar = 'delivered' THEN $4 ELSE notification_event_code END,
               updated_at = now()
         WHERE id = $1`,
       [id, status, detail, MODERATION_NOTICE_EVENT]);

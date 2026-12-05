@@ -205,7 +205,7 @@ run('NOTIFY-1b · the real senders (integration: real Postgres + RLS, dispatch a
     const metrics = new PromMetrics();
     resilience = new ResilienceService(metrics);
     repo = new NotificationRepository(replica as any);
-    budget = new SmsBudgetService(uow, metrics);
+    budget = new SmsBudgetService(uow, metrics, () => clock);   // FOLLOW-6: the spec's clock, so the budget day is NOON_IST's (2026-12-05), not the wall day the run happens on
     spine = new NotificationService(uow, new PgOutboxWriter(), metrics, new NoopNotificationGateway(config), new NoPush(), new PushDeviceRepository(replica as any),
       new NotificationEventRepository(replica as any), new NotificationTemplateRepository(replica as any), new NotificationPreferenceRepository(replica as any),
       new QuietHoursRepository(replica as any), repo, new FlagsService(pools, new InMemoryCacheService()), () => clock, undefined,

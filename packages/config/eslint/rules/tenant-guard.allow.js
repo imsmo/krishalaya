@@ -8,6 +8,13 @@
 // there with allowances off. One more is an error (`overAllowance`); one fewer is an error too (`staleAllowance`: lower the count).
 // A glob stays only where its entry says, in `uncounted`, why a count cannot be exact. See ./allowance.js.
 //
+// PC-56 FOLLOW-6 R-1: the rule now also sees realm callbacks (G1), the worker's `JobCtx` client (G2, the `contextTypes` option), a
+// provider pool behind a conditional (G4) or passed as an argument (G5), and an uncalled `.query` (G6); six kv_relay parameters were
+// retyped `Pool` / `PoolClient` (G3). Every new hit is counted below (+106, survey_follow6.md §2).
+// kv_relay IS NOT GRANTED EVERYTHING: it is BYPASSRLS, but its privileges are per table and per column (0079 revoked ALL on 62 tables),
+// so the entries that say kv_relay are also the files whose statements the N-5 gate EXPLAINs as kv_relay
+// (apps/api/test/kv-relay/statements.js; a missing grant fails CI there, not in production).
+//
 // `follow` marks an entry that allows a TRUE POSITIVE the wave did not fix — the reason says what is wrong, and the FOLLOW item
 // owns removing the entry.
 'use strict';
@@ -112,7 +119,7 @@ module.exports = [
       'apps/api/src/modules/tenant-integrations/jobs/integration-proposals-clock.job.ts',
       'apps/api/src/modules/tenant-integrations/jobs/integration-reverify.job.ts',
       'apps/api/src/core/media/image-processing.job.ts',
-      'apps/api/src/core/tenancy-context/storefront-public-stats.job.ts',
+      'apps/api/src/modules/communication/repositories/notification.repository.ts',
     ],
     counts: {
       'apps/api/src/core/outbox/outbox.dispatcher.ts': 9,
@@ -123,7 +130,7 @@ module.exports = [
       'apps/api/src/core/search/jobs/reindex.job.ts': 1,
       'apps/api/src/modules/ai-governance/jobs/drift-watch.job.ts': 1,
       'apps/api/src/modules/ai-governance/jobs/fairness-audit-monthly.job.ts': 1,
-      'apps/api/src/modules/ai-governance/jobs/moderation-notice-delivery.cadence-job.ts': 11,
+      'apps/api/src/modules/ai-governance/jobs/moderation-notice-delivery.cadence-job.ts': 12,
       'apps/api/src/modules/ambassadors/jobs/payout-run.job.ts': 1,
       'apps/api/src/modules/catalogue/jobs/batch-expiry-alerts.job.ts': 4,
       'apps/api/src/modules/catalogue/jobs/certificate-expiry-alerts.job.ts': 4,
@@ -157,7 +164,7 @@ module.exports = [
       'apps/api/src/modules/promotions/jobs/promo-budget-watch.job.ts': 4,
       'apps/api/src/modules/reviews/jobs/review-prompts.job.ts': 6,
       'apps/api/src/modules/schemes/jobs/eligibility-sweep.job.ts': 1,
-      'apps/api/src/modules/support/jobs/platform-reply-delivery.cadence-job.ts': 11,
+      'apps/api/src/modules/support/jobs/platform-reply-delivery.cadence-job.ts': 12,
       'apps/api/src/modules/support/jobs/sla-breach-escalation.job.ts': 1,
       'apps/api/src/modules/tenancy/jobs/renewal-invoices.job.ts': 4,
       'apps/api/src/modules/tenancy/jobs/saas-billing-cycle.job.ts': 9,
@@ -167,9 +174,9 @@ module.exports = [
       'apps/api/src/modules/tenant-integrations/jobs/integration-proposals-clock.job.ts': 1,
       'apps/api/src/modules/tenant-integrations/jobs/integration-reverify.job.ts': 1,
       'apps/api/src/core/media/image-processing.job.ts': 4,
-      'apps/api/src/core/tenancy-context/storefront-public-stats.job.ts': 1,
+      'apps/api/src/modules/communication/repositories/notification.repository.ts': 2,
     },
-    reason: 'kv_relay jobs: the outbox relay and the ScheduledJobsRunner hand every job a kv_relay pool (BYPASSRLS, its own grants — core/jobs/scheduled-job.ts). Cross-tenant scans are their nature; per-tenant writes set app.tenant_id on the claimed connection. payout-batch.service.runDue and export-job.repository\'s claim methods are the job-side halves, called only with the runner\'s pool.',
+    reason: 'kv_relay jobs: the outbox relay and the ScheduledJobsRunner hand every job a kv_relay pool (BYPASSRLS — core/jobs/scheduled-job.ts). Cross-tenant scans are their nature; per-tenant writes set app.tenant_id on the claimed connection. payout-batch.service.runDue and export-job.repository\'s claim methods are the job-side halves, called only with the runner\'s pool; notification.repository\'s dueForDispatch / heldDue are the dispatch and held-release jobs\' scans, typed `Pool` since FOLLOW-6 G3. BYPASSRLS is NOT every privilege: kv_relay\'s grants are per table and per column, so each statement here is EXPLAINed as kv_relay by the FOLLOW-6 N-5 gate (FOLLOW-6 found two of these jobs refused outright: moderation notices, live reminders).',
   },
   {
     files: [
@@ -185,12 +192,14 @@ module.exports = [
       'apps/api/src/modules/tenancy/repositories/setting-governance.repository.ts',
       'apps/api/src/modules/tenancy/repositories/tenant-branding.repository.ts',
       'apps/api/src/modules/tenancy/repositories/tenant-domain.repository.ts',
+      'apps/api/src/modules/group-lots/repositories/group-lot.repository.ts',
+      'apps/api/src/modules/traceability/repositories/trace-lot.repository.ts',
     ],
     counts: {
       'apps/api/src/modules/auctions/repositories/auction.repository.ts': 1,
       'apps/api/src/modules/communication/repositories/broadcast.repository.ts': 1,
       'apps/api/src/modules/education/repositories/live-session.repository.ts': 1,
-      'apps/api/src/modules/education/services/live-session.service.ts': 7,
+      'apps/api/src/modules/education/services/live-session.service.ts': 8,
       'apps/api/src/modules/labour/repositories/labour-booking.repository.ts': 1,
       'apps/api/src/modules/logistics/services/pod-review.service.ts': 1,
       'apps/api/src/modules/offers/repositories/listing-offer.repository.ts': 1,
@@ -199,15 +208,50 @@ module.exports = [
       'apps/api/src/modules/tenancy/repositories/setting-governance.repository.ts': 1,
       'apps/api/src/modules/tenancy/repositories/tenant-branding.repository.ts': 1,
       'apps/api/src/modules/tenancy/repositories/tenant-domain.repository.ts': 1,
+      'apps/api/src/modules/group-lots/repositories/group-lot.repository.ts': 1,
+      'apps/api/src/modules/traceability/repositories/trace-lot.repository.ts': 1,
     },
-    reason: 'kv_relay tenant enumerators: one method each that takes the job runner\'s `pool: Pool` parameter and lists WHICH tenants to visit (tenants / a due-row scan); the per-tenant work then runs through uow.run. live-session.service.remindTick claims a reminder row on that pool. The flagged receiver is that parameter and nothing else in the file.',
+    reason: 'kv_relay tenant enumerators: one method each that takes the job runner\'s kv_relay `Pool` parameter and lists WHICH tenants to visit (tenants / a due-row scan); the per-tenant work then runs through uow.run. live-session.service.remindTick claims a reminder row on that pool (8 counts with the `client.query.bind(client)` it hands the outbox writer, FOLLOW-6 G6). group-lot.tenantsWithDueDeadline and trace-lot.tenantsDueForSeal joined in FOLLOW-6 (G3: retyped from a structural `{ query }`). The flagged receiver is that parameter and nothing else in the file; its statements are EXPLAINed as kv_relay by the FOLLOW-6 N-5 gate.',
   },
   {
-    // FOLLOW-5 L-1: was the whole app (apps/worker/src/**); these are the two worker files that query raw. Worker specs fall to the
-    // tests entry below.
-    files: ['apps/worker/src/db.ts', 'apps/worker/src/jobs/webhook-delivery.job.ts'],
-    counts: { 'apps/worker/src/db.ts': 1, 'apps/worker/src/jobs/webhook-delivery.job.ts': 10 },
-    reason: 'apps/worker connects only as kv_relay (WorkerConfig refuses any other role in production): every job there is a kv_relay job.',
+    // FOLLOW-5 L-1: was the whole app (apps/worker/src/**); these are the worker files that query raw. Worker specs fall to the
+    // tests entry below. FOLLOW-6 G2: the rule now sees `JobCtx['client']` (eslint.config.mjs `contextTypes`), so the 13 jobs that
+    // query it are named with their counts.
+    files: [
+      'apps/worker/src/db.ts',
+      'apps/worker/src/jobs/webhook-delivery.job.ts',
+      'apps/worker/src/jobs/dpdp-erasure-cooling.job.ts',
+      'apps/worker/src/jobs/ensure-partitions.job.ts',
+      'apps/worker/src/jobs/idempotency-purge.job.ts',
+      'apps/worker/src/jobs/media-storage-purge.job.ts',
+      'apps/worker/src/jobs/outbox-gauge.job.ts',
+      'apps/worker/src/jobs/payout-gateway-recon.job.ts',
+      'apps/worker/src/jobs/payout-queue-monitor.job.ts',
+      'apps/worker/src/jobs/pending-plan-change.job.ts',
+      'apps/worker/src/jobs/recon-internal-balance.job.ts',
+      'apps/worker/src/jobs/recon-zero-sum.job.ts',
+      'apps/worker/src/jobs/retention-enforcer.job.ts',
+      'apps/worker/src/jobs/scheduled-reports.job.ts',
+      'apps/worker/src/jobs/support-escalations.job.ts',
+    ],
+    counts: {
+      'apps/worker/src/db.ts': 1,
+      'apps/worker/src/jobs/webhook-delivery.job.ts': 12,
+      'apps/worker/src/jobs/dpdp-erasure-cooling.job.ts': 3,
+      'apps/worker/src/jobs/ensure-partitions.job.ts': 2,
+      'apps/worker/src/jobs/idempotency-purge.job.ts': 1,
+      'apps/worker/src/jobs/media-storage-purge.job.ts': 7,
+      'apps/worker/src/jobs/outbox-gauge.job.ts': 1,
+      'apps/worker/src/jobs/payout-gateway-recon.job.ts': 5,
+      'apps/worker/src/jobs/payout-queue-monitor.job.ts': 1,
+      'apps/worker/src/jobs/pending-plan-change.job.ts': 9,
+      'apps/worker/src/jobs/recon-internal-balance.job.ts': 4,
+      'apps/worker/src/jobs/recon-zero-sum.job.ts': 4,
+      'apps/worker/src/jobs/retention-enforcer.job.ts': 3,
+      'apps/worker/src/jobs/scheduled-reports.job.ts': 5,
+      'apps/worker/src/jobs/support-escalations.job.ts': 4,
+    },
+    reason: 'apps/worker connects only as kv_relay (WorkerConfig refuses any other role in production): every job there is a kv_relay job, platform-wide by design (recon, gauges, partitions, retention, purges) or carrying its row\'s tenant_id. kv_relay\'s grants are per table and per column, so each statement is EXPLAINed as kv_relay by the FOLLOW-6 N-5 gate; two are KNOWN REFUSALS there, named and not hidden: pending-plan-change\'s subscription_plan_changes update (M-1, STOPPED for the founder) and retention-enforcer\'s notifications delete (N-3, a founder question).',
   },
 
   // ---- the realms that are not tenants ---------------------------------------------------------------------------------------
@@ -223,11 +267,11 @@ module.exports = [
       'apps/api/src/modules/partner-api/repositories/partner-api.repository.ts',
     ],
     counts: {
-      'apps/api/src/modules/gov-console/repositories/gov-console.repository.ts': 24,
-      'apps/api/src/modules/partner-console/repositories/partner-console.repository.ts': 8,
-      'apps/api/src/modules/partner-api/repositories/partner-api.repository.ts': 8,
+      'apps/api/src/modules/gov-console/repositories/gov-console.repository.ts': 34,
+      'apps/api/src/modules/partner-console/repositories/partner-console.repository.ts': 41,
+      'apps/api/src/modules/partner-api/repositories/partner-api.repository.ts': 11,
     },
-    reason: 'Separate realms (government authority, lending partner): their reads go through SECURITY DEFINER functions scoped by the realm membership / consent, opened via gov-realm-uow / partner-realm-uow or their own definer calls — not by a tenant id.',
+    reason: 'Separate realms (government authority, lending partner): their reads go through SECURITY DEFINER functions scoped by the realm membership / consent, opened via gov-realm-uow / partner-realm-uow or their own definer calls — not by a tenant id. FOLLOW-6 G1 counts the callbacks too: inside `withAxis` / `withPartnerSession` the client wears kv_gov / kv_partner (SET LOCAL ROLE) with app.authority_id / app.partner_id set, and the `then` callbacks run as kv_app after RESET ROLE with app.tenant_id set.',
   },
 
   // ---- before a tenant is known: definer-function lookups ------------------------------------------------------------------
@@ -239,6 +283,8 @@ module.exports = [
       'apps/api/src/modules/logistics/services/slot-proposal.service.ts',
       'apps/api/src/modules/logistics/services/cold-chain-ingest.service.ts',
       'apps/api/src/core/webhooks/inbound-webhook.sink.pg.ts',
+      'apps/api/src/modules/payments/repositories/payment.repository.ts',
+      'apps/api/src/modules/memberships/services/agm-pack.service.ts',
     ],
     counts: {
       'apps/api/src/core/tenancy-context/tenant-slug-resolver.ts': 6,
@@ -247,8 +293,10 @@ module.exports = [
       'apps/api/src/modules/logistics/services/slot-proposal.service.ts': 2,
       'apps/api/src/modules/logistics/services/cold-chain-ingest.service.ts': 10,
       'apps/api/src/core/webhooks/inbound-webhook.sink.pg.ts': 2,
+      'apps/api/src/modules/payments/repositories/payment.repository.ts': 1,
+      'apps/api/src/modules/memberships/services/agm-pack.service.ts': 1,
     },
-    reason: 'Pre-tenant resolution: the tenant is what these calls DISCOVER (slug/host → tenant, public storefront profile, API-key prefix, a public slot-proposal link, a device key, an inbound provider webhook). Each reads through a SECURITY DEFINER function or a tenant-less table; cold-chain-ingest then sets app.tenant_id from the resolved key before writing.',
+    reason: 'Pre-tenant resolution: the tenant is what these calls DISCOVER (slug/host → tenant, public storefront profile, API-key prefix, a public slot-proposal link, a device key, an inbound provider webhook, a payment gateway order, a public AGM-pack id). Each reads through a SECURITY DEFINER function or a tenant-less table; cold-chain-ingest then sets app.tenant_id from the resolved key before writing. FOLLOW-6: payment.repository.contextForGatewayOrder (G4, kv_app writer behind a conditional → payment_context_for_gateway_order, 0206) and agm-pack.service.verify (G5, the kv_app writer handed to the repository → public_agm_pack_verify, 0200) — lint only, no behaviour change.',
   },
 
   // ---- named platform repositories: tables with no tenant -------------------------------------------------------------------
@@ -258,14 +306,16 @@ module.exports = [
       'apps/api/src/core/resilience/circuit-event.recorder.ts',
       'apps/api/src/modules/market-intel/read-models/market-settings.read-model.ts',
       'apps/api/src/modules/tenancy/read-models/billing-tax-rate.ts',
+      'apps/api/src/core/tenancy-context/storefront-public-stats.job.ts',
     ],
     counts: {
       'apps/api/src/core/health/health.controller.ts': 1,
       'apps/api/src/core/resilience/circuit-event.recorder.ts': 2,
       'apps/api/src/modules/market-intel/read-models/market-settings.read-model.ts': 1,
       'apps/api/src/modules/tenancy/read-models/billing-tax-rate.ts': 1,
+      'apps/api/src/core/tenancy-context/storefront-public-stats.job.ts': 1,
     },
-    reason: 'Platform tables with no tenant: `SELECT 1`, circuit_events, platform_setting_values. There is no tenant to scope by.',
+    reason: 'Platform tables with no tenant: `SELECT 1`, circuit_events, platform_setting_values, and the platform home\'s precomputed counts (storefront-public-stats.job calls 0204\'s definer refresh_platform_public_stats() on the request tier\'s kv_app WRITER pool, by design — FOLLOW-6 moved it here from the kv_relay jobs entry, where the FOLLOW-5 glob conversion had filed it: the N-5 gate showed kv_relay cannot execute it, and the job never asks it to). There is no tenant to scope by.',
   },
   {
     files: [

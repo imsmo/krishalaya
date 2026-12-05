@@ -8,6 +8,8 @@
 //      `held_until` = 06:00 IST, the in-app item is written `sent`; at 06:01 the release job sends the push (and records
 //      the SMS's `no_template` honestly), the rows keep their reason and gain `released_at`; a second tick releases
 //      nothing (idempotent);
+//      (PC-56 FOLLOW-6: the release job's ticks run on a pool that LOGS IN AS kv_relay, as the ScheduledJobsRunner does in production —
+//      until FOLLOW-6 they ran on the owner pool, which hides any grant kv_relay lacks.)
 //   2. F-6 · a member whose row says `Asia/Kolkatta` (written before 0176 — the trigger now refuses it) does NOT fail the
 //      fan-out: their window is read in the cooperative's zone and the OTHER member still gets their rows; the review and
 //      the database both refuse the typo at write;
@@ -61,7 +63,7 @@ const NOON = new Date('2026-09-30T06:30:00Z');       // 12:00 IST — outside ev
 const EVENT = 'order.confirmed';                     // important, opt-out-able, push · sms · inapp (push + inapp served in en)
 
 run('TENANT-8b · the inbox (integration, real Postgres + RLS as kv_app)', () => {
-  let pools: PgPoolProvider; let admin: Pool; let app: Pool; let uow: PgUnitOfWork;
+  let pools: PgPoolProvider; let admin: Pool; let app: Pool; let uow: PgUnitOfWork; let relay: Pool;
   let clock = NIGHT;
   let spine: NotificationService; let inbox: InboxService; let prefs: PreferenceService; let job: HeldReleaseCadenceJob; let push: CapturingPush;
   /** A spine + job with a FRESH flag cache — the kill-switch is read through FlagsService, which caches. */
@@ -89,6 +91,14 @@ run('TENANT-8b · the inbox (integration, real Postgres + RLS as kv_app)', () =>
   beforeAll(async () => {
     admin = new Pool({ connectionString: ADMIN_URL ?? APP_URL });
     app = new Pool({ connectionString: APP_URL });
+    // FOLLOW-6: the held-release job's pool LOGS IN as kv_relay (the runner's role; locally its password is 'dev', as notify1b sets it)
+    let relayUrl = process.env.RELAY_TEST_DATABASE_URL;
+    if (!relayUrl) {
+      await admin.query(`ALTER ROLE kv_relay WITH LOGIN PASSWORD 'dev'`);
+      const u = new URL(APP_URL as string); u.username = 'kv_relay'; u.password = 'dev'; relayUrl = u.toString();
+    }
+    relay = new Pool({ connectionString: relayUrl, max: 2, application_name: 't8b-held-release' });
+    expect((await relay.query(`SELECT current_user AS u`)).rows[0].u).toBe('kv_relay');
     await makeTenant(admin, tenantA, 'Anand FPO'); await makeTenant(admin, tenantB, 'B');
     // PC-56 NOTIFY-1a: this suite's subject is the SMS send path — `notify_sms` (shipped OFF) is allow-listed for its tenants
     restoreChannels = await allowDeliveryChannels(admin, [tenantA, tenantB]);
@@ -122,7 +132,7 @@ run('TENANT-8b · the inbox (integration, real Postgres + RLS as kv_app)', () =>
     freshJob = (at: Date) => new HeldReleaseCadenceJob(metrics,
       new NotificationService(uow, outbox, metrics, gateway, push, devices, events, templates, prefRepo, quiet, repo, new FlagsService(pools, new InMemoryCacheService()), () => at), repo);
   }, 60000);
-  afterAll(async () => { await restoreChannels?.(); await pools?.onModuleDestroy(); await app?.end(); await admin?.end(); });
+  afterAll(async () => { await restoreChannels?.(); await pools?.onModuleDestroy(); await app?.end(); await relay?.end(); await admin?.end(); });
 
   it('F-5 + F-4 · at 22:00 IST a member with no window is quiet in the cooperative\'s: push and SMS HELD until 06:00, in-app sent', async () => {
     clock = NIGHT;
@@ -147,11 +157,11 @@ run('TENANT-8b · the inbox (integration, real Postgres + RLS as kv_app)', () =>
 
   it('the release job: before 06:00 nothing moves; at 06:01 the push is SENT, the SMS records no_template; a second tick is a no-op', async () => {
     clock = new Date('2026-10-01T00:20:00Z');           // 05:50 IST
-    const early = await job.tick(admin, clock);
+    const early = await job.tick(relay, clock);
     expect((await rowsOf(member, 'A-2201')).filter((r: any) => r.status === 'suppressed')).toHaveLength(2);
     void early;
     clock = MORNING;
-    const t = await job.tick(admin, MORNING);
+    const t = await job.tick(relay, MORNING);
     expect(t.errors).toBe(0);
     const rows = await rowsOf(member, 'A-2201');
     const pushRow = rows.find((r: any) => r.channel === 'push'); const smsRow = rows.find((r: any) => r.channel === 'sms');
@@ -159,7 +169,7 @@ run('TENANT-8b · the inbox (integration, real Postgres + RLS as kv_app)', () =>
     expect(pushRow.released_at).not.toBeNull();
     expect([smsRow.status, smsRow.failure_reason, smsRow.suppressed_reason]).toEqual(['failed', 'no_template', 'quiet_hours']);
     expect(push.sent.length).toBeGreaterThanOrEqual(1);
-    const again = await job.tick(admin, MORNING);
+    const again = await job.tick(relay, MORNING);
     const after = await rowsOf(member, 'A-2201');
     expect(after.map((r: any) => r.status)).toEqual(rows.map((r: any) => r.status));
     expect(again.errors).toBe(0);
@@ -304,11 +314,11 @@ run('TENANT-8b · the inbox (integration, real Postgres + RLS as kv_app)', () =>
     await prefs.setPreferences(tenantA, neighbour, [{ eventCode: SWITCHABLE, channel: 'push', isEnabled: false }]);
     await admin.query(`INSERT INTO feature_flags (key, is_enabled, tier) VALUES ('notification.held_release_kill_switch', true, 'kill_switch')
                        ON CONFLICT (key) DO UPDATE SET is_enabled = true`);
-    const stopped = await freshJob(MORNING).tick(admin, MORNING);
+    const stopped = await freshJob(MORNING).tick(relay, MORNING);
     expect(stopped.stopped).toBe(true);
     expect((await rowsOfSwitchable()).filter((r: any) => r.status === 'suppressed')).toHaveLength(2);   // still held, not lost
     await admin.query(`UPDATE feature_flags SET is_enabled = false WHERE key = 'notification.held_release_kill_switch'`);
-    const released = await freshJob(MORNING).tick(admin, MORNING);
+    const released = await freshJob(MORNING).tick(relay, MORNING);
     expect(released.optedOut).toBeGreaterThanOrEqual(1);
     const rows = await rowsOfSwitchable();
     const p = rows.find((r: any) => r.channel === 'push');

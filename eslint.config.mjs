@@ -27,4 +27,13 @@ export default tseslint.config(
       'krishalaya/no-float-money': ['error', { allow: krishalaya.allow['no-float-money'] }],
     },
   },
+  // PC-56 FOLLOW-6 R-1 (G2): every worker job queries `JobCtx['client']`, a PoolClient declared in apps/worker/src/jobs/index.ts — a
+  // member of a context type in another file, which a syntactic rule cannot resolve. Naming it here makes the destructured
+  // `run({ client }: JobCtx)`, `ctx.client` and the type `JobCtx['client']` raw, so each worker job is counted on the allow-list.
+  {
+    files: ['apps/worker/**/*.ts'],
+    rules: {
+      'krishalaya/tenant-guard': ['error', { allow: krishalaya.allow['tenant-guard'], contextTypes: { JobCtx: ['client'] } }],
+    },
+  },
 );

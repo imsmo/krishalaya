@@ -10,6 +10,7 @@
 // release and the webhook lookup by a seven-day look-back, the tenant health tiles by 24 hours.
 import { Inject, Injectable } from '@nestjs/common';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
+import type { Pool } from 'pg';
 import { SqlExecutor, TxContext } from '../../../core/database/unit-of-work';
 import { Notification } from '../domain/notification.entity';
 import { NotifChannel } from '../domain/communication.events';
@@ -438,7 +439,7 @@ export class NotificationRepository {
 
   /** Rows a real provider is waiting to carry: queued (first send) or failed on the ladder, whose `next_attempt_at` has come. Bounded on
    *  `created_at` (DISPATCH_LOOKBACK_DAYS) and on the partial index `idx_notif_due` (0252). */
-  async dueForDispatch(x: SqlExecutor, now: Date, limit: number): Promise<Array<{ id: string; createdAt: Date; tenantId: string | null }>> {
+  async dueForDispatch(x: Pool, now: Date, limit: number): Promise<Array<{ id: string; createdAt: Date; tenantId: string | null }>> {
     const r = await x.query<{ id: string; created_at: Date; tenant_id: string | null }>(
       `SELECT id, created_at, tenant_id FROM notifications
         WHERE next_attempt_at IS NOT NULL AND next_attempt_at <= $1 AND status IN ('queued', 'failed')
@@ -511,7 +512,7 @@ export class NotificationRepository {
   }
 
   /** The release job's scan (cross-tenant, kv_relay pool): held rows whose window has ended, oldest hold first. */
-  async heldDue(x: SqlExecutor, now: Date, limit: number): Promise<Array<{ id: string; createdAt: Date; tenantId: string | null }>> {
+  async heldDue(x: Pool, now: Date, limit: number): Promise<Array<{ id: string; createdAt: Date; tenantId: string | null }>> {
     const r = await x.query<{ id: string; created_at: Date; tenant_id: string | null }>(
       `SELECT id, created_at, tenant_id FROM notifications
         WHERE status = 'suppressed' AND suppressed_reason = 'quiet_hours' AND held_until <= $1
