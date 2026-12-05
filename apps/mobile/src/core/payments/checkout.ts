@@ -17,14 +17,26 @@ export interface CheckoutInput {
   prefill?: { name?: string; contact?: string; email?: string };
 }
 
+/** PC-56 FOLLOW-10a (LINT-2 M-1, refusing direction only) — the client twin of the server's minorToProviderNumber(): a paise
+ *  amount reaches the gateway only as a positive whole number no larger than 2^53 − 1, where Number() is exact. Anything else
+ *  (empty, fractional, negative, zero, non-numeric, too large) throws MINOR_UNITS_UNSAFE and the sheet never opens. Every amount
+ *  that worked before is sent unchanged; the server mints the order and stays the authority on what is charged. */
+export function providerAmount(amountMinor: string): number {
+  if (typeof amountMinor !== 'string' || !/^[1-9][0-9]*$/.test(amountMinor) || BigInt(amountMinor) > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new Error('MINOR_UNITS_UNSAFE');
+  }
+  return Number(amountMinor);
+}
+
 /** Opens Razorpay checkout. Resolves ok=true when the user completed payment in the sheet (server still
  * confirms), or ok=false (cancelled = user dismissed). Throws only if the gateway can't be opened at all. */
 export async function openCheckout(input: CheckoutInput): Promise<CheckoutResult> {
   if (!config.razorpayKeyId) throw new Error('razorpay key id not configured');
+  const amount = providerAmount(input.amountMinor);   // PC-56 FOLLOW-10a: refused BEFORE the sheet opens, never rounded
   const options = {
     key: config.razorpayKeyId,
     order_id: input.gatewayOrderId,
-    amount: Number(input.amountMinor), // gateway requires an integer paise number at this boundary only
+    amount, // gateway requires an integer paise number at this boundary only
     currency: input.currencyCode ?? 'INR',
     name: 'Krishalaya',
     description: input.description,

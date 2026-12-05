@@ -45,6 +45,6 @@ module.exports = [
   {
     files: ['apps/mobile/src/core/payments/checkout.ts'],
     counts: { 'apps/mobile/src/core/payments/checkout.ts': 1 },
-    reason: 'Provider edge: react-native-razorpay requires `amount` as an integer paise number. The server mints the order (order_id) and refuses a bad amount through minorToProviderNumber(); the client sends no unchecked arithmetic. OPEN FOR THE FOUNDER (LINT-2 M-1): refuse a non-integer / > 2^53 value here too, or drop `amount` as the web storefront does — either changes what is sent to a payment provider.',
+    reason: 'Provider edge: react-native-razorpay requires `amount` as an integer paise number. The server mints the order (order_id) and refuses a bad amount through minorToProviderNumber(); the one Number() is inside providerAmount(), which first refuses (MINOR_UNITS_UNSAFE) anything but a positive whole paise string <= 2^53 - 1, so it is exact or never sent (PC-56 FOLLOW-10a, closing LINT-2 M-1 in the refusing direction).',
   },
 ];
