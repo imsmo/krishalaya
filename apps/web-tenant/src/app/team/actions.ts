@@ -12,7 +12,7 @@ import { tenantClient } from '../../lib/api-client';
 import { requireSession } from '../../lib/session';
 import { buildAddUser } from '../../features/team/form';
 import { SdkError } from '@krishalaya/sdk-js';
-import { GOV_ROLE_REFUSAL } from '../../features/swc/console';
+import { GOV_ROLE_REFUSAL, SUPPORT_DESK_REFUSAL } from '../../features/swc/console';
 
 export async function approveAssignmentAction(formData: FormData): Promise<void> {
   await requireSession('/team');
@@ -20,7 +20,8 @@ export async function approveAssignmentAction(formData: FormData): Promise<void>
   if (!id) redirect('/team');
   try { await tenantClient().rbac.approveAssignment(id); }
   // PC-56 HOTFIX-15: the frozen gov_officer is refused by name (its own sentence, ×3), never as a generic 'illegal'.
-  catch (e) { redirect(`/team?error=${e instanceof SdkError && e.code === GOV_ROLE_REFUSAL ? GOV_ROLE_REFUSAL : e instanceof SdkError && e.status === 409 ? 'illegal' : 'approve'}`); }
+  // PC-56 FOLLOW-2a: so is the platform's support desk (0262), with its own sentence.
+  catch (e) { redirect(`/team?error=${e instanceof SdkError && (e.code === GOV_ROLE_REFUSAL || e.code === SUPPORT_DESK_REFUSAL) ? e.code : e instanceof SdkError && e.status === 409 ? 'illegal' : 'approve'}`); }
   revalidatePath('/team');
   redirect('/team?ok=approved');
 }

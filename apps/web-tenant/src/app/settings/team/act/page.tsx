@@ -10,7 +10,7 @@ import { requireSession } from '../../../../lib/session';
 import { tenantClient } from '../../../../lib/api-client';
 import { getLang, getTranslator } from '../../../../lib/i18n';
 import { mutateStep, mutateStepKey } from '../../../../features/mutate/chain';
-import { REASON_MAX, REASON_MIN, TEAM_HREF, isTeamAct, isUuid, parseCodes, staffHref, swcCodeKey, swcPageState } from '../../../../features/swc/console';
+import { REASON_MAX, REASON_MIN, TEAM_HREF, isTeamAct, isUuid, parseCodes, staffHref, swcCodeKey, swcPageState, tenantStaffRoleChoices } from '../../../../features/swc/console';
 import { AuditEntryCard } from '../../../people/ambassadors/AuditEntryCard';
 import { addDirectlyAction, revokeInviteAction } from '../team-actions';
 import { SEEN_FIELD, seenToken, isStaleFailure, readDiff } from '../../../../features/mutate/verify';
@@ -70,7 +70,7 @@ export default async function TeamActPage(props: { searchParams: Promise<Record<
             <label className="kv-field" htmlFor="ad-phone"><span>{t.t('swc.field.phone')}</span><input id="ad-phone" name="phone" type="tel" className="kv-input" required minLength={8} maxLength={20} /></label>
             <label className="kv-field" htmlFor="ad-name"><span>{t.t('swc.field.fullName')}</span><input id="ad-name" name="fullName" className="kv-input" maxLength={200} /></label>
             <label className="kv-field" htmlFor="ad-role"><span>{t.t('swc.field.role')}</span>
-              <select id="ad-role" name="roleCode" className="kv-select" required defaultValue=""><option value="" disabled>{t.t('swc.field.roleChoose')}</option>{ov.staffRoles.map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
+              <select id="ad-role" name="roleCode" className="kv-select" required defaultValue=""><option value="" disabled>{t.t('swc.field.roleChoose')}</option>{tenantStaffRoleChoices(ov.staffRoles).map((r) => <option key={r} value={r}>{r}</option>)}</select></label>
             <fieldset className="kv-field"><legend>{t.t('swc.field.desks')}</legend>
               {(board?.desks ?? []).filter((d) => d.status === 'active').map((d) => <label key={d.id} className="kv-check"><input type="checkbox" name="deskIds" value={d.id} /> {d.name}</label>)}</fieldset>
             <label className="kv-field" htmlFor="ad-reason"><span>{t.t('swc.field.reason')}</span>

@@ -15,7 +15,7 @@ import { requireSession } from '../../../../lib/session';
 import { tenantClient } from '../../../../lib/api-client';
 import { getLang, getTranslator } from '../../../../lib/i18n';
 import { mutateStep, mutateStepKey } from '../../../../features/mutate/chain';
-import { INVITE_LANGUAGES, TEAM_HREF, TEAM_INVITE_HREF, isUuid, parseCodes, seatTile, swcCodeKey, swcPageState } from '../../../../features/swc/console';
+import { INVITE_LANGUAGES, TEAM_HREF, TEAM_INVITE_HREF, isUuid, parseCodes, seatTile, swcCodeKey, swcPageState, tenantStaffRoleChoices } from '../../../../features/swc/console';
 import { AuditEntryCard } from '../../../people/ambassadors/AuditEntryCard';
 import { inviteAction } from '../team-actions';
 
@@ -58,7 +58,7 @@ export default async function InviteStaffPage(props: { searchParams: Promise<Rec
               <label className="kv-field" htmlFor="inv-role"><span>{t.t('swc.field.role')}</span>
                 <select id="inv-role" name="roleCode" className="kv-select" required defaultValue="">
                   <option value="" disabled>{t.t('swc.field.roleChoose')}</option>
-                  {ov.staffRoles.map((r) => <option key={r} value={r}>{r}</option>)}
+                  {tenantStaffRoleChoices(ov.staffRoles).map((r) => <option key={r} value={r}>{r}</option>)}
                 </select></label>
               <fieldset className="kv-field"><legend>{t.t('swc.field.desks')}</legend>
                 {(board?.desks ?? []).filter((d) => d.status === 'active').map((d) => (

@@ -12283,6 +12283,8 @@ export const ar: Messages = {
   'swc.code.NEEDS_SECOND_ADMIN': 'يتطلب هذا تأكيدًا من مسؤول ثانٍ للمستأجر — منظمتك لديها مسؤول واحد فقط.',
   'swc.code.ROLE_NOT_FOUND': 'لم يُعثر على تعيين الدور هذا.',
   'swc.code.GOV_ROLE_LIVES_IN_AN_AUTHORITY': 'لا يمكن منح دور المسؤول الحكومي أو الموافقة عليه داخل منظمة. لم يتغير شيء.',
+  // PC-56 FOLLOW-2a (F8-Q1 = A): the support desk is the platform's (0262).
+  'swc.code.SUPPORT_DESK_IS_PLATFORM': 'مكتب الدعم (النزاعات والمبالغ المستردة والإشراف على المراجعات) يتبع المنصة — لا يمكن منحه داخل منظمة. لم يتغير شيء.',
   'swc.code.LAST_ADMIN': 'هذا آخر مسؤول للمستأجر — عيّن مسؤولًا آخر قبل إزالته.',
   'swc.code.REMOVE_SELF': 'لا يمكنك إزالة نفسك من الفريق — يجب أن يفعل ذلك مسؤول آخر للمستأجر.',
   'swc.code.TEAM_RESTRICTED': 'الفريق مقيّد — لا يدير الموظفين إلا مسؤول المستأجر.',

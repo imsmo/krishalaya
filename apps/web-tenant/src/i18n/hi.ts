@@ -12423,6 +12423,8 @@ export const hi: Messages = {
   'swc.code.ROLE_NOT_FOUND': "यह भूमिका असाइनमेंट नहीं मिला।",
   // PC-56 HOTFIX-15 (GOV-1 Q2-A): the tenant gov_officer is frozen (0238).
   'swc.code.GOV_ROLE_LIVES_IN_AN_AUTHORITY': "सरकारी अधिकारी की भूमिका किसी संगठन के भीतर न दी जा सकती है, न स्वीकृत की जा सकती है। कुछ भी नहीं बदला गया।",
+  // PC-56 FOLLOW-2a (F8-Q1 = A): the support desk is the platform's (0262).
+  'swc.code.SUPPORT_DESK_IS_PLATFORM': "सहायता डेस्क (विवाद, रिफ़ंड और समीक्षा मॉडरेशन) प्लेटफ़ॉर्म का है — इसे किसी संगठन के भीतर नहीं दिया जा सकता। कुछ भी नहीं बदला गया।",
   'swc.code.LAST_ADMIN': "यह अंतिम टेनेंट एडमिन है — हटाने से पहले किसी और को नियुक्त करें।",
   'swc.code.REMOVE_SELF': "आप स्वयं को टीम से नहीं हटा सकते — किसी दूसरे टेनेंट एडमिन को करना होगा।",
   'swc.code.TEAM_RESTRICTED': "टीम प्रतिबंधित — केवल टेनेंट एडमिन स्टाफ़ का प्रबंधन करता है।",

@@ -15,7 +15,7 @@
 import { Injectable } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { AdminPool } from '../../../core/database/admin-pool';
-import type { HoldAction, HoldSource } from '../domain/listing-hold';
+import { isReleaseTarget, type HoldAction, type HoldSource, type ReleaseTarget } from '../domain/listing-hold';
 import type { ReportRow, ReportStatus } from '../domain/report-triage';
 
 const iso = (v: unknown): string | null => (v ? new Date(v as string).toISOString() : null);
@@ -27,6 +27,8 @@ export interface HeldListingRow {
   heldAt: string | null; holdSlaDueAt: string | null; holdOrderId: string | null;
   holdReason: string | null; holdSource: string | null; holdActorAdminId: string | null;
   valueAtStakeMinor: string | null;
+  /** PC-56 FOLLOW-2a (0263): the live hold order's `prior_status` (NULL for a hold placed before 0263, or when no hold is live). */
+  holdPriorStatus?: string | null;
 }
 
 @Injectable()
@@ -71,8 +73,9 @@ export class ModerationQueueRepository {
               l.quantity_available::text AS quantity_available, l.unit_code, l.seller_user_id,
               l.held_at, l.hold_sla_due_at, l.hold_order_id,
               NULL::text AS hold_reason, NULL::text AS hold_source, NULL::uuid AS hold_actor,
-              NULL::text AS value_at_stake_minor
-         FROM listings l WHERE l.id = $1 AND l.deleted_at IS NULL FOR UPDATE`, [id]);
+              NULL::text AS value_at_stake_minor,
+              (SELECT o.prior_status::text FROM listing_moderation_orders o WHERE o.id = l.hold_order_id AND o.action = 'hold') AS hold_prior_status
+         FROM listings l WHERE l.id = $1 AND l.deleted_at IS NULL FOR UPDATE OF l`, [id]);
     return r.rows[0] ? toHeld(r.rows[0]) : null;
   }
 
@@ -81,15 +84,17 @@ export class ModerationQueueRepository {
   async insertOrder(c: PoolClient, v: {
     tenantId: string; listingId: string; action: HoldAction; source: HoldSource; sourceRef: string | null;
     reason: string; valueAtStakeMinor: bigint; actorAdminId: string; checkerAdminId?: string | null; checkerNote?: string | null;
+    /** PC-56 FOLLOW-2a (0263): on a HOLD, the listing's status before it (ck_lmo_prior_status requires it); NULL on every other action. */
+    priorStatus?: string | null;
   }): Promise<string> {
     const r = await c.query(
       `INSERT INTO listing_moderation_orders
          (tenant_id, listing_id, action, source, source_ref, reason, value_at_stake_minor, actor_admin_id,
-          checker_admin_id, checked_at, checker_note)
-       VALUES ($1,$2,$3,$4,$5,$6,$7::bigint,$8,$9, CASE WHEN $9::uuid IS NULL THEN NULL ELSE now() END, $10)
+          checker_admin_id, checked_at, checker_note, prior_status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::bigint,$8,$9, CASE WHEN $9::uuid IS NULL THEN NULL ELSE now() END, $10, $11::listing_status)
        RETURNING id`,
       [v.tenantId, v.listingId, v.action, v.source, v.sourceRef, v.reason, v.valueAtStakeMinor.toString(),
-        v.actorAdminId, v.checkerAdminId ?? null, v.checkerNote ?? null]);
+        v.actorAdminId, v.checkerAdminId ?? null, v.checkerNote ?? null, v.priorStatus ?? null]);
     return r.rows[0].id;
   }
 
@@ -103,13 +108,16 @@ export class ModerationQueueRepository {
 
   /** Release. The hold columns are CLEARED, so `held_at IS NOT NULL` (the queue's predicate) stops matching and the
    *  listing leaves the queue — rather than lingering with a satisfied flag somebody has to filter out. */
-  async applyRelease(c: PoolClient, listingId: string, actor: string): Promise<void> {
+  async applyRelease(c: PoolClient, listingId: string, actor: string, to: ReleaseTarget = 'published'): Promise<void> {
     // PC-56 FOLLOW-1b (0258): `held → published` is refused by the database unless THIS path names itself in its own transaction.
     // The desk is the only legitimate release of a platform hold (founder D-1), so it is the only writer of 'moderation'. The
     // setting is transaction-local and cleared again straight after the one statement it is for.
+    // PC-56 FOLLOW-2a (H-Q1, 0263): the release restores the status the hold took — `to` is the domain's releaseTo(prior_status), from a
+    // CLOSED set (checked here, so the literal below can never carry anything else); 0263 guards `held → paused` the same way.
+    if (!isReleaseTarget(to)) throw new Error(`applyRelease: '${String(to)}' is not a release target`);
     await c.query(`SELECT set_config('krishalaya.listing_release', 'moderation', true)`);
     await c.query(
-      `UPDATE listings SET status = 'published', held_at = NULL, hold_sla_due_at = NULL, hold_order_id = NULL, updated_by = $2, updated_at = now()
+      `UPDATE listings SET status = '${to}', held_at = NULL, hold_sla_due_at = NULL, hold_order_id = NULL, updated_by = $2, updated_at = now()
          WHERE id = $1 AND deleted_at IS NULL`, [listingId, actor]);
     await c.query(`SELECT set_config('krishalaya.listing_release', '', true)`);
   }
@@ -231,6 +239,14 @@ export class ModerationQueueRepository {
 
   /** The active platform languages, so a notice cannot be composed in a language the spine cannot render. Same read
    *  the consent plane uses, and for the same reason: the language list is DATA. */
+  /** PC-56 FOLLOW-2a (Law 7): one sentence from `ui_messages` in the notice's language, else its English row, else null. */
+  async uiMessage(c: PoolClient, key: string, languageCode: string): Promise<string | null> {
+    const r = await c.query(
+      `SELECT text FROM ui_messages WHERE key = $1 AND language_code IN ($2, 'en')
+        ORDER BY (language_code = $2) DESC LIMIT 1`, [key, languageCode]);
+    return r.rows[0]?.text ?? null;
+  }
+
   async activeLanguages(): Promise<string[]> {
     const r = await this.pool.query(`SELECT code FROM languages WHERE is_active ORDER BY code`);
     return r.rows.map((x: any) => x.code);
@@ -245,6 +261,7 @@ function toHeld(r: any): HeldListingRow {
     heldAt: iso(r.held_at), holdSlaDueAt: iso(r.hold_sla_due_at), holdOrderId: r.hold_order_id ?? null,
     holdReason: r.hold_reason ?? null, holdSource: r.hold_source ?? null, holdActorAdminId: r.hold_actor ?? null,
     valueAtStakeMinor: r.value_at_stake_minor ?? null,
+    holdPriorStatus: r.hold_prior_status ?? null,
   };
 }
 

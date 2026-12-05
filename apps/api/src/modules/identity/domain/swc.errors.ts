@@ -86,6 +86,9 @@ export const SWC_CODES: Readonly<Record<string, { status: number; message: strin
   // PC-56 HOTFIX-15 (GOV-1 Q2-A, lead-applied 2026-11-10): the tenant gov_officer is frozen — 0238's trg_utr_no_gov_role is the wall; the
   // service refuses before the idempotency record and before any write (identity/domain/gov-role.ts).
   GOV_ROLE_LIVES_IN_AN_AUTHORITY: { status: 409, message: 'The government officer role cannot be given or approved inside an organisation. Nothing was changed.' },
+  // PC-56 FOLLOW-2a (F8-Q1 = A, F8-Q2 = yes, lead-applied 2026-12-05): support_agent and its three keys (dispute.resolve, order.refund,
+  // review.moderate) are the PLATFORM's support desk — 0262 is the wall; the services refuse before the idempotency record (domain/support-desk.ts).
+  SUPPORT_DESK_IS_PLATFORM: { status: 409, message: 'The support desk (disputes, refunds and review moderation) belongs to the platform — it cannot be given inside an organisation. Nothing was changed.' },
   // removal (C2)
   LAST_ADMIN: { status: 409, message: 'This is the last tenant administrator — appoint another before removing them.' },
   REMOVE_SELF: { status: 409, message: 'You cannot remove yourself from the team — another tenant administrator must.' },

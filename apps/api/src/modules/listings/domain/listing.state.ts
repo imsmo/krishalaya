@@ -29,6 +29,10 @@ const TRANSITIONS: Readonly<Record<ListingStatus, readonly ListingStatus[]>> = O
   // A hold RELEASES to published (the ordinary outcome — most holds are wrong, by design) or ends in archived, which
   // is how a removal terminates. It deliberately cannot go to `hidden`: hidden is the seller's state and moving a
   // listing there would disguise a platform action as the seller's own decision.
+  // PC-56 FOLLOW-2a (H-Q1, 0263): the desk's release restores the status the hold TOOK, so a hold placed on a paused listing releases
+  // to `paused`. `held → paused` is a DESK-ONLY edge and is deliberately NOT in this (the seller's) map: the desk lives in admin-api
+  // (moderation-queue/domain/listing-hold.ts releaseTo), and 0263's trigger refuses `held → paused` exactly like `held → published`
+  // unless the transaction named the moderation path. Adding it here would hand a seller a `held → paused → published` escape.
   held:             ['published', 'archived'],
   rejected:         ['draft', 'archived'],
   sold_out:         ['archived', 'published'], // re-list after restock

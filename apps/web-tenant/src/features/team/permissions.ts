@@ -20,9 +20,16 @@ export const UNGRANTABLE_PERMISSIONS = new Set<string>([
 const UUID = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
 const PERM_CODE = /^[a-z][a-z0-9_.]{1,79}$/; // anchored, fixed classes → ReDoS-safe
 
-/** A role is assignable via the tenant API only if it is tenant-scoped and active. Platform roles are god-mode. */
-export function isRoleAssignable(role: Pick<RoleDef, 'scope' | 'isActive'>): boolean {
-  return role.scope === 'tenant' && role.isActive === true;
+// PC-56 FOLLOW-2a (F8-Q1 = A, F8-Q2 = yes): the support desk is the PLATFORM's. Its role is never offered for assignment and its three
+// keys are never offered as an override GRANT (a deny stays offered). Mirrors apps/api modules/identity/domain/support-desk.ts (UX only —
+// the API refuses SUPPORT_DESK_IS_PLATFORM and 0262 is the wall).
+export const PLATFORM_DESK_ROLE_CODE = 'support_agent';
+export const PLATFORM_DESK_KEYS: ReadonlySet<string> = new Set(['dispute.resolve', 'order.refund', 'review.moderate']);
+
+/** A role is assignable via the tenant API only if it is tenant-scoped, active, and not the platform's support desk. Platform roles are
+ *  god-mode. */
+export function isRoleAssignable(role: Pick<RoleDef, 'scope' | 'isActive'> & { code?: string }): boolean {
+  return role.scope === 'tenant' && role.isActive === true && role.code !== PLATFORM_DESK_ROLE_CODE;
 }
 
 /** Only the assignable roles, for the assign dropdown. */
@@ -34,6 +41,7 @@ export function assignableRoles(roles: RoleDef[]): RoleDef[] {
  *  When `actorPerms` is provided, also require the actor to hold it (or `*`); when omitted the server decides. */
 export function canGrantPermission(permissionCode: string, actorPerms?: ReadonlySet<string>): boolean {
   if (UNGRANTABLE_PERMISSIONS.has(permissionCode)) return false;
+  if (PLATFORM_DESK_KEYS.has(permissionCode)) return false;   // PC-56 FOLLOW-2a: the platform desk's keys
   if (!actorPerms || actorPerms.size === 0) return true; // server enforces the subset rule
   return actorPerms.has(permissionCode) || actorPerms.has('*');
 }
@@ -57,7 +65,7 @@ export function buildAssign(raw: { userId?: unknown; roleCode?: unknown }, assig
 // ---- override ----
 export type OverrideResult =
   | { ok: true; value: { userTenantRoleId: string; permissionCode: string; isGranted: boolean } }
-  | { ok: false; error: 'assignment' | 'permission' | 'ungrantable' };
+  | { ok: false; error: 'assignment' | 'permission' | 'ungrantable' | 'platformDesk' };
 
 /** Validate a permission-override form. A *grant* of an UNGRANTABLE permission is rejected here (mirrors the
  *  server); a *revoke* (isGranted=false) is always allowed even for UNGRANTABLE codes (you can always take away). */
@@ -68,5 +76,6 @@ export function buildOverride(raw: { userTenantRoleId?: unknown; permissionCode?
   if (!PERM_CODE.test(permissionCode)) return { ok: false, error: 'permission' };
   const isGranted = raw.isGranted === true || raw.isGranted === 'true' || raw.isGranted === 'on';
   if (isGranted && UNGRANTABLE_PERMISSIONS.has(permissionCode)) return { ok: false, error: 'ungrantable' };
+  if (isGranted && PLATFORM_DESK_KEYS.has(permissionCode)) return { ok: false, error: 'platformDesk' };   // PC-56 FOLLOW-2a
   return { ok: true, value: { userTenantRoleId, permissionCode, isGranted } };
 }

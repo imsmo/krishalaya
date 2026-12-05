@@ -53,6 +53,8 @@ export class RolesController {
     if (!key) throw new BadRequestError('Idempotency-Key header required');
     // PC-56 HOTFIX-15 (GOV-1 Q2-A): the frozen gov_officer is refused AFTER the permission and key checks and BEFORE the idempotency record.
     this.utr.refuseGovRole(dto.roleCode);
+    // PC-56 FOLLOW-2a (F8-Q1 = A): the platform's support desk, refused by name before the idempotency record too.
+    this.utr.refuseSupportDeskRole(dto.roleCode);
     const data = await this.idem.remember(key, ctx.userId, 'identity.role.assign', () => this.utr.assign(ctx.tenantId, ctx.userId, dto, ipOf(req)));
     return { data };
   }

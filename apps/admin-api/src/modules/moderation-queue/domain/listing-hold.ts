@@ -40,12 +40,40 @@ export const REASON_MIN = 20;
  *  ADMIN-5d's `OBSERVED_PRODUCERS`. The cost is that this list can go stale, so the mirror is NARROW (only the
  *  transitions this plane performs) and the source is named. A wider copy would be a second state machine.
  *
- *  `held` may be reached from `published` or `paused`; it releases to `published` or ends in `archived`. It
+ *  `held` may be reached from `published` or `paused`; it releases to the status it TOOK (PC-56 FOLLOW-2a, H-Q1: a paused
+ *  listing goes back to paused — the platform never re-lists what a seller withdrew) or ends in `archived`. It
  *  deliberately cannot become `hidden`: hidden is the SELLER's state, and moving a listing there would disguise a
  *  platform action as the seller's own decision.
  */
 export const HOLDABLE_FROM = Object.freeze(['published', 'paused'] as const);
 export const RELEASE_TO = 'published' as const;
+/** PC-56 FOLLOW-2a (H-Q1, 0263): where a release may land — the hold's recorded prior status. `held → paused` is a DESK-ONLY edge: it
+ *  is not in the seller's machine (listing.state.ts `held: ['published', 'archived']`), and 0263's guard refuses it to anyone who has not
+ *  named the moderation path. */
+export const RELEASE_TARGETS = Object.freeze(['published', 'paused'] as const);
+export type ReleaseTarget = (typeof RELEASE_TARGETS)[number];
+
+/** The status a release restores: the hold order's `prior_status` when it is `paused`, else `published`. A NULL prior status is a hold
+ *  placed before 0263 — it releases to `published`, exactly as every hold did before. */
+export function releaseTo(priorStatus: string | null | undefined): ReleaseTarget {
+  return priorStatus === 'paused' ? 'paused' : RELEASE_TO;
+}
+
+export function isReleaseTarget(status: unknown): status is ReleaseTarget {
+  return (RELEASE_TARGETS as readonly unknown[]).includes(status);
+}
+
+/** The seller notice's closing sentence, by outcome (Law 7: a key in `ui_messages`, seed core/0031, en / hi / gu). */
+export const RELEASE_NOTICE_KEYS: Readonly<Record<ReleaseTarget, string>> = Object.freeze({
+  published: 'moderation.notice.release.live_again',
+  paused: 'moderation.notice.release.back_to_paused',
+});
+/** The English of those keys — the fallback when no row exists for the notice language AND none in English. A seed spec compares these
+ *  with seed core/0031's `en` rows, so the two cannot drift. */
+export const RELEASE_NOTICE_FALLBACK_EN: Readonly<Record<ReleaseTarget, string>> = Object.freeze({
+  published: 'Your listing is live again.',
+  paused: 'Your listing is back to paused, as you left it. Publish it again when you are ready.',
+});
 export const REMOVE_TO = 'archived' as const;
 export const LISTING_STATE_SOURCE = 'apps/api/src/modules/listings/domain/listing.state.ts' as const;
 

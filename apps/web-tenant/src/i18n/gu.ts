@@ -12423,6 +12423,8 @@ export const gu: Messages = {
   'swc.code.ROLE_NOT_FOUND': "આ ભૂમિકા સોંપણી મળી નથી.",
   // PC-56 HOTFIX-15 (GOV-1 Q2-A): the tenant gov_officer is frozen (0238).
   'swc.code.GOV_ROLE_LIVES_IN_AN_AUTHORITY': "સરકારી અધિકારીની ભૂમિકા કોઈ સંસ્થાની અંદર આપી કે મંજૂર કરી શકાતી નથી. કંઈ બદલાયું નથી.",
+  // PC-56 FOLLOW-2a (F8-Q1 = A): the support desk is the platform's (0262).
+  'swc.code.SUPPORT_DESK_IS_PLATFORM': "સહાય ડેસ્ક (વિવાદ, રિફંડ અને સમીક્ષા મોડરેશન) પ્લેટફોર્મનું છે — તે કોઈ સંસ્થાની અંદર આપી શકાતું નથી. કંઈ બદલાયું નથી.",
   'swc.code.LAST_ADMIN': "આ છેલ્લા ટેનન્ટ એડમિન છે — દૂર કરતાં પહેલાં બીજા કોઈની નિમણૂક કરો.",
   'swc.code.REMOVE_SELF': "તમે પોતાને ટીમમાંથી દૂર કરી શકતા નથી — બીજા ટેનન્ટ એડમિને કરવું પડશે.",
   'swc.code.TEAM_RESTRICTED': "ટીમ પ્રતિબંધિત — માત્ર ટેનન્ટ એડમિન સ્ટાફનું સંચાલન કરે છે.",

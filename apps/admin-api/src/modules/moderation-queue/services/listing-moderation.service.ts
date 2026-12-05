@@ -15,7 +15,7 @@ import { ModerationQueueRepository, type HeldListingRow } from '../repositories/
 import {
   valueAtStakeMinor, holdSla, holdDeadline, assertHoldable, assertReleasable, assertRemovable, removeState,
   assertReason, assertLanguage, noticesFor, removalNeedsChecker, APPEAL_PATH, HOLD_SLA_HOURS,
-  REMOVAL_CHECKER_THRESHOLD_MINOR, LISTING_STATE_SOURCE, type HoldSource,
+  REMOVAL_CHECKER_THRESHOLD_MINOR, LISTING_STATE_SOURCE, releaseTo, RELEASE_NOTICE_KEYS, RELEASE_NOTICE_FALLBACK_EN, type HoldSource,
 } from '../domain/listing-hold';
 import { ModerationSubjectNotFoundError } from '../domain/moderation-queue.errors';
 import type { HoldDto, ReleaseDto, RemoveDto } from '../dto/moderation-queue.dto';
@@ -96,6 +96,8 @@ export class ListingModerationService {
       const orderId = await this.repo.insertOrder(c, {
         tenantId: l.tenantId, listingId: id, action: 'hold', source: dto.source as HoldSource,
         sourceRef: dto.sourceRef ?? null, reason, valueAtStakeMinor: value, actorAdminId: actor.userId,
+        // PC-56 FOLLOW-2a (H-Q1, 0263): what the hold takes, so the release can give it back.
+        priorStatus: l.status,
       });
       await this.repo.applyHold(c, id, orderId, due, actor.userId);
       await this.queueNotices(c, {
@@ -130,20 +132,25 @@ export class ListingModerationService {
         tenantId: l.tenantId, listingId: id, action: 'release', source: (dto.source ?? 'spot_audit') as HoldSource,
         sourceRef: dto.sourceRef ?? null, reason, valueAtStakeMinor: this.value(l), actorAdminId: actor.userId,
       });
-      await this.repo.applyRelease(c, id, actor.userId);
+      // PC-56 FOLLOW-2a (H-Q1, 0263): the release gives back the status the hold took — paused stays paused; a hold placed before
+      // 0263 (no prior status) releases to published, as before.
+      const to = releaseTo(l.holdPriorStatus);
+      await this.repo.applyRelease(c, id, actor.userId, to);
+      // Law 7: the closing sentence is a key in ui_messages (seed core/0031), chosen by the outcome and read in the notice's language.
+      const closing = (await this.repo.uiMessage(c, RELEASE_NOTICE_KEYS[to], language)) ?? RELEASE_NOTICE_FALLBACK_EN[to];
       await this.queueNotices(c, {
         action: 'release', tenantId: l.tenantId, orderId, sellerUserId: l.sellerUserId,
         reporterUserId: dto.reporterUserId ?? null,
-        body: `${reason}\n\nYour listing is live again.`,
+        body: `${reason}\n\n${closing}`,
         language,
       });
       await this.audit.write(c, {
         actorUserId: actor.userId, actorRole: actor.roles[0] ?? null,
         action: 'moderation.listing_released', entityType: 'listing', entityId: id,
-        oldValue: { status: l.status }, newValue: { status: 'published', orderId },
+        oldValue: { status: l.status }, newValue: { status: to, orderId, priorStatus: l.holdPriorStatus ?? null },
         reason, ip: actor.ip, requestId: actor.requestId || null,
       });
-      return { ok: true, orderId };
+      return { ok: true, orderId, status: to };
     });
   }
 

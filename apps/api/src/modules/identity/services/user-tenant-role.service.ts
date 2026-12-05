@@ -35,6 +35,7 @@ import { AssignRoleDto, StaffOverrideDto } from '../dto/create-user-tenant-role.
 import { cleanReason, reasonRefusal, removeRefusals, seatState } from '../domain/verification-team';
 import { namedSwcRefusal, swcRefused, SwcRefusedError } from '../domain/swc.errors';
 import { refuseFrozenGovRole } from '../domain/gov-role';
+import { refusePlatformDeskKeyGrant, refusePlatformDeskRole } from '../domain/support-desk';
 
 const ADULT_ROLES = new Set(['worker', 'sardar', 'vet', 'banker', 'insurance_agent', 'gov_officer', 'farmer', 'vyapari', 'equipment_owner']);
 
@@ -72,8 +73,13 @@ export class UserTenantRoleService {
    *  0238's `trg_utr_no_gov_role` is the wall. */
   refuseGovRole(roleCode: string): void { refuseFrozenGovRole(roleCode); }
 
+  /** PC-56 FOLLOW-2a (F8-Q1 = A): the platform's support desk (support_agent) is never seated from the tenant realm. The CONTROLLER calls
+   *  this before `idem.remember`; `assign` and `approve` call it again first thing. 0262's `trg_utr_no_support_desk_role` is the wall. */
+  refuseSupportDeskRole(roleCode: string | null | undefined): void { refusePlatformDeskRole(roleCode); }
+
   async assign(tenantId: string, actorUserId: string, dto: AssignRoleDto, ip: string | null) {
     this.refuseGovRole(dto.roleCode);
+    this.refuseSupportDeskRole(dto.roleCode);
     const role = await this.roles.findByCode(tenantId, dto.roleCode);
     if (!role) throw new RoleNotFoundError(dto.roleCode);
     // SECURITY (Law 11): platform/owner roles (super_admin, platform_*) are NEVER
@@ -116,7 +122,10 @@ export class UserTenantRoleService {
   async approve(tenantId: string, approverUserId: string, utrId: string, ip: string | null) {
     // PC-56 HOTFIX-15 (GOV-1 Q2-A): approving (or re-opening) a `gov_officer` row is refused by name BEFORE the unit of work — a read of
     // the row's role, nothing written. A race past this read is refused by 0238's trigger, named by namedSwcRefusal below.
-    refuseFrozenGovRole(await this.utr.roleCodeOf(tenantId, utrId));
+    const pendingRole = await this.utr.roleCodeOf(tenantId, utrId);
+    refuseFrozenGovRole(pendingRole);
+    // PC-56 FOLLOW-2a: approving (or re-opening) a support_agent row is refused by name too; a race is refused by 0262, named below.
+    this.refuseSupportDeskRole(pendingRole);
     let userId = '';
     try {
       await this.uow.run(tenantId, async (tx) => {
@@ -177,6 +186,9 @@ export class UserTenantRoleService {
     // SECURITY: a grant can never (a) hand out platform/money/god permissions, nor
     // (b) exceed what the granter themselves holds. Revokes (is_granted=false) are always allowed.
     // PC-56 TENANT-13b: ONE list, shared with desks and the resolver (core/rbac/ungrantable.ts) — this path held its own inline copy.
+    // PC-56 FOLLOW-2a (F8-Q1 = A, F8-Q2 = yes): dispute.resolve / order.refund / review.moderate are the platform desk's keys — no tenant
+    // override GRANTS them (a deny stays allowed). Refused by name before any read or write; 0262's trg_spo_desk_keys_are_platform is the wall.
+    refusePlatformDeskKeyGrant(dto.permissionCode, dto.isGranted);
     if (dto.isGranted) {
       if (isUngrantable(dto.permissionCode)) throw new ForbiddenError('This permission cannot be granted via a staff override', { permission: dto.permissionCode });
       if (!actorPerms.has(dto.permissionCode) && !actorPerms.has('*')) throw new ForbiddenError('You cannot grant a permission you do not hold', { permission: dto.permissionCode });

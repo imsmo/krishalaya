@@ -12,6 +12,7 @@ import { tenantClient } from '../../../lib/api-client';
 import { requireSession } from '../../../lib/session';
 import { buildAssign, buildOverride } from '../../../features/team/permissions';
 import { SdkError } from '@krishalaya/sdk-js';
+import { SUPPORT_DESK_REFUSAL } from '../../../features/swc/console';
 
 const PATH = '/team/roles';
 function fail(error: string): never { redirect(`${PATH}?error=${encodeURIComponent(error)}`); }
@@ -51,7 +52,8 @@ export async function setOverrideAction(formData: FormData): Promise<void> {
     permissionCode: formData.get('permissionCode'),
     isGranted: formData.get('isGranted'),
   });
-  if (!built.ok) fail(`override.${built.error}`);
+  // PC-56 FOLLOW-2a: a grant of a platform desk key is named by the API's own refusal sentence, not a generic code.
+  if (!built.ok) fail(built.error === 'platformDesk' ? SUPPORT_DESK_REFUSAL : `override.${built.error}`);
   // PC-56 TENANT-SW-c (C1): every override carries a reason; a money / personal-data grant becomes a proposal a second admin confirms.
   const reason = String(formData.get('reason') ?? '').replace(/\s+/g, ' ').trim().slice(0, 500);
   try { await tenantClient().rbac.setOverride({ ...built.value, reason }); }

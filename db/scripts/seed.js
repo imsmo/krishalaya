@@ -57,6 +57,7 @@ const ORDER = [
   // PC-56 LEGAL-1 · the four platform policy pages (terms · privacy · refunds · shipping) as DRAFTS — GENERATED from docs/legal/*.md by
   // db/scripts/gen-legal-drafts-seed.js (never hand-edited; db:test checks it is in sync). Inserted only when the slug has no platform row.
   'core/0030_platform_legal_drafts.sql',
+  'core/0031_ui_messages_moderation_notices.sql',  // PC-56 FOLLOW-2a: the release notice's closing sentence by outcome (live again / back to paused), en / hi / gu
   'rules/0201_plans_limits_features.sql','rules/0202_commission_rules.sql','rules/0203_tax_rules_gst_tds.sql',
   'rules/0204_charge_definitions.sql','rules/0205_membership_tiers.sql','rules/0206_minimum_wages_gj_mh.sql',
   'rules/0207_ambassador_commission_plans.sql','rules/0208_schemes_starter_set.sql',

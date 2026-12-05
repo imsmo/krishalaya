@@ -34,6 +34,7 @@ import {
   INVITE_DAYS, cleanReason, inviteLink, inviteTokenHash, looksLikeInviteToken, makerCheckerPairs, maskPhone, newInviteToken, reasonRefusal, seatState,
 } from '../domain/verification-team';
 import { namedSwcRefusal, swcRefused } from '../domain/swc.errors';
+import { refusePlatformDeskRole, tenantSeatableStaffRoles } from '../domain/support-desk';
 import { AuthService, AuthTokens, DeviceInput } from './auth.service';
 
 export interface TeamActor { userId: string; permissions: ReadonlySet<string>; ip: string | null; requestId: string | null }
@@ -82,7 +83,8 @@ export class TeamService {
       staff: staff.map(({ cursorTs: _c, ...s }) => s),
       nextCursor: staff.length === q.limit && last ? encodeKeyset(last.cursorTs, last.userId) : null,
       pairs, pairsOver: everyone.length,
-      invites, proposals, staffRoles, invitesEnabled: Boolean(invitesOn),
+      // PC-56 FOLLOW-2a: the platform's support desk (support_agent) is never offered as a tenant staff role (0262).
+      invites, proposals, staffRoles: tenantSeatableStaffRoles(staffRoles), invitesEnabled: Boolean(invitesOn),
       sessionEndBoundSec: SESSION_POSTURE_CACHE_SECONDS, accessTokenTtlSec: this.config.auth.accessTtlSec,
     };
   }
@@ -113,6 +115,8 @@ export class TeamService {
   // ═════════════════════════════════════ invite (W2335–W2337)
   async invite(tenantId: string, a: TeamActor, dto: { phone: string; roleCode: string; deskIds?: string[]; languageCode?: string; channel?: string }, key: string) {
     this.assertManager(a);
+    // PC-56 FOLLOW-2a (F8-Q1 = A): the support desk is the platform's — refused by name before the idempotency record (0262 is the wall).
+    refusePlatformDeskRole(dto.roleCode);
     if (dto.channel && dto.channel !== 'sms') throw swcRefused('WHATSAPP_NOT_CONNECTED');
     const phone = normalizePhoneE164(dto.phone);
     if (!phone) throw swcRefused('INVITE_PHONE_INVALID');
@@ -236,6 +240,8 @@ export class TeamService {
   // ═════════════════════════════════════ add directly (the exception act)
   async addDirectly(tenantId: string, a: TeamActor, dto: { phone: string; fullName?: string; roleCode: string; deskIds?: string[]; reason: string }, key: string) {
     this.assertManager(a);
+    // PC-56 FOLLOW-2a (F8-Q1 = A): the default door while staff_invites is OFF — refused by name before any write (0262 is the wall).
+    refusePlatformDeskRole(dto.roleCode);
     if (reasonRefusal(dto.reason)) throw swcRefused('REASON_REQUIRED');
     const phone = normalizePhoneE164(dto.phone);
     if (!phone) throw swcRefused('INVITE_PHONE_INVALID');
