@@ -15,8 +15,8 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
-import { SdkError } from '@krishalaya/sdk-js';
-import type { UserProfile } from '@krishalaya/sdk-js';
+import { SdkError } from '@krishalaya/sdk-js/mobile';
+import type { UserProfile } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, EmptyState, StatusPill, ScreenScaffold, SkeletonCard, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';

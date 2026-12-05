@@ -33,7 +33,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, FlatList, StyleSheet, Pressable, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
-import type { ListingCard, ListingAnalytics } from '@krishalaya/sdk-js';
+import type { ListingCard, ListingAnalytics } from '@krishalaya/sdk-js/mobile';
 import { EmptyState, MoneyText, SkeletonCard, Button, color, font, space, radius, shadow } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { myListings, getListing, listingAnalytics } from '../../../features/listings/listings.api';

@@ -6,7 +6,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { formatRelative } from '@krishalaya/i18n';
 import { Card, MoneyText, StatusPill, color, font, space, type PillTone } from '@krishalaya/ui-native';
-import type { Auction } from '@krishalaya/sdk-js';
+import type { Auction } from '@krishalaya/sdk-js/mobile';
 
 export function AuctionCard({ auction, langCode, kindLabel, statusLabel, statusTone, startLabel, endsLabel, onPress }: {
   auction: Auction; langCode: string; kindLabel: string; statusLabel: string; statusTone: PillTone; startLabel: string; endsLabel: string; onPress: () => void;

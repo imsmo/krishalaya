@@ -15,7 +15,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import type { Scheme, SchemeAuthority, SchemeApplication, ApplicationStatus } from '@krishalaya/sdk-js';
+import type { Scheme, SchemeAuthority, SchemeApplication, ApplicationStatus } from '@krishalaya/sdk-js/mobile';
 import { MoneyText, Card, EmptyState, StatusPill, ScreenScaffold, SkeletonCard, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';

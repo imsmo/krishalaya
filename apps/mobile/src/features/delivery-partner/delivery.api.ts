@@ -3,7 +3,7 @@
 // transitions the server re-validates against the state machine AND the assigned rider. Delivery is the
 // money-adjacent step (it can settle COD/complete the order) → OTP 4–8 digits + optional POD photo via the
 // shared media pipeline, Idempotency-Keyed (Law 3). Reads degrade-never-die.
-import type { Shipment, RiderPayoutStatement } from '@krishalaya/sdk-js';
+import type { Shipment, RiderPayoutStatement } from '@krishalaya/sdk-js/mobile';
 import { apiClient } from '../../core/api/client';
 import { newId } from '../../core/util/ids';
 import { uploadPickedImage, type PickedImage } from '../../core/media';

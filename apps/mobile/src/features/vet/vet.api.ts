@@ -3,7 +3,7 @@
 // data → cached. Bookings box=vet. Writes THROW (screens show the outcome); registration is Idempotency-
 // Keyed. Money: prices leave here ONLY as minor strings the pure builder produced; booking fees are
 // server-snapshotted (the vet is PAID via the farmer's confirm — earnings are read, never computed).
-import type { VetProfile, VetService, VetBooking, LookupValue } from '@krishalaya/sdk-js';
+import type { VetProfile, VetService, VetBooking, LookupValue } from '@krishalaya/sdk-js/mobile';
 import { apiClient } from '../../core/api/client';
 import { cache } from '../../core/offline/sqlite.store';
 import { POLICY } from '../../core/offline/cache-policies';

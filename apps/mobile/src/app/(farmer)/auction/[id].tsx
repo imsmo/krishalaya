@@ -13,8 +13,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, FlatList, StyleSheet, Alert, Share } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { SdkError } from '@krishalaya/sdk-js';
-import type { Auction, BidHistoryItem } from '@krishalaya/sdk-js';
+import { SdkError } from '@krishalaya/sdk-js/mobile';
+import type { Auction, BidHistoryItem } from '@krishalaya/sdk-js/mobile';
 import { Button, EmptyState, Input, MoneyText, ScreenScaffold, SkeletonCard, color, font, space, radius } from '@krishalaya/ui-native';
 import { formatRelative } from '@krishalaya/i18n';
 import { useTranslation } from '../../../core/i18n/useTranslation';

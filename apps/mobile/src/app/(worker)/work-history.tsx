@@ -11,7 +11,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet, RefreshControl } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import type { WorkerProfile, LabourAttendance } from '@krishalaya/sdk-js';
+import type { WorkerProfile, LabourAttendance } from '@krishalaya/sdk-js/mobile';
 import { Card, EmptyState, StatusPill, ScreenScaffold, SkeletonCard, color, font, space, radius, type PillTone } from '@krishalaya/ui-native';
 import { formatDate } from '@krishalaya/i18n';
 import { useTranslation } from '../../core/i18n/useTranslation';

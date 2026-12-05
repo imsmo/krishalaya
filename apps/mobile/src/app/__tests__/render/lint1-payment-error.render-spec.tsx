@@ -5,7 +5,7 @@ import React from 'react';
 import { Text } from 'react-native';
 import { act } from 'react-test-renderer';
 import { Button } from '@krishalaya/ui-native';
-import { SdkError } from '@krishalaya/sdk-js';
+import { SdkError } from '@krishalaya/sdk-js/mobile';
 import { renderScreen } from '../../../test-utils/render';
 import { mockReplace, resetExpoRouterMock } from '../../../test-utils/expo-router-mock';
 import Payment from '../../(buyer)/payment';

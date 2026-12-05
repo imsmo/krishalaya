@@ -4,7 +4,7 @@
 // Rate cards + MCC names are slow-changing reference data → SWR cache. Reads degrade-never-die.
 // This persona has NO writes — milk is recorded at the MCC counter (web-ops POS), bills are settled by the
 // operator; the farmer's app is the TRUST MIRROR of what the cooperative did.
-import type { DairyMembership, DairyCollection, MilkBill, DairyRateCard, DairyMcc, MilkBillStatus } from '@krishalaya/sdk-js';
+import type { DairyMembership, DairyCollection, MilkBill, DairyRateCard, DairyMcc, MilkBillStatus } from '@krishalaya/sdk-js/mobile';
 import { apiClient } from '../../core/api/client';
 import { cache } from '../../core/offline/sqlite.store';
 import { POLICY } from '../../core/offline/cache-policies';

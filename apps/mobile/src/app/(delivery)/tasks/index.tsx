@@ -4,7 +4,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import type { Shipment } from '@krishalaya/sdk-js';
+import type { Shipment } from '@krishalaya/sdk-js/mobile';
 import { Card, EmptyState, ScreenScaffold, SkeletonCard, StatusPill, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { myTasks } from '../../../features/delivery-partner/delivery.api';

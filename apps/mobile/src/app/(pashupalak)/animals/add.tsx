@@ -4,7 +4,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import type { AnimalSpecies, AnimalBreed } from '@krishalaya/sdk-js';
+import type { AnimalSpecies, AnimalBreed } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, Input, ScreenScaffold, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { listSpecies, listBreeds, registerAnimal } from '../../../features/livestock/livestock.api';

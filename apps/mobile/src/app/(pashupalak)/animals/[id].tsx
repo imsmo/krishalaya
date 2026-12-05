@@ -13,7 +13,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Alert, Pressable, TextInput } from 'react-native';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
-import type { Animal } from '@krishalaya/sdk-js';
+import type { Animal } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, EmptyState, ScreenScaffold, SkeletonCard, StatusPill, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { getAnimal, retireAnimal, listHealthEvents, recordHealthEvent } from '../../../features/livestock/livestock.api';

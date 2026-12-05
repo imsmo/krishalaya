@@ -5,7 +5,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useLocalSearchParams, useFocusEffect } from 'expo-router';
-import type { MilkBill } from '@krishalaya/sdk-js';
+import type { MilkBill } from '@krishalaya/sdk-js/mobile';
 import { Card, EmptyState, MoneyText, ScreenScaffold, SkeletonCard, StatusPill, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { getBill } from '../../../features/dairy/dairy.api';

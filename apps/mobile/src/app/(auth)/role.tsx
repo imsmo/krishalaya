@@ -13,7 +13,7 @@ import React, { useState } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { SdkError } from '@krishalaya/sdk-js';
+import { SdkError } from '@krishalaya/sdk-js/mobile';
 import { ROLES, backendRoleCode, roleEligibility, type AppRole, type RoleDef } from '../../core/auth/role-switcher';
 import { Button, Icon, IconBadge, StatusPill, type IconName, color, font, space, radius, shadow } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';

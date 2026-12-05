@@ -4,7 +4,7 @@
 // (reads return []/null on failure). Writes THROW so screens show the precise outcome, and every money-adjacent
 // write is idempotent (Law 3: register animal, book vet, complete+pay). Fees are bigint minor STRINGS the
 // SERVER computed (Law 2/11 — the app never prices a visit).
-import type { Animal, AnimalSpecies, AnimalBreed, VetProfile, VetService, VetBooking } from '@krishalaya/sdk-js';
+import type { Animal, AnimalSpecies, AnimalBreed, VetProfile, VetService, VetBooking } from '@krishalaya/sdk-js/mobile';
 import { apiClient } from '../../core/api/client';
 import { cache } from '../../core/offline/sqlite.store';
 import { POLICY } from '../../core/offline/cache-policies';

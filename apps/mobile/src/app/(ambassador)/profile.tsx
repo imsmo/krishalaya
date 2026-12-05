@@ -11,7 +11,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import type { AmbassadorProfile, AmbassadorEarning, Referral, Enrollment, BankAccount } from '@krishalaya/sdk-js';
+import type { AmbassadorProfile, AmbassadorEarning, Referral, Enrollment, BankAccount } from '@krishalaya/sdk-js/mobile';
 import { LANGUAGES } from '@krishalaya/i18n';
 import { Button, Card, EmptyState, ScreenScaffold, SkeletonCard, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';

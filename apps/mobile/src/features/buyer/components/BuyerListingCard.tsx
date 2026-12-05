@@ -4,7 +4,7 @@
 // yet (flagged), so there's a neutral thumbnail placeholder rather than a fake image.
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import type { ListingCard } from '@krishalaya/sdk-js';
+import type { ListingCard } from '@krishalaya/sdk-js/mobile';
 import { Card, MoneyText, StatusPill, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 

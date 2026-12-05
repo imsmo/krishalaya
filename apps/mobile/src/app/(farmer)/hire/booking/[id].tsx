@@ -14,8 +14,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Alert, ScrollView } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import type { LabourBooking, LabourAssignment, LabourLookups } from '@krishalaya/sdk-js';
-import { SdkError } from '@krishalaya/sdk-js';
+import type { LabourBooking, LabourAssignment, LabourLookups } from '@krishalaya/sdk-js/mobile';
+import { SdkError } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, EmptyState, MoneyText, StatusPill, ScreenScaffold, SkeletonCard, color, font, space } from '@krishalaya/ui-native';
 import { formatDate } from '@krishalaya/i18n';
 import { useTranslation } from '../../../../core/i18n/useTranslation';

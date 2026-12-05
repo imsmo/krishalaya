@@ -18,8 +18,8 @@
 //  • Read ticks "✓✓": the Message contract has no delivery/read state → no read receipts are shown.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet, Alert } from 'react-native';
-import type { Message, ListingCard } from '@krishalaya/sdk-js';
-import { SdkError } from '@krishalaya/sdk-js';
+import type { Message, ListingCard } from '@krishalaya/sdk-js/mobile';
+import { SdkError } from '@krishalaya/sdk-js/mobile';
 import { Input, Button, EmptyState, MoneyText, ScreenScaffold, SkeletonCard, color, font, space, radius } from '@krishalaya/ui-native';
 import { formatDate } from '@krishalaya/i18n';
 import { useTranslation } from '../../../core/i18n/useTranslation';

@@ -12,7 +12,7 @@
 // fabricated). Event titles are the server code humanized, not invented copy.
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import type { NotificationPreference } from '@krishalaya/sdk-js';
+import type { NotificationPreference } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, EmptyState, Input, ScreenScaffold, SkeletonCard, Toggle, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';

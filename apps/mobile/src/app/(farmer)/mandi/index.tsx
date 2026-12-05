@@ -9,7 +9,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import type { MandiPrice } from '@krishalaya/sdk-js';
+import type { MandiPrice } from '@krishalaya/sdk-js/mobile';
 import { formatRelative } from '@krishalaya/i18n';
 import { Card, EmptyState, MoneyText, ScreenScaffold, SkeletonCard, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';

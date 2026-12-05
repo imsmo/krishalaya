@@ -6,7 +6,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Alert } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import type { VetProfile, VetService, LookupValue } from '@krishalaya/sdk-js';
+import type { VetProfile, VetService, LookupValue } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, EmptyState, Input, MoneyText, ScreenScaffold, SkeletonCard, Toggle, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { myPractice, registerPractice, upsertService, serviceTypes } from '../../features/vet/vet.api';

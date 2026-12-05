@@ -2,7 +2,7 @@
 // payout history, withdraw). No React, no native imports (SDK/ui types are `import type` → erased), so this is
 // unit-tested under ts-jest. Money is bigint minor-unit strings end-to-end (Law 2) — comparisons use BigInt,
 // never a float. Direction/tone are derived ONLY from server fields (status/purpose); the client invents nothing.
-import type { PaymentSummary, PayoutSummary, WalletLedgerEntry } from '@krishalaya/sdk-js';
+import type { PaymentSummary, PayoutSummary, WalletLedgerEntry } from '@krishalaya/sdk-js/mobile';
 import type { PillTone } from '@krishalaya/ui-native';
 import { paymentOutcome } from '../../core/payments/money';
 

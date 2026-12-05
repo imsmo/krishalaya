@@ -11,7 +11,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, FlatList, StyleSheet, Alert } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import type { AmbassadorVisit } from '@krishalaya/sdk-js';
+import type { AmbassadorVisit } from '@krishalaya/sdk-js/mobile';
 import { formatDate } from '@krishalaya/i18n';
 import { Button, Card, EmptyState, Input, ScreenScaffold, SkeletonCard, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';

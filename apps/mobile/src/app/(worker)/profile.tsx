@@ -13,7 +13,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import type { WorkerProfile, LabourLookups, KycDocument } from '@krishalaya/sdk-js';
+import type { WorkerProfile, LabourLookups, KycDocument } from '@krishalaya/sdk-js/mobile';
 import { Card, EmptyState, Button, StatusPill, ScreenScaffold, SkeletonCard, color, font, space, radius, type PillTone } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { useAuth } from '../../core/auth/auth.store';

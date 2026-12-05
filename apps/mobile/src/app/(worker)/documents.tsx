@@ -10,7 +10,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Pressable, Alert } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import type { KycDocument, KycDocType, BankAccount } from '@krishalaya/sdk-js';
+import type { KycDocument, KycDocType, BankAccount } from '@krishalaya/sdk-js/mobile';
 import { Card, EmptyState, StatusPill, ScreenScaffold, SkeletonCard, color, font, space, radius, type PillTone } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { useFlag } from '../../core/flags/useFlag';

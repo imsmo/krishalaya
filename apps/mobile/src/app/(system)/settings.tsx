@@ -24,7 +24,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import type { KycDocument, BankAccount } from '@krishalaya/sdk-js';
+import type { KycDocument, BankAccount } from '@krishalaya/sdk-js/mobile';
 import { chosenLanguageName } from '../../core/i18n/languageChoice';
 import { Button, Card, EmptyState, StatusPill, ScreenScaffold, SkeletonCard, Toggle, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';

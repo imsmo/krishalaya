@@ -16,6 +16,14 @@ const tester = new FlatRuleTester({ languageOptions: { parser: tseslint.parser, 
 const F = '/repo/apps/api/src/modules/demo/services/demo.service.ts';
 const opts = [{ allow: ALLOW }];
 const raw = (recv, kind) => ({ messageId: 'raw', data: { recv, kind } });
+// FOLLOW-5 L-1: exact allowances. `over` renders the hit the way the rule does; `stale` is the one line-1 report.
+const render = (t, d) => t.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => String(d[k]));
+const over = (n, m, recv, kind, line) => ({ messageId: 'overAllowance', line, data: { n, m, what: render(rule.meta.messages.raw, { recv, kind }) } });
+const stale = (n, m) => ({ messageId: 'staleAllowance', line: 1, column: 1, data: { n, m } });
+const R = 'A synthetic allowance for the spec: its reason is long enough to pass the reason check.';
+const X = '/repo/apps/api/src/x/a.ts';
+const one = (counts, extra = {}) => [{ allow: [{ files: ['apps/api/src/x/a.ts'], counts, reason: R, ...extra }] }];
+const Q = (k) => `import { Pool } from 'pg'; declare const p: Pool;\n` + Array.from({ length: k }, (_, i) => `p.query('q${i}');`).join('\n');
 
 tester.run('tenant-guard', rule, {
   valid: [
@@ -36,13 +44,20 @@ tester.run('tenant-guard', rule, {
     { filename: F, options: opts, code: `class S { constructor(private readonly search: { query(x: string): void }) {} f() { this.search.query('x'); } }` },
     // a binding cycle terminates (and is not a pg connection)
     { filename: F, options: opts, code: `import { Pool } from 'pg'; let a: any = b; var b: any = a; a.query('x');` },
-    // ALLOW-LIST: a kv_relay job, admin-api, a named platform read-model, the tenancy context itself, a spec, a migration script
-    { filename: '/repo/apps/api/src/modules/orders/jobs/seller-confirm-timeout.job.ts', options: opts, code: `import { Pool } from 'pg'; async function run(pool: Pool) { await pool.query('SELECT 1'); }` },
-    { filename: '/repo/apps/admin-api/src/modules/x/repositories/x.repository.ts', options: opts, code: `import { Pool } from 'pg'; const p = new Pool(); p.query('SELECT 1');` },
+    // ALLOW-LIST (real list): a named kv_relay job AT its count (1), admin-api (an uncounted glob), a named platform read-model at
+    // its count (1), a worker file at its count (1), a spec (an uncounted glob)
+    { filename: '/repo/apps/api/src/core/tenancy-context/storefront-public-stats.job.ts', options: opts, code: `import { Pool } from 'pg'; async function run(pool: Pool) { await pool.query('SELECT 1'); }` },
+    { filename: '/repo/apps/admin-api/src/modules/x/repositories/x.repository.ts', options: opts, code: `import { Pool } from 'pg'; const p = new Pool(); p.query('SELECT 1'); p.query('SELECT 2'); p.query('SELECT 3');` },
     { filename: '/repo/apps/api/src/core/health/health.controller.ts', options: opts, code: `import { PgPoolProvider } from 'x'; class H { constructor(private readonly pools: PgPoolProvider) {} f() { return this.pools.writer(0).query('SELECT 1'); } }` },
-    { filename: '/repo/apps/api/src/core/database/unit-of-work.pg.ts', options: opts, code: `import { PoolClient } from 'pg'; async function f(c: PoolClient) { await c.query('BEGIN'); }` },
-    { filename: '/repo/apps/api/src/modules/orders/__tests__/x.integration.spec.ts', options: opts, code: `import { Pool } from 'pg'; new Pool().query('SELECT 1');` },
-    { filename: '/repo/apps/worker/src/jobs/webhook-delivery.job.ts', options: opts, code: `import { Pool } from 'pg'; declare const p: Pool; p.query('x');` },
+    { filename: '/repo/apps/worker/src/db.ts', options: opts, code: `import { Pool } from 'pg'; declare const p: Pool; p.query('x');` },
+    { filename: '/repo/apps/api/src/modules/orders/__tests__/x.integration.spec.ts', options: opts, code: `import { Pool } from 'pg'; new Pool().query('SELECT 1'); new Pool().query('SELECT 2');` },
+    { filename: '/repo/apps/worker/src/__tests__/webhook-delivery.spec.ts', options: opts, code: `import { Pool } from 'pg'; declare const p: Pool; p.query('x');` },   // worker specs: the tests glob
+    // FOLLOW-5 L-1 · EXACT COUNT: hits == count is clean (1, 2 and 3 hits), whatever else is in the file
+    { filename: X, options: one({ 'apps/api/src/x/a.ts': 1 }), code: Q(1) },
+    { filename: X, options: one({ 'apps/api/src/x/a.ts': 3 }), code: Q(3) + `\nfunction g(tx: { query(s: string): void }) { tx.query('not raw'); }` },
+    { filename: '/repo/apps/api/src/x/b.ts', options: [{ allow: [{ files: ['apps/api/src/x/a.ts', 'apps/api/src/x/b.ts'], counts: { 'apps/api/src/x/a.ts': 5, 'apps/api/src/x/b.ts': 2 }, reason: R }] }], code: Q(2) },
+    // an uncounted glob with a reason and an `uncounted` why exempts its files whole, as before
+    { filename: X, options: [{ allow: [{ files: ['apps/api/src/x/**'], reason: R, uncounted: 'why a count cannot be exact here' }] }], code: Q(4) },
   ],
   invalid: [
     { filename: F, options: opts, code: `import { Pool } from 'pg'; const pool = new Pool(); pool.query('SELECT * FROM orders');`, errors: [raw('pool', 'pool')] },
@@ -66,6 +81,34 @@ tester.run('tenant-guard', rule, {
     { filename: '/repo/apps/api/src/core/database/pg-pool.provider.ts', options: opts, code: `import { Pool } from 'pg'; declare const p: Pool; p.query('x');`, errors: [raw('p', 'pool')] },
     // no options at all: nothing is allowed
     { filename: '/repo/apps/admin-api/src/x.ts', code: `import { Pool } from 'pg'; declare const p: Pool; p.query('x');`, errors: [raw('p', 'pool')] },
+    // ---- FOLLOW-5 L-1 · OVER the allowance: every hit past n is reported, in source order, as overAllowance -----------------------
+    { filename: X, options: one({ 'apps/api/src/x/a.ts': 2 }), code: Q(3), errors: [over(2, 3, 'p', 'pool', 4)] },
+    { filename: X, options: one({ 'apps/api/src/x/a.ts': 1 }), code: Q(3), errors: [over(1, 3, 'p', 'pool', 3), over(1, 3, 'p', 'pool', 4)] },
+    // the real list: health.controller allows exactly 1
+    { filename: '/repo/apps/api/src/core/health/health.controller.ts', options: opts,
+      code: `import { PgPoolProvider } from 'x'; class H { constructor(private readonly pools: PgPoolProvider) {}\n f() { return this.pools.writer(0).query('SELECT 1'); }\n g() { return this.pools.replica(0).query('SELECT 2'); } }`,
+      errors: [over(1, 2, 'this.pools.replica(0)', 'pool', 3)] },
+    // ---- STALE: fewer hits than the count — one report on line 1 ---------------------------------------------------------------
+    { filename: X, options: one({ 'apps/api/src/x/a.ts': 3 }), code: Q(2), errors: [stale(3, 2)] },
+    { filename: X, options: one({ 'apps/api/src/x/a.ts': 1 }), code: `const a = 1;`, errors: [stale(1, 0)] },
+    // the real list's counts are enforced: the tenancy context allows 6, a worker job 10
+    { filename: '/repo/apps/api/src/core/database/unit-of-work.pg.ts', options: opts, code: `import { PoolClient } from 'pg'; async function f(c: PoolClient) { await c.query('BEGIN'); }`, errors: [stale(6, 1)] },
+    { filename: '/repo/apps/worker/src/jobs/webhook-delivery.job.ts', options: opts, code: `import { Pool } from 'pg'; declare const p: Pool; p.query('x');`, errors: [stale(10, 1)] },
+    // ---- MISSING COUNT: reported on line 1, like a missing reason --------------------------------------------------------------
+    { filename: X, options: [{ allow: [{ files: ['apps/api/src/x/a.ts'], reason: R }] }], code: Q(1), errors: [{ messageId: 'noCount', line: 1, data: { files: 'apps/api/src/x/a.ts', file: 'apps/api/src/x/a.ts' } }] },
+    { filename: X, options: one({ 'apps/api/src/x/OTHER.ts': 1 }), code: Q(1), errors: [{ messageId: 'noCount' }] },   // a count for another file
+    { filename: X, options: one({ 'apps/api/src/x/a.ts': 0 }), code: `const a = 1;`, errors: [{ messageId: 'noCount' }] },   // 0: leave the list instead
+    { filename: X, options: one({ 'apps/api/src/x/a.ts': '1' }), code: Q(1), errors: [{ messageId: 'noCount' }] },
+    { filename: X, options: one({ 'apps/api/src/x/a.ts': 1.5 }), code: Q(1), errors: [{ messageId: 'noCount' }] },
+    // a glob with no `uncounted` why is a missing count too
+    { filename: X, options: [{ allow: [{ files: ['apps/api/src/x/**'], reason: R }] }], code: Q(1), errors: [{ messageId: 'noCount', data: { files: 'apps/api/src/x/**', file: 'apps/api/src/x/**' } }] },
+    { filename: X, options: [{ allow: [{ files: ['apps/api/src/x/**'], reason: R, uncounted: '  ' }] }], code: Q(1), errors: [{ messageId: 'noCount' }] },
+    // a missing reason is still reported first
+    { filename: X, options: [{ allow: [{ files: ['apps/api/src/x/a.ts'] }] }], code: Q(1), errors: [{ messageId: 'noReason' }] },
+    // ---- the job and worker globs are gone (FOLLOW-5): a job or worker file not on the list is checked like any other ----------
+    { filename: '/repo/apps/api/src/modules/orders/jobs/seller-confirm-timeout.job.ts', options: opts, code: `import { Pool } from 'pg'; async function run(pool: Pool) { await pool.query('SELECT 1'); }`, errors: [raw('pool', 'pool')] },
+    { filename: '/repo/apps/api/src/modules/x/y.cadence-job.ts', options: opts, code: `import { Pool } from 'pg'; declare const p: Pool; p.query('x');`, errors: [raw('p', 'pool')] },
+    { filename: '/repo/apps/worker/src/jobs/new-thing.job.ts', options: opts, code: `import { Pool } from 'pg'; declare const p: Pool; p.query('x');`, errors: [raw('p', 'pool')] },
     // an allow entry WITHOUT a reason is itself an error
     { filename: '/repo/apps/api/src/x/y.ts', options: [{ allow: [{ files: ['apps/api/src/x/**'] }] }], code: `const a = 1;`, errors: [{ messageId: 'noReason' }] },
     { filename: '/repo/apps/api/src/x/y.ts', options: [{ allow: [{ files: ['apps/api/src/x/**'], reason: '   ' }] }], code: `const a = 1;`, errors: [{ messageId: 'noReason' }] },
@@ -80,13 +123,29 @@ describe('tenant-guard allow-list', () => {
       assert.ok(typeof e.reason === 'string' && e.reason.trim().length >= 40, `reason too thin for ${e.files[0]}`);
     }
   });
-  it('is narrow: no entry allows a whole app except admin-api (Law 11) and worker (kv_relay only); api src only by named files or the job patterns', () => {
-    const globs = ALLOW.flatMap((e) => e.files);
-    const wholeApps = globs.filter((g) => /^apps\/[^/]+\/src\/\*\*$/.test(g)).sort();
-    assert.deepEqual(wholeApps, ['apps/admin-api/src/**', 'apps/worker/src/**']);
-    for (const g of globs.filter((x) => x.startsWith('apps/api/src/') && x.includes('*'))) {
-      assert.match(g, /^apps\/api\/src\/\*\*\/(jobs\/\*\*|\*\.job\.ts|\*\.cadence-job\.ts|\*\.cadence-jobs\.ts)$/, g);
+  it('is narrow: only admin-api is allowed whole (Law 11); api and worker src only by named files (FOLLOW-5 L-1)', () => {
+    const globs = ALLOW.flatMap((e) => e.files).filter((g) => /[*?]/.test(g)).sort();
+    assert.deepEqual(globs, [
+      '**/*.e2e-spec.ts', '**/*.integration.spec.ts', '**/*.spec.ts', '**/__tests__/**',
+      'apps/*/test/**', 'apps/admin-api/src/**', 'db/**', 'scripts/**', 'tools/**',
+    ]);
+    const wholeApps = globs.filter((g) => /^apps\/[^/]+\/src\/\*\*$/.test(g));
+    assert.deepEqual(wholeApps, ['apps/admin-api/src/**']);
+  });
+  it('is exact (FOLLOW-5 L-1): every named file has a positive integer count, one key per named file; every glob entry says why it is uncounted', () => {
+    for (const e of ALLOW) {
+      const named = e.files.filter((f) => !/[*?]/.test(f));
+      const globbed = e.files.filter((f) => /[*?]/.test(f));
+      assert.deepEqual(Object.keys(e.counts ?? {}).sort(), [...named].sort(), `counts keys must be exactly the named files: ${e.files[0]}`);
+      for (const f of named) assert.ok(Number.isInteger(e.counts[f]) && e.counts[f] >= 1, `${f}: ${e.counts[f]}`);
+      if (globbed.length) assert.ok(typeof e.uncounted === 'string' && e.uncounted.trim().length >= 40, `uncounted why too thin for ${globbed[0]}`);
+      else assert.equal(e.uncounted, undefined, `${e.files[0]}: an entry of named files carries counts, not an uncounted why`);
     }
+    const named = ALLOW.flatMap((e) => e.files.filter((f) => !/[*?]/.test(f)));
+    assert.equal(new Set(named).size, named.length, 'no file is named twice');
+    // the measured totals at FOLLOW-5 (a real run with allowances off): 97 named files, 374 raw queries
+    assert.equal(named.length, 97);
+    assert.equal(ALLOW.reduce((a, e) => a + Object.values(e.counts ?? {}).reduce((x, y) => x + y, 0), 0), 374);
   });
   it('the true positives left in place are marked with a follow item', () => {
     const tp = ALLOW.filter((e) => /TRUE POSITIVE/.test(e.reason));

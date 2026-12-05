@@ -3,7 +3,7 @@
 // are summed with BigInt, never a float. The SERVER is the authority on referral state transitions, commission
 // accrual, and attribution — these helpers only drive the ambassador UI/validation.
 import type { PillTone } from '@krishalaya/ui-native';
-import type { Referral, AmbassadorEarning } from '@krishalaya/sdk-js';
+import type { Referral, AmbassadorEarning } from '@krishalaya/sdk-js/mobile';
 
 /** Referral status → chip tone. invited → signed_up → activated → rewarded (server-enforced forward-only). */
 export function referralStatusTone(status: string): PillTone {

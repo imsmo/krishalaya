@@ -3,7 +3,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import type { DairyMcc, DairyMembership } from '@krishalaya/sdk-js';
+import type { DairyMcc, DairyMembership } from '@krishalaya/sdk-js/mobile';
 import { Card, EmptyState, Input, ScreenScaffold, SkeletonCard, StatusPill, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useAuth } from '../../../core/auth/auth.store';

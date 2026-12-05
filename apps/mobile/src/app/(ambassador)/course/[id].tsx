@@ -5,8 +5,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet, Alert } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import type { Course, CourseLesson, Enrollment, LessonProgress } from '@krishalaya/sdk-js';
-import { SdkError } from '@krishalaya/sdk-js';
+import type { Course, CourseLesson, Enrollment, LessonProgress } from '@krishalaya/sdk-js/mobile';
+import { SdkError } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, EmptyState, MoneyText, ProgressBar, StatusPill, ScreenScaffold, SkeletonCard, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';

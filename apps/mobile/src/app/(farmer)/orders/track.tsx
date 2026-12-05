@@ -4,7 +4,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Text, StyleSheet } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import type { Shipment } from '@krishalaya/sdk-js';
+import type { Shipment } from '@krishalaya/sdk-js/mobile';
 import { Card, EmptyState, StatusPill, ScreenScaffold, SkeletonCard, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';

@@ -17,7 +17,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import type { ListingCard, ListingAnalytics } from '@krishalaya/sdk-js';
+import type { ListingCard, ListingAnalytics } from '@krishalaya/sdk-js/mobile';
 import { formatNumber } from '@krishalaya/i18n';
 import { EmptyState, SkeletonCard, Icon, color, font, space, radius, shadow } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';

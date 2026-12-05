@@ -7,7 +7,7 @@
 import React, { useCallback, useState } from 'react';
 import { Text, ScrollView, StyleSheet, Alert } from 'react-native';
 import { useLocalSearchParams, useFocusEffect } from 'expo-router';
-import type { Shipment } from '@krishalaya/sdk-js';
+import type { Shipment } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, EmptyState, Input, ScreenScaffold, SkeletonCard, StatusPill, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { getTask, markPickedUp, markInTransit, markAtHub, markOutForDelivery, failTask, deliverTask, uploadPod } from '../../../features/delivery-partner/delivery.api';

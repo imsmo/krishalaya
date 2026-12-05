@@ -10,7 +10,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet, Alert, Linking } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import type { Address } from '@krishalaya/sdk-js';
+import type { Address } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, Input, EmptyState, StatusPill, ScreenScaffold, SkeletonCard, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { useFlag } from '../../core/flags/useFlag';

@@ -4,7 +4,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import type { OrderListItem } from '@krishalaya/sdk-js';
+import type { OrderListItem } from '@krishalaya/sdk-js/mobile';
 import { Card, EmptyState, MoneyText, ScreenScaffold, SkeletonCard, StatusPill, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { listOrders } from '../../../features/orders/orders.api';

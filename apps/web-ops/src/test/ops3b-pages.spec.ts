@@ -39,7 +39,10 @@ describe('PC-56 OPS-3b · E2 · the reads and the one write, exactly', () => {
     const act = code(read(ACTION));
     expect(Array.from(act.matchAll(/\.dairy\.(\w+)\(([^)]*)\)/g)).map((m) => `${m[1]}(${m[2]})`)).toEqual(['recordBmcReading({ unitId: unit, tempC })']);
     expect(/recordedAt\s*:|recordedAt\s*=/.test(act.replace(/recordedAt: String\(rec\.recordedAt\)/, ''))).toBe(false);
-    expect(act.indexOf("redirect(`${BMC}?form=success")).toBeGreaterThan(act.indexOf('cookies().set('));
+    // FOLLOW-5: was 'cookies().set(' — after ASYNC-1 it matched nothing (-1) and passed vacuously; now the write must exist AND precede the redirect.
+    const cookieWrite = act.indexOf('(await cookies()).set(');
+    expect(cookieWrite).toBeGreaterThan(-1);
+    expect(act.indexOf("redirect(`${BMC}?form=success")).toBeGreaterThan(cookieWrite);
   });
   it('the sidebar links /bmc in the Dairy group, and the page exists', () => {
     const nav = read('components/Sidebar.tsx');

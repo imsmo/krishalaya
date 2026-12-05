@@ -9,7 +9,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Alert } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import type { WeatherPrefs } from '@krishalaya/sdk-js';
+import type { WeatherPrefs } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, EmptyState, StatusPill, Toggle, ScreenScaffold, SkeletonCard, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';

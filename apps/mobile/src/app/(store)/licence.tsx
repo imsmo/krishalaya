@@ -10,7 +10,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import type { BusinessKycStatus } from '@krishalaya/sdk-js';
+import type { BusinessKycStatus } from '@krishalaya/sdk-js/mobile';
 import { Card, EmptyState, ScreenScaffold, SkeletonCard, StatusPill, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { businessKyc, expiringDocuments } from '../../features/store-owner/store.api';

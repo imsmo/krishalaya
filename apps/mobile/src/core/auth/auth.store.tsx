@@ -17,7 +17,7 @@
 // at boot restore — not only after GET /users/me — so a farmer who reopens the app with no signal can still queue their listing (the
 // queue refuses an owner-less write). Sign-out resets the scope; the offline queue is NOT cleared (held for its owner, core/offline/sync-queue).
 import React, { createContext, useContext, useEffect, useMemo, useReducer, useRef } from 'react';
-import type { AuthTokens, UserProfile } from '@krishalaya/sdk-js';
+import type { AuthTokens, UserProfile } from '@krishalaya/sdk-js/mobile';
 import { sessionReducer, initialSession, needsRefresh, type SessionState } from './session.reducer';
 import { tokenStore } from './token-store';
 import { createRefreshExecutor } from './refresh-executor';

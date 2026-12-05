@@ -7,7 +7,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import type { Animal, VetBooking } from '@krishalaya/sdk-js';
+import type { Animal, VetBooking } from '@krishalaya/sdk-js/mobile';
 import { Card, ScreenScaffold, SkeletonCard, StatusPill, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { myAnimals, myBookings } from '../../features/livestock/livestock.api';

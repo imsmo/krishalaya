@@ -2,7 +2,7 @@
 // The operator's centre is found from the REAL MCC registry (operatorUserId match — a display filter over
 // reference data). Members box=mcc; slips are Idempotency-Keyed and SERVER-priced; the farmer ledger reads
 // the same owner-or-manage collection/bill endpoints the farmer's own app reads (one truth, two viewers).
-import type { DairyMcc, DairyMembership, DairyCollection, MilkBill } from '@krishalaya/sdk-js';
+import type { DairyMcc, DairyMembership, DairyCollection, MilkBill } from '@krishalaya/sdk-js/mobile';
 import { apiClient } from '../../core/api/client';
 import { cache } from '../../core/offline/sqlite.store';
 import { POLICY } from '../../core/offline/cache-policies';

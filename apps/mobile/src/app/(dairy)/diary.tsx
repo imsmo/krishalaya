@@ -4,7 +4,7 @@
 // (Law 2/11); the footer says so honestly.
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet } from 'react-native';
-import type { DairyMembership, DairyCollection } from '@krishalaya/sdk-js';
+import type { DairyMembership, DairyCollection } from '@krishalaya/sdk-js/mobile';
 import { Card, EmptyState, MoneyText, ScreenScaffold, SkeletonCard, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { myMemberships, myCollections } from '../../features/dairy/dairy.api';

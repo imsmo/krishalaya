@@ -17,7 +17,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, StyleSheet, ScrollView, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { SdkError, type BoostTier, type ListingCard } from '@krishalaya/sdk-js';
+import { SdkError, type BoostTier, type ListingCard } from '@krishalaya/sdk-js/mobile';
 import { Button, EmptyState, SkeletonCard, MoneyText, Icon, color, font, space, radius, shadow } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';

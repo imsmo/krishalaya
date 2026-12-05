@@ -19,7 +19,7 @@
 // FlagKey mirrors the server's `insurance` flag (none of `fintech`/`worker_app`/any other existing key is
 // renamed or duplicated for this) — see DEV-22 QA's fintech-vs-insurance naming-split flag, left exactly as
 // filed for the founder queue; this batch does not invent a resolution for the FARMER-side `InsuranceScreen.tsx`.
-import { SdkError } from '@krishalaya/sdk-js';
+import { SdkError } from '@krishalaya/sdk-js/mobile';
 import { apiClient } from '../../core/api/client';
 import { newId } from '../../core/util/ids';
 import { openCheckout } from '../../core/payments/checkout';

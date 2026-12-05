@@ -2,7 +2,7 @@
 // The SERVER computes every count (bell → unread, capped) and owns read state: mark-read carries the item's `at` (one partition) and the
 // tap's Idempotency-Key; mark-ALL-read is the server's own act (`POST notifications/read-all`), not a loop over the loaded page.
 // Degrade-never-die: a failed read is an empty page / unknown count, never a crash.
-import type { NotificationBell, NotificationItem } from '@krishalaya/sdk-js';
+import type { NotificationBell, NotificationItem } from '@krishalaya/sdk-js/mobile';
 import { apiClient } from '../../core/api/client';
 import { newId } from '../../core/util/ids';
 

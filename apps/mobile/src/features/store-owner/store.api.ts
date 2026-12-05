@@ -3,7 +3,7 @@
 // the real catalogue. Goods-inward is Idempotency-Keyed (Law 3); MRP leaves here only as the minor string
 // the pure builder produced (Law 2). Reads degrade-never-die. Orders + inventory reuse the existing
 // features/orders and features/listings layers — one data path per domain, never a second copy.
-import type { ProductBatch, ProductCard } from '@krishalaya/sdk-js';
+import type { ProductBatch, ProductCard } from '@krishalaya/sdk-js/mobile';
 import { apiClient } from '../../core/api/client';
 import { newId } from '../../core/util/ids';
 

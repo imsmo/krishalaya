@@ -4,7 +4,7 @@
 // UI: profile-patch + ticket + parcel form validation (bounded, ReDoS-safe), status/severity tone+labels, the SLA
 // state read-out (server-set due-times vs now), and masked bank/area display.
 import type { PillTone } from '@krishalaya/ui-native';
-import type { SupportTicket, TicketSeverity, TicketStatus, LandParcel, BankAccount, KycDocument } from '@krishalaya/sdk-js';
+import type { SupportTicket, TicketSeverity, TicketStatus, LandParcel, BankAccount, KycDocument } from '@krishalaya/sdk-js/mobile';
 
 /** Whether the caller has at least one VERIFIED KYC document (screen 132 hero "verified" badge). The server owns
  * verification; this only reads the real doc list. Pure — never asserts a specific doc type (GST/FSSAI aren't

@@ -10,7 +10,11 @@
 // that calls the refresh endpoint, persists + applies the new tokens, and reports success/failure. That executor
 // is wired into the SINGLE shared client as `onUnauthorized` — the SDK (packages/sdk-js/src/http.ts) owns the
 // single-flight + retry-once orchestration; this module only supplies the "how to refresh" callback.
-import { createClient, KrishalayaClient } from '@krishalaya/sdk-js';
+//
+// PC-56 FOLLOW-5 S-1 (BUNDLE-1c): the app builds the SDK's MOBILE client (`@krishalaya/sdk-js/mobile`), which carries only the
+// resources the app calls — not the full web-console `createClient`. A call to a resource it lacks is a tsc error here, and
+// src/core/__tests__/follow5-mobile-sdk-entry.spec.ts keeps every import in apps/mobile on the mobile entry.
+import { createMobileClient, MobileClient } from '@krishalaya/sdk-js/mobile';
 import { config } from '../config';
 import { integrityHeaders } from '../security/integrity';
 import { correlationHeaders } from '../observability';
@@ -45,11 +49,11 @@ export function registerRefreshExecutor(fn: () => Promise<boolean>): void {
   _refreshExecutor = fn;
 }
 
-let _client: KrishalayaClient | undefined;
+let _client: MobileClient | undefined;
 /** The shared authenticated client (singleton — reads the live token each request). */
-export function apiClient(): KrishalayaClient {
+export function apiClient(): MobileClient {
   if (!_client) {
-    _client = createClient({
+    _client = createMobileClient({
       baseUrl: config.apiUrl,
       getToken: () => _accessTokenGetter(),
       tenantSlug: config.tenantSlug,
@@ -65,6 +69,6 @@ export function apiClient(): KrishalayaClient {
 }
 
 /** Tokenless client for the pre-auth OTP flow. */
-export function anonClient(): KrishalayaClient {
-  return createClient({ baseUrl: config.apiUrl, tenantSlug: config.tenantSlug, timeoutMs: config.requestTimeoutMs, userAgent: config.userAgent, getHeaders: anonHeaders });
+export function anonClient(): MobileClient {
+  return createMobileClient({ baseUrl: config.apiUrl, tenantSlug: config.tenantSlug, timeoutMs: config.requestTimeoutMs, userAgent: config.userAgent, getHeaders: anonHeaders });
 }

@@ -2,7 +2,7 @@
 // (PC-50 W10-6). MY fleet (box=mine) + MY incoming rentals (box=owner) — both server-scoped. Registration
 // is Idempotency-Keyed; the settle step is the money leg (server-side, idempotent). Categories come from
 // the real taxonomy. Reads degrade-never-die; writes THROW.
-import type { EquipmentAsset, EquipmentRate, EquipmentRental, CategoryNode } from '@krishalaya/sdk-js';
+import type { EquipmentAsset, EquipmentRate, EquipmentRental, CategoryNode } from '@krishalaya/sdk-js/mobile';
 import { apiClient } from '../../core/api/client';
 import { cache } from '../../core/offline/sqlite.store';
 import { POLICY } from '../../core/offline/cache-policies';

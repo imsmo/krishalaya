@@ -12,8 +12,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, FlatList, Pressable, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import type { OrderListItem } from '@krishalaya/sdk-js';
-import { SdkError } from '@krishalaya/sdk-js';
+import type { OrderListItem } from '@krishalaya/sdk-js/mobile';
+import { SdkError } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, EmptyState, MoneyText, StatusPill, ScreenScaffold, SkeletonCard, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';

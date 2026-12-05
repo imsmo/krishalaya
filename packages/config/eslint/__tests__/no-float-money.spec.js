@@ -14,6 +14,14 @@ FlatRuleTester.itOnly = it.only;
 const tester = new FlatRuleTester({ languageOptions: { parser: tseslint.parser, ecmaVersion: 'latest', sourceType: 'module' } });
 const F = '/repo/apps/api/src/modules/demo/domain/demo.ts';
 const opts = [{ allow: ALLOW }];
+// FOLLOW-5 L-1: exact allowances
+const render = (t, d) => t.replace(/\{\{\s*(\w+)\s*\}\}/g, (m, k) => String(d[k]));
+const over = (n, m, messageId, data, line) => ({ messageId: 'overAllowance', line, data: { n, m, what: render(rule.meta.messages[messageId], data) } });
+const stale = (n, m) => ({ messageId: 'staleAllowance', line: 1, column: 1, data: { n, m } });
+const ROY = '/repo/apps/api/src/modules/education/domain/royalty-split.ts';
+const R = 'A synthetic allowance for the spec: its reason is long enough to pass the reason check.';
+const one = (counts, extra = {}) => [{ allow: [{ files: ['apps/api/src/x/a.ts'], counts, reason: R, ...extra }] }];
+const X = '/repo/apps/api/src/x/a.ts';
 
 tester.run('no-float-money', rule, {
   valid: [
@@ -30,6 +38,10 @@ tester.run('no-float-money', rule, {
     // FOLLOW-4 M-1: the checked helper is how an edge converts now — not a money-name Number() call, so not flagged
     { filename: '/repo/apps/api/src/modules/payments/gateway/razorpay.gateway.ts', options: opts, code: `JSON.stringify({ amount: minorToProviderNumber(input.amountMinor, { nonNegative: true }) });` },
     { filename: '/repo/apps/api/src/modules/payments/__tests__/store3c-capture-due.spec.ts', options: opts, code: `const b = { amount: Number(p.amountMinor) };` },
+    // FOLLOW-5 L-1 · EXACT COUNT: hits == count is clean, mixed kinds count together
+    { filename: '/repo/apps/api/src/__tests__/store3a-orders.integration.spec.ts', options: opts, code: `const a = { amount: Number(p.amountMinor) };\nconst b = { amount: Number(q.amountMinor) };` },
+    { filename: X, options: one({ 'apps/api/src/x/a.ts': 3 }), code: `Number(a_minor);\nconst r = b_minor / 100;\nconst c = { feeMinor: 1.5 };\nBigInt(d_minor);` },
+    { filename: X, options: [{ allow: [{ files: ['apps/api/src/x/**'], reason: R, uncounted: 'why a count cannot be exact here' }] }], code: `Number(a_minor); Number(b_minor);` },
   ],
   invalid: [
     { filename: F, options: opts, code: `const x = parseFloat(row.amount_minor);`, errors: [{ messageId: 'toFloat', data: { fn: 'parseFloat', name: 'amount_minor' } }] },
@@ -56,6 +68,21 @@ tester.run('no-float-money', rule, {
     { filename: '/repo/apps/api/src/modules/payments/services/payment.service.ts', options: opts, code: `({ amount: Number(p.amountMinor) });`, errors: [{ messageId: 'toFloat' }] },
     { filename: '/repo/apps/api/src/core/search/indices/listings.index.ts', options: opts, code: `({ price_sort: Number(row.price_minor) });`, errors: [{ messageId: 'toFloat' }] },
     { filename: '/repo/x/y.ts', options: [{ allow: [{ files: ['x/**'] }] }], code: `const a = 1;`, errors: [{ messageId: 'noReason' }] },
+    // ---- FOLLOW-5 L-1 · OVER: a NEW Number(x_minor) in an allowed file is seen — every hit past n, in source order -------------
+    { filename: ROY, options: opts, code: `const m = \`bad gross \${Number(grossMinor)}\`;\nconst x = Number(netMinor);`,
+      errors: [over(1, 2, 'toFloat', { fn: 'Number', name: 'netMinor' }, 2)] },
+    { filename: ROY, options: opts, code: `const x = row.net_minor / 100;\nconst m = \`bad gross \${Number(grossMinor)}\`;`,
+      errors: [over(1, 2, 'toFloat', { fn: 'Number', name: 'grossMinor' }, 2)] },
+    { filename: X, options: one({ 'apps/api/src/x/a.ts': 1 }), code: `Number(a_minor);\nconst g = gross_minor * 0.18;\nconst p = { priceMinor: 9.99 };`,
+      errors: [over(1, 3, 'fractional', { name: 'gross_minor', lit: '0.18' }, 2), over(1, 3, 'floatLiteral', { name: 'priceMinor', lit: '9.99' }, 3)] },
+    // ---- STALE: fewer hits than the count — one report on line 1 -----------------------------------------------------------
+    { filename: ROY, options: opts, code: `const m = 'bad gross';`, errors: [stale(1, 0)] },
+    { filename: '/repo/apps/api/src/__tests__/store3a-orders.integration.spec.ts', options: opts, code: `const a = { amount: Number(p.amountMinor) };`, errors: [stale(2, 1)] },
+    // ---- MISSING COUNT: reported on line 1, like a missing reason ------------------------------------------------------------
+    { filename: X, options: [{ allow: [{ files: ['apps/api/src/x/a.ts'], reason: R }] }], code: `Number(a_minor);`, errors: [{ messageId: 'noCount', line: 1, data: { files: 'apps/api/src/x/a.ts', file: 'apps/api/src/x/a.ts' } }] },
+    { filename: X, options: one({ 'apps/api/src/x/b.ts': 1 }), code: `Number(a_minor);`, errors: [{ messageId: 'noCount' }] },
+    { filename: X, options: one({ 'apps/api/src/x/a.ts': 0 }), code: `const a = 1;`, errors: [{ messageId: 'noCount' }] },
+    { filename: X, options: [{ allow: [{ files: ['apps/api/src/x/**'], reason: R }] }], code: `Number(a_minor);`, errors: [{ messageId: 'noCount' }] },
   ],
 });
 
@@ -66,6 +93,22 @@ describe('no-float-money allow-list', () => {
       assert.ok(typeof e.reason === 'string' && e.reason.trim().length >= 40, e.files[0]);
       for (const f of e.files) assert.doesNotMatch(f, /\*/, `allow-list entries are named files, not globs: ${f}`);
     }
+  });
+  it('is exact (FOLLOW-5 L-1): one positive integer count per named file, measured with allowances off (6 files, 7 hits)', () => {
+    for (const e of ALLOW) {
+      assert.deepEqual(Object.keys(e.counts ?? {}).sort(), [...e.files].sort(), e.files[0]);
+      for (const f of e.files) assert.ok(Number.isInteger(e.counts[f]) && e.counts[f] >= 1, `${f}: ${e.counts[f]}`);
+      assert.equal(e.uncounted, undefined);
+    }
+    const counts = Object.assign({}, ...ALLOW.map((e) => e.counts));
+    assert.deepEqual(counts, {
+      'apps/api/src/modules/education/domain/royalty-split.ts': 1,
+      'apps/api/src/__tests__/store3a-orders.integration.spec.ts': 2,
+      'apps/api/src/__tests__/store4c-notifications-prefs.integration.spec.ts': 1,
+      'apps/api/src/modules/payments/__tests__/order-reference-guard.spec.ts': 1,
+      'apps/api/src/modules/payments/__tests__/store3c-capture-due.spec.ts': 1,
+      'apps/api/src/modules/partner-api/__tests__/partner-webhook-projection.spec.ts': 1,
+    });
   });
   it('the source (non-spec) entries are exactly the refusal message (FOLLOW-4 M-1 removed the provider edges and the sort key)', () => {
     const src = ALLOW.flatMap((e) => e.files).filter((f) => !/__tests__|\.spec\.ts$/.test(f)).sort();

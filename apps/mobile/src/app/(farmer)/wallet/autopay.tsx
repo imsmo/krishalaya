@@ -14,7 +14,7 @@
 // limits under RBI UPI-AutoPay rules), never fabricated numbers.
 import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
-import type { AutopayMandate } from '@krishalaya/sdk-js';
+import type { AutopayMandate } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, Input, EmptyState, StatusPill, SegmentedControl, MoneyText, ScreenScaffold, SkeletonCard, color, font, space, radius } from '@krishalaya/ui-native';
 import { formatDate } from '@krishalaya/i18n';
 import { useTranslation } from '../../../core/i18n/useTranslation';

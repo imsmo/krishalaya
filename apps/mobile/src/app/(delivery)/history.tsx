@@ -6,7 +6,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, StyleSheet } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import type { Shipment, RiderPayoutStatement } from '@krishalaya/sdk-js';
+import type { Shipment, RiderPayoutStatement } from '@krishalaya/sdk-js/mobile';
 import { Card, EmptyState, MoneyText, ScreenScaffold, SkeletonCard, StatusPill, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { myTasks, myPayoutStatement } from '../../features/delivery-partner/delivery.api';

@@ -11,7 +11,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import type { Subscription, Plan } from '@krishalaya/sdk-js';
+import type { Subscription, Plan } from '@krishalaya/sdk-js/mobile';
 import { formatDate } from '@krishalaya/i18n';
 import { Button, Card, EmptyState, MoneyText, StatusPill, ScreenScaffold, SkeletonCard, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';

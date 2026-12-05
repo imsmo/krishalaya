@@ -4,7 +4,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, StyleSheet } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import type { VetBooking } from '@krishalaya/sdk-js';
+import type { VetBooking } from '@krishalaya/sdk-js/mobile';
 import { Card, EmptyState, MoneyText, ScreenScaffold, SkeletonCard, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { myVetBookings } from '../../features/vet/vet.api';

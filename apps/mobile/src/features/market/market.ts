@@ -4,7 +4,7 @@
 // display. The SERVER is the authority on prices, predictions, alert firing (push), and advisories — these
 // helpers only drive the UI.
 import type { PillTone } from '@krishalaya/ui-native';
-import type { MandiPrice, WeatherAlert, PriceAlert, ForecastDay } from '@krishalaya/sdk-js';
+import type { MandiPrice, WeatherAlert, PriceAlert, ForecastDay } from '@krishalaya/sdk-js/mobile';
 import { formatDate } from '@krishalaya/i18n';
 
 /** Percent change between two bigint-minor prices, as a number rounded to 1 dp (display only). Uses BigInt so a

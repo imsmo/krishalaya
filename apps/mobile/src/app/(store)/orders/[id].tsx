@@ -4,7 +4,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Alert } from 'react-native';
 import { useLocalSearchParams, useFocusEffect } from 'expo-router';
-import type { OrderDetail } from '@krishalaya/sdk-js';
+import type { OrderDetail } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, EmptyState, MoneyText, ScreenScaffold, SkeletonCard, StatusPill, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { getOrder, confirmOrder, packOrder, readyOrder, markOrderDelivered, completeOrder, cancelOrder } from '../../../features/orders/orders.api';

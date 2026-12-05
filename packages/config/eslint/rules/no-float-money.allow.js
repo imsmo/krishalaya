@@ -1,6 +1,8 @@
 // packages/config/eslint/rules/no-float-money.allow.js · PC-56 FOLLOW-3 G-1 — THE no-float-money ALLOW-LIST.
 //
 // Each entry is a file where a minor-unit amount becomes a JS number ON PURPOSE, and says why.
+// PC-56 FOLLOW-5 L-1: each named file carries in `counts` the exact number of hits the rule finds there with allowances off; one
+// more (`overAllowance`) or one fewer (`staleAllowance`) is an error, so a new Number(x_minor) in an allowed file is seen.
 //
 // PC-56 FOLLOW-4 M-1: the provider edges (razorpay.gateway, razorpayx.gateway, payment.service's sandbox body, listings.index's
 // price_sort) are NO LONGER here. They convert through the one checked helper, `minorToProviderNumber()` in
@@ -11,6 +13,7 @@
 module.exports = [
   {
     files: ['apps/api/src/modules/education/domain/royalty-split.ts'],
+    counts: { 'apps/api/src/modules/education/domain/royalty-split.ts': 1 },
     reason: 'Refusal path only: a gross that is not a positive bigint is REFUSED, and Number() only prints the bad value into the 422 message. No amount is computed from it.',
   },
   {
@@ -20,10 +23,17 @@ module.exports = [
       'apps/api/src/modules/payments/__tests__/order-reference-guard.spec.ts',
       'apps/api/src/modules/payments/__tests__/store3c-capture-due.spec.ts',
     ],
+    counts: {
+      'apps/api/src/__tests__/store3a-orders.integration.spec.ts': 2,
+      'apps/api/src/__tests__/store4c-notifications-prefs.integration.spec.ts': 1,
+      'apps/api/src/modules/payments/__tests__/order-reference-guard.spec.ts': 1,
+      'apps/api/src/modules/payments/__tests__/store3c-capture-due.spec.ts': 1,
+    },
     reason: 'Specs that forge a Razorpay webhook body, which carries `amount` as a JSON number of paise — the provider\'s shape, reproduced exactly.',
   },
   {
     files: ['apps/api/src/modules/partner-api/__tests__/partner-webhook-projection.spec.ts'],
+    counts: { 'apps/api/src/modules/partner-api/__tests__/partner-webhook-projection.spec.ts': 1 },
     reason: 'Feeds a FLOAT money value (approvedMinor: 2850000.5) on purpose, to prove the partner projection drops it.',
   },
 ];

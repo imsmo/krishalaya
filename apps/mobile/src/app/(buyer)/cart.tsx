@@ -14,7 +14,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, FlatList, Pressable, StyleSheet } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import type { Cart, CartItem, CheckoutPreview } from '@krishalaya/sdk-js';
+import type { Cart, CartItem, CheckoutPreview } from '@krishalaya/sdk-js/mobile';
 import { Button, EmptyState, MoneyText, ScreenScaffold, SkeletonCard, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { useFlag } from '../../core/flags/useFlag';

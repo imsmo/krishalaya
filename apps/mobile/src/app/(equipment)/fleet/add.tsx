@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import type { CategoryNode } from '@krishalaya/sdk-js';
+import type { CategoryNode } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, Input, ScreenScaffold, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { equipmentCategories, registerAsset } from '../../../features/equipment/equipment.api';

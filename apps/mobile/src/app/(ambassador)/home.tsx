@@ -11,7 +11,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
 import { useRouter, useFocusEffect } from 'expo-router';
-import type { AmbassadorProfile, Referral, AmbassadorEarning, LeaderboardEntry } from '@krishalaya/sdk-js';
+import type { AmbassadorProfile, Referral, AmbassadorEarning, LeaderboardEntry } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, EmptyState, StatusPill, ScreenScaffold, SkeletonCard, MoneyText, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { useFlag } from '../../core/flags/useFlag';

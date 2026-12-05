@@ -3,7 +3,7 @@
 // from whole rupees via BigInt, never a float. The SERVER is the authority on the statutory wage floor, the
 // accept/decline window, and every lifecycle transition — these helpers only drive the employer UI/validation.
 import type { PillTone } from '@krishalaya/ui-native';
-import type { LabourBooking, LabourAssignment, CreateBookingInput } from '@krishalaya/sdk-js';
+import type { LabourBooking, LabourAssignment, CreateBookingInput } from '@krishalaya/sdk-js/mobile';
 
 /** PC-56 TENANT-11b — the cancel reasons the API knows (GET /labour/lookups cancelReasons; `other` needs words, not offered here). */
 export const MOBILE_CANCEL_REASONS = ['rain_reschedule', 'not_needed', 'filled_offline'] as const;

@@ -4,7 +4,7 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
-import type { ProductCard } from '@krishalaya/sdk-js';
+import type { ProductCard } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, Input, ScreenScaffold, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { searchProducts, receiveBatch } from '../../../features/store-owner/store.api';

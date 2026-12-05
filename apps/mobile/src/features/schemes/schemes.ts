@@ -3,7 +3,7 @@
 // machine, and on DBT credits — these helpers only drive the UI: status tone/labels, which applicant actions a
 // status allows, the document checklist completeness, and apply/eligibility input assembly + validation.
 import type { PillTone } from '@krishalaya/ui-native';
-import type { ApplicationStatus, EligibilityResult } from '@krishalaya/sdk-js';
+import type { ApplicationStatus, EligibilityResult } from '@krishalaya/sdk-js/mobile';
 
 /** Status → tone for the pill (UX only; the server owns the real state machine). */
 export function applicationStatusTone(status: ApplicationStatus | string): PillTone {

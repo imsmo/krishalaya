@@ -13,7 +13,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Alert, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import type { ProductCard } from '@krishalaya/sdk-js';
+import type { ProductCard } from '@krishalaya/sdk-js/mobile';
 import { Button, Input, SegmentedControl, AddMediaTile, UploadTile, EmptyState, Icon, MoneyText, color, font, space, radius, shadow, type UploadStatus } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { useFlag } from '../../../core/flags/useFlag';

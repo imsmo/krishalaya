@@ -12,7 +12,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { View, Text, FlatList, StyleSheet } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import type { LeaderboardEntry } from '@krishalaya/sdk-js';
+import type { LeaderboardEntry } from '@krishalaya/sdk-js/mobile';
 import { Card, EmptyState, MoneyText, SegmentedControl, ScreenScaffold, SkeletonCard, StatusPill, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';
 import { useFlag } from '../../core/flags/useFlag';

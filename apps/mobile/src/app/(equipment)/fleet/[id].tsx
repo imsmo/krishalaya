@@ -5,7 +5,7 @@
 import React, { useCallback, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet, Alert } from 'react-native';
 import { useLocalSearchParams, useFocusEffect } from 'expo-router';
-import type { EquipmentAsset, EquipmentRate } from '@krishalaya/sdk-js';
+import type { EquipmentAsset, EquipmentRate } from '@krishalaya/sdk-js/mobile';
 import { Button, Card, EmptyState, Input, MoneyText, ScreenScaffold, SkeletonCard, StatusPill, Toggle, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { myFleet, setAssetStatus, assetRates, setRate } from '../../../features/equipment/equipment.api';

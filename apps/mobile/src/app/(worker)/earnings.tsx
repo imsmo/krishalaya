@@ -11,7 +11,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { useRouter } from 'expo-router';
-import type { WalletInsights, LabourLookups } from '@krishalaya/sdk-js';
+import type { WalletInsights, LabourLookups } from '@krishalaya/sdk-js/mobile';
 import { formatDate } from '@krishalaya/i18n';
 import { Button, Card, EmptyState, MoneyText, ScreenScaffold, SkeletonCard, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';

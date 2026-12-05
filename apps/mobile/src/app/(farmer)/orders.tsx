@@ -40,7 +40,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, FlatList, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useFocusEffect } from 'expo-router';
-import type { OrderListItem, OrderDetail, OrderRole } from '@krishalaya/sdk-js';
+import type { OrderListItem, OrderDetail, OrderRole } from '@krishalaya/sdk-js/mobile';
 import { formatDate } from '@krishalaya/i18n';
 import { EmptyState, MoneyText, StatusPill, SkeletonCard, Button, color, font, space, radius } from '@krishalaya/ui-native';
 import { useTranslation } from '../../core/i18n/useTranslation';

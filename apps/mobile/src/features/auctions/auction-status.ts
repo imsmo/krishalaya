@@ -3,7 +3,7 @@
 // bid + bid validation all use BigInt, never a float. The SERVER is the authority on whether a bid is legal
 // (highest, increment, EMD, timing) — this is UX gating + display only.
 import type { PillTone } from '@krishalaya/ui-native';
-import type { Auction, BidHistoryItem } from '@krishalaya/sdk-js';
+import type { Auction, BidHistoryItem } from '@krishalaya/sdk-js/mobile';
 
 /** Auction status → chip tone. */
 export function auctionStatusTone(status: string): PillTone {

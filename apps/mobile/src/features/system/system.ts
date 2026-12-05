@@ -3,7 +3,7 @@
 // merge + local ranking (ReDoS-safe), semver compare + forced-update decision, the permission rationale catalog,
 // and DPDP delete-confirmation validation. The SERVER owns search authority, DPDP export/erasure, and the minimum
 // supported version — these helpers only drive the UI.
-import type { ListingCard, OrderListItem, SearchHit as UnifiedSearchHit } from '@krishalaya/sdk-js';
+import type { ListingCard, OrderListItem, SearchHit as UnifiedSearchHit } from '@krishalaya/sdk-js/mobile';
 import { COMING_SOON_LANGUAGES } from '@krishalaya/i18n';
 
 // --- global search ---

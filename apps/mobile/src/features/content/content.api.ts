@@ -6,7 +6,7 @@
 // (POST ai/assistant/messages, idempotent) — no farmer AI endpoint is live, so askAssistant DEGRADES to an
 // honest "unavailable" result and the screen NEVER fabricates an answer. Voice-search reuses on-device STT, then
 // filters cached tips locally. Degrade-never-die throughout.
-import type { LearningResource, ResourceKind, AssistantReply, CropCalendar } from '@krishalaya/sdk-js';
+import type { LearningResource, ResourceKind, AssistantReply, CropCalendar } from '@krishalaya/sdk-js/mobile';
 import { apiClient } from '../../core/api/client';
 import { cache } from '../../core/offline/sqlite.store';
 import { POLICY } from '../../core/offline/cache-policies';

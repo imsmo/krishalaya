@@ -1,7 +1,7 @@
 // apps/mobile/src/core/__tests__/kyc1a-request-shapes.spec.ts · PC-56 KYC-1a · what the app SENDS for a bank / UPI add and an
 // eKYC start must match the server's `.strict()` schemas (E-5), carry NO vault reference (E-6) and NO name (E-7: the server matches
 // the name on file). And the typed eKYC refusals map to named sentences (E-1 / E-3 / E-10). Synthetic values only.
-import { SdkError } from '@krishalaya/sdk-js';
+import { SdkError } from '@krishalaya/sdk-js/mobile';
 
 const mockAdd = jest.fn(async () => ({ id: 'ba1' }));
 const mockAddFull = jest.fn(async () => ({ id: 'ba2' }));

@@ -4,7 +4,7 @@
 import React, { useCallback, useState } from 'react';
 import { Text, FlatList, Pressable, StyleSheet } from 'react-native';
 import { useRouter, useLocalSearchParams, useFocusEffect } from 'expo-router';
-import type { VetProfile } from '@krishalaya/sdk-js';
+import type { VetProfile } from '@krishalaya/sdk-js/mobile';
 import { Card, EmptyState, ScreenScaffold, SkeletonCard, color, font, space } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
 import { listVets } from '../../../features/livestock/livestock.api';

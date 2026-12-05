@@ -3,7 +3,7 @@
 // which actions a screen may OFFER given (status, box). The SERVER re-authorizes the party (buyer vs seller) and
 // the legal transition; an illegal tap is rejected. Money is bigint minor-unit strings (Law 2).
 import type { PillTone } from '@krishalaya/ui-native';
-import type { OfferBox } from '@krishalaya/sdk-js';
+import type { OfferBox } from '@krishalaya/sdk-js/mobile';
 
 export type OfferAction = 'accept' | 'counter' | 'reject';
 

@@ -4,7 +4,7 @@
 // text search (ReDoS-safe plain includes), kind grouping/labels, saved-tips set math, and assistant input
 // validation. Saved tips are DEVICE-LOCAL bookmarks (no server endpoint yet — flagged); we keep tiny snapshots.
 import type { PillTone } from '@krishalaya/ui-native';
-import type { LearningResource, ResourceKind, CropCalendar, CropCalendarStage } from '@krishalaya/sdk-js';
+import type { LearningResource, ResourceKind, CropCalendar, CropCalendarStage } from '@krishalaya/sdk-js/mobile';
 
 /** The resource kinds we surface, in display order (a "category" is a kind — there's no topic-name endpoint). */
 export const RESOURCE_KINDS: ResourceKind[] = ['article', 'video', 'blog', 'post', 'audio'];

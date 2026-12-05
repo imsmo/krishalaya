@@ -24,7 +24,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useLocalSearchParams, useRouter, useFocusEffect } from 'expo-router';
-import type { WalletLedgerEntry } from '@krishalaya/sdk-js';
+import type { WalletLedgerEntry } from '@krishalaya/sdk-js/mobile';
 import { formatRelative } from '@krishalaya/i18n';
 import { EmptyState, SkeletonCard, MoneyText, color, font, space, radius, shadow } from '@krishalaya/ui-native';
 import { useTranslation } from '../../../core/i18n/useTranslation';
