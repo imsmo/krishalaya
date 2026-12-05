@@ -36,6 +36,8 @@ import { TenantIntegrationRepository } from '../../tenant-integrations/repositor
 import { IntegrationsActor, TenantIntegrationService } from '../../tenant-integrations/services/tenant-integration.service';
 import { ProviderVerifier } from '../../tenant-integrations/infra/provider-verifier';
 import { VerifyResult } from '../../tenant-integrations/domain/provider-rules';
+import { RoleCacheService } from '../../../core/rbac/role-cache.service';
+import { ApiKeyService } from '../services/api-key.service';
 
 const APP_URL = process.env.DATABASE_URL;
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL;
@@ -301,11 +303,11 @@ run('PC-56 TENANT-13c · tenant API keys & integrations (integration, real Postg
     const k = (await create(tokA2, A, { name: 'Owner test', scopes: ['orders.read'] })).body.data.key;
     expect((await api('get', '/v1/orders/console/list', { key: k })).status).toBe(200);
     await admin.query(`UPDATE user_tenant_roles SET is_active = false WHERE user_id = $1 AND tenant_id = $2`, [a2, A]);
-    await (app.get(require('../../../core/rbac/role-cache.service').RoleCacheService) as any).invalidate(a2, A);
+    await (app.get(RoleCacheService) as any).invalidate(a2, A);
     const r = await api('get', '/v1/orders/console/list', { key: k });
     expect(r.status).toBe(401); expect(r.body.error.code).toBe('KEY_OWNER_LOST_ACCESS');
     await admin.query(`UPDATE user_tenant_roles SET is_active = true WHERE user_id = $1 AND tenant_id = $2`, [a2, A]);
-    await (app.get(require('../../../core/rbac/role-cache.service').RoleCacheService) as any).invalidate(a2, A);
+    await (app.get(RoleCacheService) as any).invalidate(a2, A);
   });
 
   it('µs · five keys with ONE created_at page exactly once', async () => {
@@ -317,7 +319,7 @@ run('PC-56 TENANT-13c · tenant API keys & integrations (integration, real Postg
       }
       await c.query('COMMIT'); await c.query('BEGIN');
     });
-    const svc = app.get(require('../services/api-key.service').ApiKeyService) as any;
+    const svc = app.get(ApiKeyService) as any;
     const actor = { userId: a1, permissions: new Set(['api.manage']), ip: null, requestId: null };
     const seen: string[] = []; let cursor: string | undefined;
     for (let i = 0; i < 5; i++) {
@@ -332,7 +334,8 @@ run('PC-56 TENANT-13c · tenant API keys & integrations (integration, real Postg
 
   // ============================================================================================================= INTEGRATIONS
   describe('B · integrations', () => {
-    let svc: TenantIntegrationService; let vault: LocalSecretWriter; let puts = 0; let deletes: string[] = [];
+    let svc: TenantIntegrationService; let vault: LocalSecretWriter; let puts = 0;
+    const deletes: string[] = [];
     let outcome: VerifyResult = { ok: true, errorClass: null, detail: 'HTTP 200', httpStatus: 200, durationMs: 5 };
     const verifier: ProviderVerifier = { verify: jest.fn(async () => outcome) };
     const actor = (userId: string, perms: string[]): IntegrationsActor => ({ userId, permissions: new Set(perms), ip: '10.0.13.3', requestId: 'req-13c' });

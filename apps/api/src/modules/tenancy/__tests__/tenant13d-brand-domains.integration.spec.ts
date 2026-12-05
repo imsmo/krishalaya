@@ -478,14 +478,12 @@ run('PC-56 TENANT-13d · white-label branding and domains (integration, real Pos
     expect(seen).toBe('');
   });
 
-  let mkPrimary = '';
   it('DOMAINS · make primary only when verified, with a checker (maker refused by the trigger); the 301 waits for a certificate', async () => {
     const shop = await domainRow(A, 'shop.anandfpo.in');
     const e = await errOf(domains.propose(A, mgr(a1), key(), { kind: 'make_primary', domainId: shop.id, reason: WHY }, IP));
     expect(e.code).toBe('DOMAIN_NOT_VERIFIED');
     expect(await codeOf(domains.propose(A, mgr(a1), key(), { kind: 'make_primary', domainId: mandi.id, reason: 'short' }, IP))).toBe('DOMAIN_REASON_INVALID');
     const p = await domains.propose(A, mgr(a1), key(), { kind: 'make_primary', domainId: mandi.id, reason: WHY }, IP);
-    mkPrimary = p.id;
     expect(await codeOf(domains.confirm(A, mgr(a1), key(), p.id, IP))).toBe('CHECKER_IS_MAKER');
     const done = await domains.confirm(A, mgr(a2), key(), p.id, IP);
     expect(done).toMatchObject({ status: 'confirmed', kind: 'make_primary', domain: 'mandi.anandfpo.in' });

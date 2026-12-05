@@ -6,7 +6,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
 import { TxContext } from '../../../core/database/unit-of-work';
-import { Product, ProductProps } from '../domain/product.entity';
+import { Product } from '../domain/product.entity';
 import { ProductAttr } from '../dto/dto-attr';
 
 const COLS = `id, category_id, code, default_name, brand_id, default_unit, gst_rate_pct, hsn_code, is_perishable, shelf_life_days, tenant_id, is_active`;

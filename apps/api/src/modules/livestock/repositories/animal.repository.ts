@@ -3,7 +3,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
 import { TxContext } from '../../../core/database/unit-of-work';
-import { Animal, AnimalProps } from '../domain/animal.entity';
+import { Animal } from '../domain/animal.entity';
 import { AnimalStatus } from '../domain/animal.state';
 import { pgDateOrNull } from '../../../core/database/pg-date';
 // [PC-56 TENANT-6b-1] `date` columns are read through core/database/pg-date — node-pg hands back LOCAL midnight and

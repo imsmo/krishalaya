@@ -6,7 +6,7 @@
 //
 // THE FILES ARE UNSIGNED AND SAY SO (founder-physical key); the plane prints each file's sha256. Every producer READS only (the plane's
 // rule). A refused figure is never a column: the notes name it, with its sentence.
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
 import type { DatasetProducer, ProduceContext, ProduceOutcome } from '../../../core/exports-plane/dataset.registry';
 import { UiMessageRepository } from '../../../core/i18n/ui-message.repository';

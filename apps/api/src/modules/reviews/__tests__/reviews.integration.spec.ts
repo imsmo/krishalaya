@@ -50,8 +50,6 @@ run('reviews slice (integration, real Postgres + RLS + outbox relay)', () => {
   const stranger = randomUUID();
   const orderId = uuidv7();
   let reviewId = '';
-  const buyerActor = () => ({ userId: buyer, canModerate: false });
-  const sellerActor = () => ({ userId: seller, canModerate: false });
   const moderator = () => ({ userId: randomUUID(), canModerate: true });
 
   beforeAll(async () => {

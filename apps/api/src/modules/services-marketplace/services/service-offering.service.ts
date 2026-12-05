@@ -8,7 +8,7 @@ import { QUOTA_SERVICE, QuotaService } from '../../../core/quota/quota.service';
 import { METRICS, Metrics, timed } from '../../../core/observability/metrics';
 import { uuidv7 } from '../../../core/database/uuid.util';
 import { ServiceOffering } from '../domain/service-offering.entity';
-import { PricingModel, OfferingStatus, DomainEvent } from '../domain/services-marketplace.events';
+import { PricingModel, DomainEvent } from '../domain/services-marketplace.events';
 import { ServiceOfferingRepository } from '../repositories/service-offering.repository';
 import { CreateOfferingDto } from '../dto/create-service-offering.dto';
 import { UpdateOfferingDto } from '../dto/update-service-offering.dto';

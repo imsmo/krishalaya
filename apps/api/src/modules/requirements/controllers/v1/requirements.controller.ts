@@ -9,7 +9,7 @@
 //   • GET /requirements/:id/matches — the rule-based member-stock read (desk) (A6).
 //   • /requirements/:id/response-groups[/:gid[/lines[/:lid[/consent|/remove]]|/send|/withdraw]] — the pooled quote (A1).
 //   • close takes an optional reason (a moderator's is required); every write is audited with the request ip.
-import { Body, Controller, Get, Headers, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Headers, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthGuard } from '../../../../core/auth/auth.guard';
 import { PermissionsGuard, RequirePermissions } from '../../../../core/auth/permissions.guard';
@@ -88,6 +88,7 @@ export class RequirementsController {
 
   @Post(':id/response-groups')
   createGroup(@CurrentContext() ctx: RequestContext, @Req() r: Request, @Param('id') id: string, @ZodBody(CreateGroupSchema) _dto: Record<string, never>) {
+    void _dto; // kept: ZodBody validates the body (422 on a bad one); the handler reads nothing from it
     return this.groups.createDraft(ctx.tenantId, requirementActor(ctx), id, ipOf(r)).then((data) => ({ data }));
   }
 

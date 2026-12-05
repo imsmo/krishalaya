@@ -1,7 +1,7 @@
 // modules/support/controllers/v1/tickets.controller.ts · open + handle support tickets.
 // open/csat are the requester's own (open needs an Idempotency-Key); assign/respond/transition need
 // support.handle. Reads are owner-or-agent (404 for a stranger — no IDOR). `support` flag.
-import { Body, Controller, Get, Headers, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Headers, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../../../../core/auth/auth.guard';
 import { PermissionsGuard, RequirePermissions } from '../../../../core/auth/permissions.guard';
 import { FeatureFlag, FeatureFlagGuard } from '../../../../core/feature-flags/flags.guard';

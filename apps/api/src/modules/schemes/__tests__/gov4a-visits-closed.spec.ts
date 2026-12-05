@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 const touched: string[] = [];
-const trap = (name: string) => new Proxy({}, { get: (_t, k) => (typeof k === 'string' && k !== 'then' ? (..._a: unknown[]) => { touched.push(`${name}.${k}`); throw new Error(`touched ${name}.${k}`); } : undefined) });
+const trap = (name: string) => new Proxy({}, { get: (_t, k) => (typeof k === 'string' && k !== 'then' ? () => { touched.push(`${name}.${k}`); throw new Error(`touched ${name}.${k}`); } : undefined) });
 const officer = { userId: 'o1', canProcess: true };
 const member = { userId: 'm1', canProcess: false };
 const MESSAGE = 'Field visits are not scheduled or recorded on this platform.';

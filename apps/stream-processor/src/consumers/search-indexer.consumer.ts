@@ -2,7 +2,7 @@
 // in sync off the catalogue stream (the scale-out version of apps/api's in-process search-index handlers —
 // moving the projection off the write path). Idempotent: upsert/delete BY ID, so a redelivered event is a safe
 // no-op. NON-PII: only the card fields are indexed. Degrades to no-op when OpenSearch isn't configured.
-import type { ConsumerSpec, ConsumerContext } from '../messaging/consumer-runtime';
+import type { ConsumerSpec } from '../messaging/consumer-runtime';
 import type { OpenSearchWriter } from '../downstream/opensearch.writer';
 import { CONSUMER_SUBSCRIPTIONS } from '../topics';
 import type { StreamEvent } from '../envelope';
@@ -31,7 +31,7 @@ export function searchIndexerConsumer(writer: OpenSearchWriter): ConsumerSpec {
     concern: sub.concern,
     groupId: sub.groupId,
     topics: sub.topics,
-    async handle(ev: StreamEvent, _ctx: ConsumerContext): Promise<void> {
+    async handle(ev: StreamEvent): Promise<void> {
       if (!writer.enabled) return;                                   // degrade: replica-backed search in apps/api
       if (!ev.eventType.startsWith('listings.') && !ev.eventType.startsWith('products.') && !ev.eventType.startsWith('catalogue.')) return;
       if (REMOVE_EVENTS.has(ev.eventType)) { await writer.remove('listings', ev.aggregateId); return; }

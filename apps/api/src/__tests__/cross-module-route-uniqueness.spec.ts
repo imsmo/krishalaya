@@ -18,16 +18,19 @@ const NAME: Record<number, string> = {
   [RequestMethod.PATCH]: 'PATCH', [RequestMethod.ALL]: 'ALL', [RequestMethod.OPTIONS]: 'OPTIONS', [RequestMethod.HEAD]: 'HEAD',
 };
 
-function unwrap(entry: unknown): Function | undefined {
+/** A class (a Nest module or controller) — the constructor shape, not the catch-all `Function` type. */
+type ClassRef = abstract new (...args: any[]) => unknown;
+
+function unwrap(entry: unknown): ClassRef | undefined {
   if (!entry) return undefined;
-  if (typeof entry === 'function') return entry as Function;
-  const e = entry as { forwardRef?: () => unknown; module?: Function };
+  if (typeof entry === 'function') return entry as ClassRef;
+  const e = entry as { forwardRef?: () => unknown; module?: ClassRef };
   if (typeof e.forwardRef === 'function') return unwrap(e.forwardRef());
   if (typeof e.module === 'function') return e.module;
   return undefined;
 }
-function reachableFrom(root: Function): Set<Function> {
-  const seen = new Set<Function>();
+function reachableFrom(root: ClassRef): Set<ClassRef> {
+  const seen = new Set<ClassRef>();
   const stack: unknown[] = [root];
   while (stack.length) {
     const m = unwrap(stack.pop());
@@ -45,7 +48,7 @@ export function normalise(path: string): string {
 
 export interface RouteKey { key: string; label: string }
 /** Every handler of every controller, keyed on version + method + normalised path. */
-export function routeKeys(entries: Array<{ owner: string; controller: Function }>): RouteKey[] {
+export function routeKeys(entries: Array<{ owner: string; controller: ClassRef }>): RouteKey[] {
   const out: RouteKey[] = [];
   for (const { owner, controller } of entries) {
     const bases = asList(Reflect.getMetadata(PATH_METADATA, controller));
@@ -96,9 +99,9 @@ describe('F-3 · cross-module route uniqueness (every controller reachable from 
   it('no version + method + path is declared by two handlers anywhere in the app', () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { AppModule } = require('../app.module') as typeof import('../app.module');
-    const entries: Array<{ owner: string; controller: Function }> = [];
+    const entries: Array<{ owner: string; controller: ClassRef }> = [];
     for (const mod of reachableFrom(AppModule)) {
-      for (const c of (Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, mod) ?? []) as Function[]) entries.push({ owner: mod.name, controller: c });
+      for (const c of (Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, mod) ?? []) as ClassRef[]) entries.push({ owner: mod.name, controller: c });
     }
     const keys = routeKeys(entries);
     expect(keys.length).toBeGreaterThan(900);   // ~1,060 at 11b; a floor so an empty walk cannot pass

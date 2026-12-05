@@ -1,6 +1,7 @@
 // core/auth/__tests__/sms-provider.spec.ts
 // Proves the SMS adapters: MSG91 sends OUR code to the DLT OTP endpoint, throws on provider failure, and NEVER
 // logs the code; the port's sendOtp default delegates to send(); mobile normalisation is correct.
+import { Logger } from '@nestjs/common';
 import { Msg91SmsSender, toMsg91Mobile } from '../sms.msg91';
 import { TwilioSmsSender } from '../sms.twilio';
 import { SmsSender, SmsOtpContext } from '../otp.service';
@@ -47,7 +48,7 @@ describe('Msg91SmsSender.sendOtp', () => {
 
   it('NEVER logs the OTP code', async () => {
     const logged: string[] = [];
-    const sink = jest.spyOn(require('@nestjs/common').Logger.prototype, 'debug').mockImplementation((...a: unknown[]) => { logged.push(String(a[0])); });
+    const sink = jest.spyOn(Logger.prototype, 'debug').mockImplementation((...a: unknown[]) => { logged.push(String(a[0])); });
     global.fetch = (async () => ({ ok: true, status: 200, json: async () => ({ type: 'success' }) })) as any;
     await new Msg91SmsSender(cfg, resilience).sendOtp('+919812345678', ctx, 'rendered 482913 text');
     expect(logged.join(' ')).not.toContain('482913');

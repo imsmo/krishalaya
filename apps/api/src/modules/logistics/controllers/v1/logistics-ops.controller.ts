@@ -209,6 +209,7 @@ export class ColdChainIngestController {
   /** Signed per device (X-KV-Device · X-KV-Timestamp · X-KV-Nonce · X-KV-Signature over `${ts}.${nonce}.${raw body}`); kv_ingest only. */
   @Public() @RateLimit({ limit: 600, windowSec: 60, by: 'ip' }) @Post('readings')
   readings(@Req() req: Request & { rawBody?: Buffer }, @Body() body: unknown, @Query() _q: unknown) {
+    void _q; // kept: the route declares its query (Nest decorator contract); the handler reads nothing from it
     const raw = req.rawBody ? req.rawBody.toString('utf8') : JSON.stringify(body ?? {});
     return this.svc.ingest(req.headers as Record<string, string | string[] | undefined>, raw).then((data) => ({ data }));
   }

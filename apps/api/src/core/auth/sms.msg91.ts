@@ -75,7 +75,8 @@ export class Msg91SmsSender extends SmsSender {
   }
 
   /** Generic free-text SMS is not DLT-permissible — OTP is the only SMS path. Fail loudly if misused. */
-  async send(phone: string, _message: string): Promise<void> {
+  send(phone: string, message: string): Promise<void>; // the SmsSender contract; raw text is refused whatever is passed
+  async send(): Promise<void> {
     throw new Error('Msg91SmsSender: raw-text SMS is not DLT-permitted; use sendOtp (templated)');
   }
 

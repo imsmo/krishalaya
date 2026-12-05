@@ -26,6 +26,7 @@ export class TwinAccessController {
   /** "Ask your account desk" — one idempotent row per tenant; never a repeated nag (F-15). Keyed; the first ask is audited. */
   @Post('access-request')
   request(@CurrentContext() ctx: RequestContext, @Req() req: Request, @Headers('idempotency-key') key: string, @ZodBody(EmptySchema) _dto: Record<string, never>) {
+    void _dto; // kept: ZodBody validates the body (422 on a bad one); the handler reads nothing from it
     if (!key) throw new BadRequestError('Idempotency-Key header required');
     return this.svc.request(ctx.tenantId, { userId: ctx.userId, permissions: ctx.permissions, ip: req.ip || null, requestId: ctx.requestId || null }, key).then((data) => ({ data }));
   }

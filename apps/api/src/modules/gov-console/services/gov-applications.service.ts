@@ -33,8 +33,9 @@ import { govRefused, namedGovRefusal } from '../domain/gov-console.errors';
 import { GovSession } from '../guards/gov-session.guard';
 import { govActorRole } from './gov-members.service';
 import { GovOverview, shapeOverview } from '../domain/gov-overview';
+import { omit } from '../../../shared/utils/omit';
 
-const strip = <T extends { cursorTs: string }>(r: T): Omit<T, 'cursorTs'> => { const { cursorTs: _c, ...rest } = r; return rest; };
+const strip = <T extends { cursorTs: string }>(r: T): Omit<T, 'cursorTs'> => omit(r, 'cursorTs');
 const who = (s: GovSession) => ({ actorUserId: s.userId, actorRole: govActorRole(s), authorityId: s.authorityId, requestId: s.requestId });
 const EVENT_OF: Record<GovAct, string> = {
   verify: SchemesEventType.ApplicationVerifying, clarify: SchemesEventType.ApplicationClarification,

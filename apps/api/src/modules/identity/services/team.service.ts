@@ -36,6 +36,7 @@ import {
 import { namedSwcRefusal, swcRefused } from '../domain/swc.errors';
 import { refusePlatformDeskRole, tenantSeatableStaffRoles } from '../domain/support-desk';
 import { AuthService, AuthTokens, DeviceInput } from './auth.service';
+import { omit } from '../../../shared/utils/omit';
 
 export interface TeamActor { userId: string; permissions: ReadonlySet<string>; ip: string | null; requestId: string | null }
 const canManage = (a: TeamActor) => a.permissions.has('user.approve') || a.permissions.has('*');
@@ -80,7 +81,7 @@ export class TeamService {
     const last = staff[staff.length - 1];
     return {
       seats: seatState(used, plan),
-      staff: staff.map(({ cursorTs: _c, ...s }) => s),
+      staff: staff.map((s) => omit(s, 'cursorTs')),
       nextCursor: staff.length === q.limit && last ? encodeKeyset(last.cursorTs, last.userId) : null,
       pairs, pairsOver: everyone.length,
       // PC-56 FOLLOW-2a: the platform's support desk (support_agent) is never offered as a tenant staff role (0262).

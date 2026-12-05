@@ -40,7 +40,7 @@ export interface AcmePort {
 }
 /** The only implementation in this wave: issuance is not built, and it says so — it never claims a certificate. */
 export class NotConfiguredAcme implements AcmePort {
-  async requestCertificate(_domain: string): Promise<AcmeResult> {
+  async requestCertificate(): Promise<AcmeResult> {
     return { issued: false, reason: 'not_built', note: TLS_NOT_BUILT_NOTE };
   }
 }

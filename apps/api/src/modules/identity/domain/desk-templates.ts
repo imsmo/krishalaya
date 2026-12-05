@@ -38,7 +38,6 @@ export interface DeskTemplate {
 }
 
 const mapped = (code: string, noteKey?: string): CanonVerdict => ({ kind: 'mapped', code, ...(noteKey ? { noteKey } : {}) });
-const noRoute: CanonVerdict = { kind: 'refused', reasonKey: 'no_route' };
 const rides = (ridesOn: string): CanonVerdict => ({ kind: 'refused', reasonKey: 'rides_other', ridesOn });
 
 export const DESK_TEMPLATES: readonly DeskTemplate[] = Object.freeze([

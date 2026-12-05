@@ -9,7 +9,7 @@
 // Runs on a privileged connection (kv_relay, BYPASSRLS — see migration 0018) so it can see every
 // tenant's pending events; the request tier (kv_app) is RLS-scoped and never relays.
 import { Injectable } from '@nestjs/common';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import { Metrics } from '../observability/metrics';
 import { TxContext } from '../database/unit-of-work';
 import { OutboxEvent, OutboxHandler } from './event-envelope';

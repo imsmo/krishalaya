@@ -6,7 +6,6 @@
 //      the seller's settleable gross — the seller never pockets delivery/platform fees — and the
 //      whole transaction stays ZERO-SUM.
 // Schema/seeds (incl. rules/0204 charge_definitions) come from the REAL db/migrations + db/seeds.
-import { OrderRepository } from '../../orders/repositories/order.repository';
 import { composeOrderSettlement } from '../services/order-settlement.service';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
@@ -26,9 +25,6 @@ import { TxContext } from '../../../core/database/unit-of-work';
 
 import { ChargeDefinitionRepository } from '../repositories/charge-definition.repository';
 import { ChargePricingService } from '../services/charge-pricing.service';
-import { CommissionRuleRepository } from '../repositories/commission-rule.repository';
-import { TaxRuleRepository } from '../repositories/tax-rule.repository';
-import { SettlementPricingService } from '../services/settlement-pricing.service';
 import { SettlementLineRepository } from '../repositories/settlement-line.repository';
 import { OrderCompletedHandler } from '../events/handlers/order-completed.handler';
 import { CouponMoneyService } from '../../promotions/services/coupon-money.service';
@@ -68,7 +64,6 @@ run('buyer charges + settlement routing (integration, real Postgres)', () => {
     const replica = new PgReadReplicaProvider(pools, shards);
     wallet = new InProcessWalletClient(new LedgerRepository());
     charges = new ChargePricingService(new ChargeDefinitionRepository(replica as any));
-    const pricing = new SettlementPricingService(new CommissionRuleRepository(replica as any), new TaxRuleRepository(replica as any), new OrderRepository(replica as never));
     handler = new OrderCompletedHandler(composeOrderSettlement({ wallet: wallet, flags: new FlagsService(pools, new InMemoryCacheService()), replica, lines: new SettlementLineRepository(), couponMoney: new CouponMoneyService(wallet, new CouponRedemptionRepository(replica as any)), uow: uow }));
   }, 30000);
 

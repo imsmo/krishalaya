@@ -28,7 +28,8 @@ export class OrderConfirmedInvoiceHandler implements OutboxHandler {
   readonly eventType = 'orders.order_confirmed';
   constructor(private readonly invoices: TradeInvoiceService, @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork) {}
 
-  async handle(event: OutboxEvent, _relayTx: TxContext): Promise<void> {
+  handle(event: OutboxEvent, relayTx: TxContext): Promise<void>; // the OutboxHandler contract (callers pass the relay tx); this handler does not use it
+  async handle(event: OutboxEvent): Promise<void> {
     const tenantId = event.tenantId;
     const p = event.payload as Record<string, unknown>;
     const orderId = (p.orderId as string | undefined) ?? event.aggregateId;

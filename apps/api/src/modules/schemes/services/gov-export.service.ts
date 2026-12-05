@@ -15,7 +15,10 @@ export interface GovActor { userId: string; canProcess: boolean }
 export class GovExportService {
   constructor(@Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork, private readonly audit: AuditWriter, private readonly dbt: DbtTransferRepository) {}
 
-  async monitor(_tenantId: string, _a: GovActor): Promise<never> { throw new DbtIsNotRecordedHereError('monitor'); }
-  async recent(_tenantId: string, _a: GovActor, _schemeId?: string, _limit = 100): Promise<never> { throw new DbtIsNotRecordedHereError('recent'); }
-  async export(_tenantId: string, _a: GovActor, _ip: string | null, _dto: unknown): Promise<never> { throw new DbtIsNotRecordedHereError('export'); }
+  monitor(tenantId: string, a: GovActor): Promise<never>;
+  async monitor(): Promise<never> { throw new DbtIsNotRecordedHereError('monitor'); }
+  recent(tenantId: string, a: GovActor, schemeId?: string, limit?: number): Promise<never>;
+  async recent(): Promise<never> { throw new DbtIsNotRecordedHereError('recent'); }
+  export(tenantId: string, a: GovActor, ip: string | null, dto: unknown): Promise<never>;
+  async export(): Promise<never> { throw new DbtIsNotRecordedHereError('export'); }
 }

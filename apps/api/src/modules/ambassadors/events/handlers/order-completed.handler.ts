@@ -40,7 +40,8 @@ export class OrderCompletedHandler implements OutboxHandler {
     private readonly profiles: AmbassadorProfileRepository,
     private readonly earnings: AmbassadorEarningService,
   ) {}
-  async handle(event: OutboxEvent, _relayTx: TxContext): Promise<void> {
+  handle(event: OutboxEvent, relayTx: TxContext): Promise<void>; // the OutboxHandler contract (callers pass the relay tx); this handler does not use it
+  async handle(event: OutboxEvent): Promise<void> {
     const tenantId = event.tenantId;
     const sellerUserId = event.payload.sellerUserId as string | undefined;
     if (!tenantId || !sellerUserId || !event.aggregateId) return;   // malformed event — fail closed

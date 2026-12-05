@@ -41,18 +41,21 @@ function listModuleFiles(dir: string): string[] {
   return out;
 }
 
+/** A class (a Nest module or controller) — the constructor shape, not the catch-all `Function` type. */
+type ClassRef = abstract new (...args: any[]) => unknown;
+
 /** Resolve one entry of an `imports` array (class, forwardRef, or dynamic module) to its module class. */
-function unwrap(entry: unknown): Function | undefined {
+function unwrap(entry: unknown): ClassRef | undefined {
   if (!entry) return undefined;
-  if (typeof entry === 'function') return entry as Function;
-  const e = entry as { forwardRef?: () => unknown; module?: Function };
+  if (typeof entry === 'function') return entry as ClassRef;
+  const e = entry as { forwardRef?: () => unknown; module?: ClassRef };
   if (typeof e.forwardRef === 'function') return unwrap(e.forwardRef());
   if (typeof e.module === 'function') return e.module;
   return undefined;
 }
 
-function reachableFrom(root: Function): Set<Function> {
-  const seen = new Set<Function>();
+function reachableFrom(root: ClassRef): Set<ClassRef> {
+  const seen = new Set<ClassRef>();
   const stack: unknown[] = [root];
   while (stack.length) {
     const m = unwrap(stack.pop());
@@ -107,7 +110,7 @@ describe('AppModule — the boot gate (HOTFIX-1)', () => {
       const exported = require(file) as Record<string, unknown>;
       const moduleKeys: unknown[] = Object.values(MODULE_METADATA);
       const classes = Object.values(exported).filter(
-        (v): v is Function => typeof v === 'function' && Reflect.getMetadataKeys(v).some((k) => moduleKeys.includes(k)),
+        (v): v is ClassRef => typeof v === 'function' && Reflect.getMetadataKeys(v).some((k) => moduleKeys.includes(k)),
       );
       if (classes.length === 0) { orphans.push(`${rel} (exports no @Module class)`); continue; }
       for (const c of classes) {

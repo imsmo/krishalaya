@@ -1,7 +1,7 @@
 // modules/schemes/repositories/scheme-desk.repository.ts · PC-56 TENANT-SW-b · D — the SQL behind the tenant schemes desk (W202 / W203) and
 // the eligibility sweep (0198 scheme_eligibility_sweeps + rows). tenant_id in EVERY query of a tenant table (Law 1) + RLS. The scheme
 // registry (`schemes`) is global and READ-ONLY here — kv_app holds SELECT only since 0198 (F-8).
-import { pgDate, pgDateOrNull } from '../../../core/database/pg-date';
+import { pgDate } from '../../../core/database/pg-date';
 import { Inject, Injectable } from '@nestjs/common';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
 import { TxContext } from '../../../core/database/unit-of-work';

@@ -29,7 +29,8 @@ export class Loan {
   pullEvents(): DomainEvent[] { const e = [...this.events]; this.events.length = 0; return e; }
 
   /** Apply a repayment to the principal outstanding. Closes the loan when it reaches zero. */
-  repay(amountMinor: bigint, now: Date): void {
+  repay(amountMinor: bigint, now: Date): void;
+  repay(amountMinor: bigint): void {
     if (amountMinor <= 0n) throw new InvalidLoanError('repayment must be greater than zero');
     if (this.props.status !== 'active' && this.props.status !== 'overdue') throw new InvalidLoanError(`loan is not servicing (status: ${this.props.status})`);
     if (amountMinor > this.props.outstandingMinor) throw new OverRepaymentError(this.props.outstandingMinor);

@@ -4,7 +4,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
 import { TxContext } from '../../../core/database/unit-of-work';
-import { WorkerProfile, WorkerProfileProps } from '../domain/worker-profile.entity';
+import { WorkerProfile } from '../domain/worker-profile.entity';
 
 const COLS = `id, user_id, tenant_id, onboarded_by, age_verified_18, village_region_id, travel_km, stay_away_ok,
   min_wage_expectation_minor, auto_accept_above_minor, has_smartphone, emergency_contact_name, emergency_contact_phone,

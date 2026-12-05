@@ -37,7 +37,8 @@ export class PartnerMemberInvitedHandler implements OutboxHandler {
     private readonly kek: Buffer,
   ) {}
 
-  async handle(event: OutboxEvent, _relayTx: TxContext): Promise<void> {
+  handle(event: OutboxEvent, relayTx: TxContext): Promise<void>; // the OutboxHandler contract (callers pass the relay tx); this handler does not use it
+  async handle(event: OutboxEvent): Promise<void> {
     const inviteId = typeof event.payload.inviteId === 'string' ? event.payload.inviteId : null;
     const partnerId = typeof event.payload.partnerId === 'string' && UUID.test(event.payload.partnerId) ? event.payload.partnerId : null;
     if (!inviteId || !partnerId) return;   // malformed — fail closed, never invent a recipient

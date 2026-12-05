@@ -44,6 +44,7 @@ import {
 import { TenantSettingsRepository } from '../repositories/tenant-settings.repository';
 import { ProposalRow, SettingGovernanceRepository } from '../repositories/setting-governance.repository';
 import { TenantActor } from '../policies/tenancy.policies';
+import { omit } from '../../../shared/utils/omit';
 
 export const SETTING_EFFECTIVE_EVENT = 'tenancy.setting_effective';
 export const SETTING_CHANGED_EVENT = 'tenancy.tenant_setting_changed';
@@ -165,7 +166,7 @@ export class TenantSettingsService {
     this.assertManager(actor);
     const rows = await this.repo.listHistory(tenantId, { key: q.key, cursor: decodeKeyset(q.cursor, UUID_RE), limit: q.limit });
     const last = rows[rows.length - 1];
-    return { items: rows.map(({ cursorTs, ...h }) => h), nextCursor: rows.length === q.limit && last ? encodeKeyset(last.cursorTs, last.id) : null };
+    return { items: rows.map((h) => omit(h, 'cursorTs')), nextCursor: rows.length === q.limit && last ? encodeKeyset(last.cursorTs, last.id) : null };
   }
 
   /* ================================================================================================================== */

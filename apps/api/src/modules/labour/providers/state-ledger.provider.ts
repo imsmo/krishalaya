@@ -30,7 +30,8 @@ export interface StateLedgerProvider {
 
 export class NoopStateLedgerProvider implements StateLedgerProvider {
   readonly name = 'noop';
-  async fetchCardStatus(_jobCardNos: string[]): Promise<StateLedgerSyncResult> {
+  fetchCardStatus(jobCardNos: string[]): Promise<StateLedgerSyncResult>; // the provider contract; the null provider answers the same for any cards
+  async fetchCardStatus(): Promise<StateLedgerSyncResult> {
     return {
       providerAvailable: false,
       note: 'NREGASoft state-ledger sync is pending (state department onboarding). The day counts shown here are '

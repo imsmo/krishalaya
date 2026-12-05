@@ -245,7 +245,7 @@ describe('PartnerBookService · page contract', () => {
     expect(full.limit).toBe(2);
     expect(full.nextCursor).toBe('id-1');       // last row's uuid v7 id → the next page starts after it
 
-    repo.loans = jest.fn(async (_p: string, _q: any) => rows(1));
+    repo.loans = jest.fn<Promise<{ id: string }[]>, [p: string, q: any]>(async () => rows(1));
     const partial = await svc.loans('p-1', { limit: '2' });
     expect(partial.nextCursor).toBeNull();      // short page ⇒ end of book, no cursor to chase
   });

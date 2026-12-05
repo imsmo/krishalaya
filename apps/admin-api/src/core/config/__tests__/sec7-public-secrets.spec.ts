@@ -7,7 +7,6 @@ import { AdminConfig } from '../admin-config';
 const PUBLISHED = 'Zx9Qw7Vb3Nm2Kp5Lr8Td1Gh4Js6Fd0Ay2Bc7Xe';
 const PUBLISHED_DB_PASSWORD = 'Str0ng-Db-Passw0rd-9x';
 const fresh = () => randomBytes(32).toString('hex');
-const SEC7 = /uses a value that was committed to the public repository/;
 const errorOf = (fn: () => unknown): string => { try { fn(); return ''; } catch (e) { return (e as Error).message; } };
 
 describe('admin-api · SEC-7', () => {

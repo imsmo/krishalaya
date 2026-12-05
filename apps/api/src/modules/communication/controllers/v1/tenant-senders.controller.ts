@@ -35,6 +35,7 @@ export class TenantSendersController {
 
   @Post(':id/refresh')
   refresh(@CurrentContext() ctx: RequestContext, @Req() r: Request, @Param('id', ParseUUIDPipe) id: string, @Body() _b: unknown) {
+    void _b; // kept: the route declares a body (Nest decorator contract); the handler reads nothing from it
     return this.svc.refresh(ctx.tenantId, id, { userId: ctx.userId, ip: clientIpOf(r) || null }).then((data) => ({ data }));
   }
 }

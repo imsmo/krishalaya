@@ -28,7 +28,7 @@ import { makeTenant, makeUser, ensureUnitCurrency, makePlan, activateSubscriptio
 import { OutboxDispatcher, OutboxHandlerRegistry, RelayOutcome } from '../../../core/outbox/outbox.dispatcher';
 import { UNIT_OF_WORK, UnitOfWork } from '../../../core/database/unit-of-work';
 import { WALLET_SERVICE, WalletPort } from '../../../core/wallet/wallet.port';
-import { platform, PlatformAccount, userCashInHand } from '../../../core/wallet/account-codes';
+import { userCashInHand } from '../../../core/wallet/account-codes';
 import { uuidv7 } from '../../../core/database/uuid.util';
 import { CommissionRuleService } from '../services/commission-rule.service';
 import { CreateCommissionRuleSchema } from '../dto/create-commission-rule.dto';

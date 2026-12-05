@@ -21,9 +21,10 @@ import { PartnerConsoleRepository } from '../repositories/partner-console.reposi
 import { clampPartnerLimit } from '../domain/partner-console.rules';
 import { partnerRefused } from '../domain/partner-console.errors';
 import { PartnerSession } from '../guards/partner-session.guard';
+import { omit } from '../../../shared/utils/omit';
 
 const actorRole = (s: PartnerSession) => `partner:${s.partnerId}:${[...s.roles].sort().join('+') || 'no_role'}`.slice(0, 200);
-const strip = <T extends { cursorTs: string }>(r: T): Omit<T, 'cursorTs'> => { const { cursorTs: _c, ...rest } = r; return rest; };
+const strip = <T extends { cursorTs: string }>(r: T): Omit<T, 'cursorTs'> => omit(r, 'cursorTs');
 
 @Injectable()
 export class PartnerApplicationsService {

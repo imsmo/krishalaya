@@ -12,7 +12,6 @@
 // Tenant A's 10% rule is a HISTORICAL fixture — a rule two administrators confirmed long ago — written with triggers bypassed
 // (session_replication_role = replica, superuser): 0196 lets a tenant rule be written today only through a confirmed proposal that
 // starts ≥ 7 days out, which is proven in tenant-swa-commission-zones-cod-pod.integration.spec.ts.
-import { OrderRepository } from '../../orders/repositories/order.repository';
 import { composeOrderSettlement } from '../services/order-settlement.service';
 import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
@@ -29,9 +28,6 @@ import { InProcessWalletClient } from '../../../core/wallet/wallet.client.inproc
 import { FlagsService } from '../../../core/feature-flags/flags.service';
 import { platform, PlatformAccount } from '../../../core/wallet/account-codes';
 
-import { CommissionRuleRepository } from '../repositories/commission-rule.repository';
-import { TaxRuleRepository } from '../repositories/tax-rule.repository';
-import { SettlementPricingService } from '../services/settlement-pricing.service';
 import { SettlementLineRepository } from '../repositories/settlement-line.repository';
 import { OrderCompletedHandler } from '../events/handlers/order-completed.handler';
 import { CouponMoneyService } from '../../promotions/services/coupon-money.service';
@@ -95,7 +91,6 @@ run('commission/tax settlement (integration, real Postgres + RLS)', () => {
     const replica = new PgReadReplicaProvider(pools, shards);
     wallet = new InProcessWalletClient(new LedgerRepository());
     const flags = new FlagsService(pools, new InMemoryCacheService());
-    const pricing = new SettlementPricingService(new CommissionRuleRepository(replica as any), new TaxRuleRepository(replica as any), new OrderRepository(replica as never));
     handler = new OrderCompletedHandler(composeOrderSettlement({ wallet: wallet, flags: flags, replica, lines: new SettlementLineRepository(), couponMoney: new CouponMoneyService(wallet, new CouponRedemptionRepository(replica as any)), uow: uow }));
   }, 30000);
 

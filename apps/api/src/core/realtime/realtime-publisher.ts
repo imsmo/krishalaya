@@ -15,5 +15,5 @@ export const REALTIME_PUBLISHER = Symbol('REALTIME_PUBLISHER');
 /** Default when no REDIS_URL is configured (dev/test/single-pod-no-realtime). A no-op — the platform
  *  works fine without live fan-out; clients fall back to polling. */
 export class NoopRealtimePublisher implements RealtimePublisher {
-  async publish(_message: RealtimeMessage): Promise<void> { /* intentionally nothing */ }
+  async publish(): Promise<void> { /* intentionally nothing */ }
 }

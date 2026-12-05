@@ -54,12 +54,12 @@ function handlerFiles(dir: string): string[] {
   }
   return out;
 }
-function identityIndex(): Map<Function, string> {
-  const idx = new Map<Function, string>();
+function identityIndex(): Map<object, string> {
+  const idx = new Map<object, string>();
   for (const f of [...handlerFiles(path.join(SRC, 'modules')), ...handlerFiles(path.join(SRC, 'core'))]) {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const mod = require(f) as Record<string, unknown>;
-    for (const [name, v] of Object.entries(mod)) if (typeof v === 'function') idx.set(v as Function, `${path.relative(SRC, f).replace(/\.ts$/, '')}#${name}`);
+    for (const [name, v] of Object.entries(mod)) if (typeof v === 'function') idx.set(v, `${path.relative(SRC, f).replace(/\.ts$/, '')}#${name}`);
   }
   return idx;
 }

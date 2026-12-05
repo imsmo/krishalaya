@@ -5,6 +5,8 @@ import { AiReviewService } from '../services/ai-review.service';
 import { AiGovernancePublisher } from '../events/ai-governance.publisher';
 import { AiReview } from '../domain/ai-review.entity';
 import { ReviewNotFoundError, ReviewAlreadyClaimedError, AiForbiddenError } from '../domain/ai-governance.errors';
+import { ReviewQueueController } from '../controllers/v1/review-queue.controller';
+import { BadRequestError } from '../../../shared/errors/app-error';
 
 function review(status: 'pending' | 'in_review' = 'pending', inferenceId: string | null = '50') {
   return AiReview.rehydrate({ id: 'r1', tenantId: 't1', inferenceId, inferenceCreatedAt: new Date('2026-06-01T00:00:00Z'),
@@ -73,8 +75,6 @@ describe('resolve', () => {
 
 // PC-56 FOLLOW-1d (D-3, Law 3): the route REQUIRES the key — refused by name before the service is reached — and passes it through.
 describe('ReviewQueueController.resolve (Idempotency-Key)', () => {
-  const { ReviewQueueController } = require('../controllers/v1/review-queue.controller');
-  const { BadRequestError } = require('../../../shared/errors/app-error');
   const ctx = { tenantId: 't1', userId: 'ops1', permissions: new Set(['ai.review']) } as any;
   it('no key → 400 by name, the service is never called', () => {
     const svc = { resolve: jest.fn() };
@@ -83,7 +83,7 @@ describe('ReviewQueueController.resolve (Idempotency-Key)', () => {
     expect(svc.resolve).not.toHaveBeenCalled();
   });
   it('a key is passed to the service', async () => {
-    const svc = { resolve: jest.fn(async (..._a: unknown[]) => ({ id: 'r1' })) };
+    const svc = { resolve: jest.fn<Promise<{ id: string }>, unknown[]>(async () => ({ id: 'r1' })) };
     const c = new ReviewQueueController(svc as any);
     await expect(c.resolve(ctx, 'r1', 'key-abc', { decision: 'accepted', note: 'x'.repeat(20) })).resolves.toEqual({ data: { id: 'r1' } });
     expect((svc.resolve.mock.calls[0] as unknown[])[4]).toBe('key-abc');

@@ -24,7 +24,8 @@ export class RealtimeFanoutHandler implements OutboxHandler {
     private readonly flags: FlagsService,
   ) {}
 
-  async handle(event: OutboxEvent, _tx: TxContext): Promise<void> {
+  handle(event: OutboxEvent, relayTx: TxContext): Promise<void>; // the OutboxHandler contract (callers pass the relay tx); this handler does not use it
+  async handle(event: OutboxEvent): Promise<void> {
     try {
       if (!(await this.flags.isEnabled('realtime_fanout', { tenantId: event.tenantId ?? undefined }))) return;  // kill-switch
       const messages = projectEvent({

@@ -6,7 +6,6 @@ import { WarehouseRepository } from '../repositories/warehouse.repository';
 import { StorageBookingRepository } from '../repositories/storage-booking.repository';
 import { AssayReportRepository } from '../repositories/assay-report.repository';
 import { NwrReceiptRepository } from '../repositories/nwr-receipt.repository';
-import { Warehouse } from '../domain/warehouse.entity';
 import { StorageBooking } from '../domain/storage-booking.entity';
 
 function fakeReplica() { const exec = { query: jest.fn().mockResolvedValue({ rows: [], rowCount: 0 }) }; return { provider: { forTenant: () => exec } as any, exec }; }

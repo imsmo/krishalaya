@@ -36,7 +36,10 @@ export class PodController {
     return this.pod.board(ctx.tenantId, this.actor(ctx), q).then((res) => ({ data: { enabled: res.enabled, tiles: res.tiles, items: res.items, weighbridge: res.weighbridge }, meta: { nextCursor: res.nextCursor } }));
   }
   @Post('take-next') @RequirePermissions(ShipmentPermissions.Manage)
-  takeNext(@CurrentContext() ctx: RequestContext, @Body() _b: unknown) { return this.pod.takeNext(ctx.tenantId, this.actor(ctx)).then((data) => ({ data })); }
+  takeNext(@CurrentContext() ctx: RequestContext, @Body() _b: unknown) {
+    void _b; // kept: the route declares a body (Nest decorator contract); the handler reads nothing from it
+    return this.pod.takeNext(ctx.tenantId, this.actor(ctx)).then((data) => ({ data }));
+  }
   @Get(':id') @RequirePermissions(ShipmentPermissions.Manage)
   get(@CurrentContext() ctx: RequestContext, @Param('id') id: string) { return this.pod.get(ctx.tenantId, this.actor(ctx), id).then((data) => ({ data })); }
   @Post(':id/flag') @RequirePermissions(ShipmentPermissions.Manage)
@@ -54,6 +57,7 @@ export class PodController {
   /** The second person: confirms the rejection → a qty_mismatch dispute with the POD evidence. */
   @Post(':id/reject/confirm') @RequirePermissions(ShipmentPermissions.Manage)
   confirmReject(@CurrentContext() ctx: RequestContext, @Req() r: Request, @Headers('idempotency-key') key: string, @Param('id') id: string, @Body() _b: unknown) {
+    void _b; // kept: the route declares a body (Nest decorator contract); the handler reads nothing from it
     return this.pod.confirmReject(ctx.tenantId, this.actor(ctx), reqKey(key), id, ipOf(r)).then((data) => ({ data }));
   }
 }

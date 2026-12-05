@@ -5,5 +5,5 @@ import { ReverseGeocodeProvider } from './reverse-geocode.port';
 
 export class NoopReverseGeocodeProvider implements ReverseGeocodeProvider {
   readonly providerCode = 'none';
-  async reverse(_lat: number, _lng: number): Promise<string | null> { return null; }
+  async reverse(): Promise<string | null> { return null; }
 }

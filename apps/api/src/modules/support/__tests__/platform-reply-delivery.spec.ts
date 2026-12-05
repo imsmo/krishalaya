@@ -57,7 +57,7 @@ function makePool(opts: { queued?: Row[]; claims?: Array<Row | undefined>; failF
   };
 
   const pool = {
-    query: jest.fn(async (sql: string, _params?: any[]) => {
+    query: jest.fn<Promise<{ rows: unknown[]; rowCount: number }>, [sql: string, params?: any[]]>(async (sql) => {
       const s = String(sql).replace(/\s+/g, ' ');
       if (s.includes("status = 'queued'")) { trace.push('scan'); return { rows: opts.queued ?? [{ id: 'rep-1' }], rowCount: 1 }; }
       throw new Error(`unexpected pool query: ${s.slice(0, 80)}`);
@@ -69,7 +69,7 @@ function makePool(opts: { queued?: Row[]; claims?: Array<Row | undefined>; failF
 
 const metrics = () => ({ inc: jest.fn(), observe: jest.fn(), gauge: jest.fn() });
 function makeJob(opts: { failFanout?: Error } = {}) {
-  const fanout = jest.fn(async (_tx: any, _input: any) => {
+  const fanout = jest.fn<Promise<void>, [tx: any, input: any]>(async () => {
     if (opts.failFanout) throw opts.failFanout;
   });
   const m = metrics();

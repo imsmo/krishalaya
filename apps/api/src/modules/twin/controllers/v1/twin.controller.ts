@@ -80,6 +80,7 @@ export class TwinController {
   /** W2805 / W2806 — THE RUN: recorded, audited, and refused 409 TWIN_NO_MODEL_REGISTERED (the gate, by name). */
   @Post('scenarios/:id/run')
   run(@CurrentContext() ctx: RequestContext, @Req() req: Request, @Headers('idempotency-key') key: string, @Param('id') id: string, @ZodBody(EmptySchema) _dto: Record<string, never>) {
+    void _dto; // kept: ZodBody validates the body (422 on a bad one); the handler reads nothing from it
     return this.svc.run(ctx.tenantId, this.actor(ctx, req), idOf(id), needKey(key));
   }
   /** Archive with a reason (keyed; audited; final). */

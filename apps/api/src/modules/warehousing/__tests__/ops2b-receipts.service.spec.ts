@@ -29,7 +29,7 @@ const receipt = () => NwrReceipt.rehydrate({ id: 'n1', tenantId: 't1', storageBo
 /** Every collaborator records its call in ONE ordered list (the spy). */
 function nwrHarness(wh: Warehouse | null = warehouse()) {
   const calls: string[] = [];
-  const rec = (name: string, out?: () => unknown) => jest.fn(async (..._a: any[]) => { calls.push(name); return out ? out() : undefined; });
+  const rec = (name: string, out?: () => unknown) => jest.fn<Promise<unknown>, any[]>(async () => { calls.push(name); return out ? out() : undefined; });
   const tx = { query: rec('tx.query', () => ({ rows: [], rowCount: 0 })) };
   const uow = { run: jest.fn(async (_t: string, fn: any) => { calls.push('uow.run'); return fn(tx); }) };
   const store = new Map<string, unknown>();
@@ -127,7 +127,7 @@ describe('PC-56 OPS-2b · B1 — cancel: the named operator, a key, a reason, on
 
 function assayHarness(status: 'confirmed' | 'stored' = 'stored', wh: Warehouse | null = warehouse()) {
   const calls: string[] = [];
-  const rec = (name: string, out?: () => unknown) => jest.fn(async (..._a: any[]) => { calls.push(name); return out ? out() : undefined; });
+  const rec = (name: string, out?: () => unknown) => jest.fn<Promise<unknown>, any[]>(async () => { calls.push(name); return out ? out() : undefined; });
   const tx = { query: rec('tx.query', () => ({ rows: [], rowCount: 0 })) };
   const uow = { run: jest.fn(async (_t: string, fn: any) => { calls.push('uow.run'); return fn(tx); }) };
   const outbox = { write: rec('outbox.write') }; const audit = { write: rec('audit.write') };

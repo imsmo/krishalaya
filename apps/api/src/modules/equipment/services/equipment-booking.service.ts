@@ -41,11 +41,11 @@ import { IDEMPOTENCY_SERVICE, IdempotencyService } from '../../../core/idempoten
 import { METRICS, Metrics, timed } from '../../../core/observability/metrics';
 import { AuditWriter } from '../../../core/audit/audit.writer';
 import { AppConfig } from '../../../core/config/app-config';
-import { WALLET_SERVICE, WalletPort, LedgerLeg } from '../../../core/wallet/wallet.port';
+import { WALLET_SERVICE, WalletPort } from '../../../core/wallet/wallet.port';
 import { userMain, platform, PlatformAccount } from '../../../core/wallet/account-codes';
 import { uuidv7 } from '../../../core/database/uuid.util';
 import { EquipmentBooking } from '../domain/equipment-booking.entity';
-import { RateBasis, DomainEvent, EquipmentEventType } from '../domain/equipment.events';
+import { RateBasis, DomainEvent } from '../domain/equipment.events';
 import { EquipmentBookingRepository } from '../repositories/equipment-booking.repository';
 import { EquipmentAssetRepository } from '../repositories/equipment-asset.repository';
 import { EquipmentRateRepository } from '../repositories/equipment-rate.repository';

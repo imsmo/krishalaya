@@ -13,6 +13,7 @@ import {
   SUPPORT_EXPORT_REPORTS, isSupportExportReport, supportExportColumns, containsVerbatim,
   supportExportFileName, NOT_EXPORTABLE, csvCell, toCsv,
 } from '../domain/support-export';
+import * as billing from '../../billing-ops/domain/billing-export';
 
 describe('the report vocabulary', () => {
   it('offers exactly the five support reports', () => {
@@ -124,7 +125,6 @@ describe('CSV shaping is the SHARED implementation, not a second copy', () => {
   it('re-exports the billing guard rather than reimplementing it', () => {
     // one implementation of the injection defence in this realm, tested once, used twice — a second copy is how one of
     // them ends up missing the fix
-    const billing = require('../../billing-ops/domain/billing-export');
     expect(csvCell).toBe(billing.csvCell);
     expect(toCsv).toBe(billing.toCsv);
   });

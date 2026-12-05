@@ -9,7 +9,7 @@ import type { Pool } from 'pg';
 import { US_SQL } from '../../../shared/pagination/us-keyset';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
 import { TxContext } from '../../../core/database/unit-of-work';
-import { ListingOffer, ListingOfferProps } from '../domain/listing-offer.entity';
+import { ListingOffer } from '../domain/listing-offer.entity';
 import { OfferStatus } from '../domain/listing-offer.state';
 import { OfferParty } from '../domain/offers.events';
 import { OfferClock, hoursOf, OFFER_ROUND_TTL_FALLBACK_H, OFFER_MAX_LIFE_FALLBACK_H } from '../domain/offer-clock';

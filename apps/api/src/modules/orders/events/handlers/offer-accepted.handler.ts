@@ -61,7 +61,8 @@ export class OfferAcceptedHandler implements OutboxHandler {
     private readonly audit: AuditWriter,
   ) {}
 
-  async handle(event: OutboxEvent, _relayTx: TxContext): Promise<void> {
+  handle(event: OutboxEvent, relayTx: TxContext): Promise<void>; // the OutboxHandler contract (callers pass the relay tx); this handler does not use it
+  async handle(event: OutboxEvent): Promise<void> {
     const tenantId = event.tenantId;
     const p = event.payload as Record<string, unknown>;
     const offerId = p.offerId as string | undefined;

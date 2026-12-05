@@ -40,6 +40,7 @@ export class CodController {
   }
   @Post('cash-days') @RequirePermissions(ShipmentPermissions.Manage)
   openDay(@CurrentContext() ctx: RequestContext, @Req() r: Request, @Headers('idempotency-key') key: string, @Body() _b: unknown) {
+    void _b; // kept: the route declares a body (Nest decorator contract); the handler reads nothing from it
     return this.cod.openDay(ctx.tenantId, this.actor(ctx), reqKey(key), ipOf(r)).then((data) => ({ data }));
   }
   /** W2531–W2533 "Close today's cash day (checker)" — a different person from the opener; a re-run changes nothing. */

@@ -10,6 +10,8 @@ import { InsurancePolicy } from '../domain/insurance-policy.entity';
 import { InsuranceForbiddenError, PolicyNotOnCoverError, InvalidClaimEventTypeError, InvalidClaimDecisionError, ClaimEvidenceNotAttachableError,
   InsuranceSettlementNotOnPlatformError, InsuranceClaimNeedsNomineeError, InsuranceDeciderConflictError, InsuranceSurveyorInvalidError, InsurancePolicyNotFoundError } from '../domain/insurance.errors';
 import { decisionConflict, needsNominee } from '../services/insurance-claim.service';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 // A FRESH InsurancePolicy instance per call — the entity mutates `props` in place (e.g. markClaimed()), so a
 // module-level shared instance would leak status across tests (test-fixture bug, not a production one: the
@@ -136,7 +138,7 @@ describe('settle — REFUSED BY NAME from the tenant realm (PC-56 PARTNER-3a, fo
     await expect(svc.settle('t1', farmer, 'c1')).rejects.toBeInstanceOf(InsuranceSettlementNotOnPlatformError);
   });
   it('PC-56 PARTNER-3a · the service source carries no wallet posting any more (removed, not merely unreachable)', () => {
-    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'services', 'insurance-claim.service.ts'), 'utf8') as string;
+    const src = readFileSync(join(__dirname, '..', 'services', 'insurance-claim.service.ts'), 'utf8') as string;
     const code = src.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
     for (const w of ['wallet.post', 'WALLET_SERVICE', 'PlatformAccount', 'userMain(', 'markClaimed']) expect([w, code.includes(w)]).toEqual([w, false]);
   });

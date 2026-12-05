@@ -19,7 +19,8 @@ export class FieldVerificationService {
 
   /** PC-56 GOV-4a (Q2-A): CLOSED — refused by name for every caller (no permission is asked first, so the name is heard), before the
    *  application is read and before anything is written. */
-  async schedule(_tenantId: string, _actor: VisitActor, _applicationId: string, _scheduledFor?: string): Promise<never> {
+  schedule(tenantId: string, actor: VisitActor, applicationId: string, scheduledFor?: string): Promise<never>;
+  async schedule(): Promise<never> {
     throw new FieldVisitsAreNotRecordedHereError('schedule_visit');
   }
 
@@ -39,7 +40,8 @@ export class FieldVerificationService {
 
   /** PC-56 GOV-4a (Q2-A): CLOSED — refused by name for every caller, before the visit is read or locked and before anything is written.
    *  (Before GOV-4a: officer-of-record only, optimistic lock, and no farmer sign-off was ever asked.) */
-  async submit(_tenantId: string, _actor: VisitActor, _id: string, _dto: unknown): Promise<never> {
+  submit(tenantId: string, actor: VisitActor, id: string, dto: unknown): Promise<never>;
+  async submit(): Promise<never> {
     throw new FieldVisitsAreNotRecordedHereError('submit_visit');
   }
 }

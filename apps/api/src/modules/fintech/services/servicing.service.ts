@@ -112,7 +112,8 @@ export class ServicingService {
    * and its Idempotency-Key requirement are unchanged (the controller still answers 400 without a key, so the contract stays uniform), and
    * every argument is kept so the day the money wave ships the record and the second person, the signature does not move.
    */
-  async writeOff(_tenantId: string, _a: FinActor, _loanId: string, _reason: string, _idemKey: string): Promise<never> {
+  writeOff(tenantId: string, a: FinActor, loanId: string, reason: string, idemKey: string): Promise<never>;
+  async writeOff(): Promise<never> {
     throw new WriteOffNotLiveError();
   }
 }

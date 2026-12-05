@@ -9,7 +9,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
 import { TxContext } from '../../../core/database/unit-of-work';
-import { Review, ReviewProps } from '../domain/review.entity';
+import { Review } from '../domain/review.entity';
 import { ReviewStatus } from '../domain/review.state';
 import { ReviewTargetType } from '../domain/reviews.events';
 import { US_SQL } from '../../../shared/pagination/us-keyset';

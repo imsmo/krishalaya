@@ -25,7 +25,8 @@ export class PricePredictionService {
    * AI-shaped figure this wave's law forbids. 0190 also revoked kv_app's INSERT on price_predictions. The read (`latest`) stays.
    * The baseline computation stays in the domain (`PricePrediction.baseline`) for the governed producer that will own it.
    */
-  async generate(tenantId: string, actor: MarketActor, dto: { productId: string; regionId: string; gradeOptionId?: string | null; targetDate: string; lookbackDays: number }): Promise<never> {
+  generate(tenantId: string, actor: MarketActor, dto: { productId: string; regionId: string; gradeOptionId?: string | null; targetDate: string; lookbackDays: number }): Promise<never>;
+  async generate(tenantId: string, actor: MarketActor): Promise<never> {
     if (!actor.canManage) throw new MarketForbiddenError('requires market.manage');
     throw new PredictionRefusedError();
   }

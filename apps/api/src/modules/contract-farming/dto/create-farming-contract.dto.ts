@@ -3,7 +3,6 @@
 import { z } from 'zod';
 import { CONTRACT_KINDS, PRICE_MODELS } from '../domain/contract-farming.events';
 const qtyStr = z.string().regex(/^\d{1,11}(\.\d{1,3})?$/, 'quantity, up to 3 decimals');
-const minorStr = z.string().regex(/^\d{1,15}$/);
 export const CreateContractSchema = z.object({
   templateId: z.string().uuid().optional(),
   contractKind: z.enum(CONTRACT_KINDS as unknown as [string, ...string[]]),

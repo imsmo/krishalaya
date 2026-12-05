@@ -47,9 +47,6 @@ import { PaymentSucceededHandler } from '../../orders/events/handlers/payment-su
 import { OrderCompletedHandler } from '../events/handlers/order-completed.handler';
 import { CouponMoneyService } from '../../promotions/services/coupon-money.service';
 import { CouponRedemptionRepository } from '../../promotions/repositories/coupon-redemption.repository';
-import { SettlementPricingService } from '../services/settlement-pricing.service';
-import { CommissionRuleRepository } from '../repositories/commission-rule.repository';
-import { TaxRuleRepository } from '../repositories/tax-rule.repository';
 import { SettlementLineRepository } from '../repositories/settlement-line.repository';
 
 import { NotificationService } from '../../communication/services/notification.service';
@@ -102,9 +99,6 @@ async function main(): Promise<void> {
   const ledgerRepo = new LedgerRepository();
   const wallet = new InProcessWalletClient(ledgerRepo);
   const flags = new FlagsService(pools, cache);
-  const commissionRuleRepo = new CommissionRuleRepository(replica as any);
-  const taxRuleRepo = new TaxRuleRepository(replica as any);
-  const pricing = new SettlementPricingService(commissionRuleRepo, taxRuleRepo, new OrderRepository(replica as never));
   const settlementLineRepo = new SettlementLineRepository();
   const orderCompletedHandler = new OrderCompletedHandler(composeOrderSettlement({ wallet: wallet, flags: flags, replica, lines: settlementLineRepo, couponMoney: new CouponMoneyService(wallet, new CouponRedemptionRepository(replica as any)), uow: uow }));
 

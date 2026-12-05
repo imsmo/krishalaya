@@ -25,9 +25,14 @@ export class DbtBounceService {
   // PC-56 GOV-3a (GOV-3 Q2-A, lead-applied 2026-11-11; the founder may reopen): returned payments are not recorded on this platform. Every
   // act and read of the returns desk is refused by name (DBT_IS_NOT_RECORDED_HERE) for every caller — no permission is asked first, so the
   // name is heard — before anything is read or written (no bounce row, no audit row; the PFMS port is not consulted).
-  async record(_tenantId: string, _a: BounceActor, _transferId: string, _key: string, _dto: unknown, _ip: string | null): Promise<never> { throw new DbtIsNotRecordedHereError('record_return'); }
-  async resolve(_tenantId: string, _a: BounceActor, _id: string, _dto: unknown, _ip: string | null): Promise<never> { throw new DbtIsNotRecordedHereError('resolve_return'); }
-  async list(_tenantId: string, _a: BounceActor, _q: unknown): Promise<never> { throw new DbtIsNotRecordedHereError('list_returns'); }
-  async forApplication(_tenantId: string, _a: BounceActor, _applicationId: string): Promise<never> { throw new DbtIsNotRecordedHereError('application_returns'); }
-  async desk(_tenantId: string, _a: BounceActor): Promise<never> { throw new DbtIsNotRecordedHereError('returns_desk'); }
+  record(tenantId: string, a: BounceActor, transferId: string, key: string, dto: unknown, ip: string | null): Promise<never>;
+  async record(): Promise<never> { throw new DbtIsNotRecordedHereError('record_return'); }
+  resolve(tenantId: string, a: BounceActor, id: string, dto: unknown, ip: string | null): Promise<never>;
+  async resolve(): Promise<never> { throw new DbtIsNotRecordedHereError('resolve_return'); }
+  list(tenantId: string, a: BounceActor, q: unknown): Promise<never>;
+  async list(): Promise<never> { throw new DbtIsNotRecordedHereError('list_returns'); }
+  forApplication(tenantId: string, a: BounceActor, applicationId: string): Promise<never>;
+  async forApplication(): Promise<never> { throw new DbtIsNotRecordedHereError('application_returns'); }
+  desk(tenantId: string, a: BounceActor): Promise<never>;
+  async desk(): Promise<never> { throw new DbtIsNotRecordedHereError('returns_desk'); }
 }

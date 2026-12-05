@@ -256,7 +256,7 @@ describe('TENANT-1d-3a · one active organisation per verified phone', () => {
   // [PC-56 TENANT-SW-d] the resume query moved INTO 0200's SECURITY DEFINER `kv_signup_administered_tenant` (the `tenants` wall hides
   // every row from a context-free signup); the repository calls it, and the rule is asserted where it now lives.
   const resumeFn = () => {
-    const m = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../../../../../db/migrations/0200_onboarding_governance_pack.sql'), 'utf8') as string;
+    const m = fs.readFileSync(path.join(__dirname, '../../../../../../db/migrations/0200_onboarding_governance_pack.sql'), 'utf8') as string;
     return m.slice(m.indexOf('CREATE OR REPLACE FUNCTION kv_signup_administered_tenant'), m.indexOf('REVOKE ALL ON FUNCTION resolve_tenant_slug'));
   };
   it('the rule is decided from the tenant_admin GRANT, not from tenants.owner_phone', () => {

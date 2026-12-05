@@ -22,7 +22,8 @@ export type OrderClosedEvent = keyof typeof ORDER_CLOSED_EVENTS;
 export class OrderClosedHandler implements OutboxHandler {
   constructor(readonly eventType: OrderClosedEvent, private readonly redemptions: CouponRedemptionService) {}
 
-  async handle(event: OutboxEvent, _relayTx: TxContext): Promise<void> {
+  handle(event: OutboxEvent, relayTx: TxContext): Promise<void>; // the OutboxHandler contract (callers pass the relay tx); this handler does not use it
+  async handle(event: OutboxEvent): Promise<void> {
     const tenantId = event.tenantId;
     const orderId = typeof (event.payload as Record<string, unknown>)?.orderId === 'string' ? String((event.payload as Record<string, unknown>).orderId) : event.aggregateId;
     if (!tenantId || !orderId) return;                                 // malformed event — nothing to release

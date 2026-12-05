@@ -48,7 +48,6 @@ import { ListingMediaRepository } from '../../listings/repositories/listing-medi
 import { ListingService } from '../../listings/services/listing.service';
 import { ChargePricingService } from '../../payments/services/charge-pricing.service';
 import { ChargeDefinitionRepository } from '../../payments/repositories/charge-definition.repository';
-import { SettlementPricingService } from '../../payments/services/settlement-pricing.service';
 import { CommissionRuleRepository } from '../../payments/repositories/commission-rule.repository';
 import { TaxRuleRepository } from '../../payments/repositories/tax-rule.repository';
 import { SettlementLineRepository } from '../../payments/repositories/settlement-line.repository';

@@ -8,7 +8,7 @@ import { LoanEnwrPledgeNotOnPlatformError, LOAN_ENWR_PLEDGE_NOT_ON_PLATFORM_SENT
 const product = LoanProduct.rehydrate({ id: 'pr1', partnerId: 'pn1', productKindId: 'k1', defaultName: 'Crop', currencyCode: 'INR', minAmountMinor: 100000n, maxAmountMinor: 50000000n, interestAprBps: 1100, tenureMonthsMin: 3, tenureMonthsMax: 12, collateralKind: 'none', repaymentStyle: 'harvest_aligned', isActive: true });
 function harness() {
   const calls: string[] = [];
-  const rec = (name: string, out?: () => unknown) => jest.fn(async (..._a: any[]) => { calls.push(name); return out ? out() : undefined; });
+  const rec = (name: string, out?: () => unknown) => jest.fn<Promise<unknown>, any[]>(async () => { calls.push(name); return out ? out() : undefined; });
   const tx = { query: rec('tx.query', () => ({ rows: [], rowCount: 0 })) };
   const uow = { run: jest.fn(async (_t: string, fn: any) => { calls.push('uow.run'); return fn(tx); }) };
   const idem = { remember: jest.fn(async (_k: string, _u: string, _e: string, fn: any) => { calls.push('idem.remember'); return fn(); }) };

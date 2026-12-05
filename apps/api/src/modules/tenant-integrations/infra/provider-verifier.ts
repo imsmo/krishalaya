@@ -48,7 +48,7 @@ export function pinnedGet(request: GetFn, target: { host: string; path: string; 
   Promise<{ kind: 'response'; status: number; durationMs: number } | { kind: 'error'; error: string; durationMs: number }> {
   return new Promise((resolve) => {
     const t0 = Date.now();
-    let settled = false; let timer: ReturnType<typeof setTimeout> | undefined;
+    let settled = false; let timer: ReturnType<typeof setTimeout> | undefined = undefined; // a let, not a const: `done` (the catch path) can read it before the setTimeout below assigns it
     const done = (r: { kind: 'response'; status: number; durationMs: number } | { kind: 'error'; error: string; durationMs: number }) => {
       if (!settled) { settled = true; if (timer) clearTimeout(timer); resolve(r); }
     };

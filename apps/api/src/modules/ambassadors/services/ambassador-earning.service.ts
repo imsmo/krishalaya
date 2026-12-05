@@ -27,7 +27,6 @@ import { uuidv7 } from '../../../core/database/uuid.util';
 import { AmbassadorEarning } from '../domain/ambassador-earning.entity';
 import { evaluatePlanConditions, needsSubjectCount, TRAIL_BASE_EVENT } from '../domain/commission-plan.entity';
 import { encodeCursor } from '../domain/cursor';
-import { AmbassadorEventType } from '../domain/ambassadors.events';
 import { CommissionPlanRepository } from '../repositories/commission-plan.repository';
 import { AmbassadorEarningRepository } from '../repositories/ambassador-earning.repository';
 import { AmbassadorProfileRepository } from '../repositories/ambassador-profile.repository';

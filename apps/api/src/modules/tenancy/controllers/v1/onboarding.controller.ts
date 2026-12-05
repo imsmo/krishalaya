@@ -5,7 +5,7 @@
 //   PUT  /v1/tenancy/onboarding/draft           — "Save & exit (resume later by OTP)" — a server draft, owner-only, 30 days
 //   POST /v1/tenancy/onboarding/profile/preview — W2693's confirm step: every error, the diff, the GSTIN advisory (writes nothing)
 //   POST /v1/tenancy/onboarding/profile         — complete the step (Idempotency-Key); `needs_confirm` = the advisory, nothing written
-import { Body, Controller, Get, Headers, Post, Put, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Headers, Post, Put, Req, UseGuards } from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthGuard } from '../../../../core/auth/auth.guard';
 import { PermissionsGuard } from '../../../../core/auth/permissions.guard';

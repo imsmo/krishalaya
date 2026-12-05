@@ -51,6 +51,7 @@ export class InsightsController {
   mandiPulse(@CurrentContext() ctx: RequestContext, @ZodQuery(PageQuerySchema) q: PageQuery) { return this.svc.memberPulse(ctx.tenantId, q).then((data) => ({ data })); }
   @Post('mandi-pulse/export') @FeatureFlag('market_intel') @RequirePermissions('report.view')
   mandiExport(@CurrentContext() ctx: RequestContext, @Req() r: Request, @Headers('idempotency-key') key: string, @ZodBody(EmptyBodySchema) _b: Record<string, never>) {
+    void _b; // kept: ZodBody validates the body (422 on a bad one); the handler reads nothing from it
     return this.plane.enqueue(ctx.tenantId, exportActor(ctx), needKey(key), { datasetCode: MANDI_DATASET, params: {} }, ipOf(r)).then((data) => ({ data }));
   }
 
@@ -69,6 +70,7 @@ export class InsightsController {
   wastageEvents(@CurrentContext() ctx: RequestContext, @ZodQuery(PageQuerySchema) q: PageQuery) { return this.svc.wastageEvents(ctx.tenantId, q).then((data) => ({ data: data.items, meta: { nextCursor: data.nextCursor } })); }
   @Post('wastage/export') @FeatureFlag('insights_wastage') @RequirePermissions('report.view')
   wastageExport(@CurrentContext() ctx: RequestContext, @Req() r: Request, @Headers('idempotency-key') key: string, @ZodBody(EmptyBodySchema) _b: Record<string, never>) {
+    void _b; // kept: ZodBody validates the body (422 on a bad one); the handler reads nothing from it
     return this.plane.enqueue(ctx.tenantId, exportActor(ctx), needKey(key), { datasetCode: WASTAGE_DATASET, params: {} }, ipOf(r)).then((data) => ({ data }));
   }
   @Post('wastage/rerun') @FeatureFlag('insights_wastage') @RequirePermissions('insights.manage')
@@ -77,7 +79,10 @@ export class InsightsController {
   }
   /** W2826 "record a manual wastage event" — REFUSED BY NAME: facts only (founder). The route exists so the refusal is a sentence, not a 404. */
   @Post('wastage/events') @FeatureFlag('insights_wastage') @RequirePermissions('report.view')
-  manual(@ZodBody(ManualWastageSchema) _b: unknown) { return this.svc.manualWastage(); }
+  manual(@ZodBody(ManualWastageSchema) _b: unknown) {
+    void _b; // kept: ZodBody validates the body (422 on a bad one); the handler reads nothing from it
+    return this.svc.manualWastage();
+  }
 }
 
 @Controller({ path: 'insights/reports', version: '1' })

@@ -3,7 +3,7 @@
 // in-process — both dedup on the same idempotency key so a user is never double-notified). For each event we
 // resolve the recipient user id(s) from the payload and dispatch one message per recipient. The notifier dedups
 // on `idempotencyKey` = notif:{eventId}:{userId}, so redelivery is a no-op. Degrades to no-op without NOTIFIER_URL.
-import type { ConsumerSpec, ConsumerContext } from '../messaging/consumer-runtime';
+import type { ConsumerSpec } from '../messaging/consumer-runtime';
 import type { NotifierClient } from '../downstream/notifier.client';
 import { CONSUMER_SUBSCRIPTIONS } from '../topics';
 import type { StreamEvent } from '../envelope';
@@ -26,7 +26,7 @@ export function notificationFanoutConsumer(notifier: NotifierClient): ConsumerSp
     concern: sub.concern,
     groupId: sub.groupId,
     topics: sub.topics,
-    async handle(ev: StreamEvent, _ctx: ConsumerContext): Promise<void> {
+    async handle(ev: StreamEvent): Promise<void> {
       if (!notifier.enabled) return;                                 // degrade: api dispatch job still delivers
       const users = recipients(ev);
       if (users.length === 0) return;

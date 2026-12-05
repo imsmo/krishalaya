@@ -192,7 +192,7 @@ export class ColdChainService {
       band: thresholds[0] ?? null, bandHistory: thresholds,
       device: me?.deviceId ? { id: me.deviceId, serial: me.deviceSerial, lastReadingAt: me.deviceLastReadingAt } : null,
       trail: trail.items, nextCursor: trail.nextCursor,
-      breaches: breaches.map((b) => this.breachWire(b, a)),
+      breaches: breaches.map((b) => this.breachWire(b)),
       playbook: { rule: 'two_consecutive_device_readings', manualNeverOpens: true, buyerOfferAfterMinutes: BUYER_OFFER_AFTER_MINUTES, silenceMinutes: COLD_CHAIN_SILENCE_MINUTES,
         alerted: 'operators named on the cold-chain alert rules, and the shipment\'s driver' },
       refused: { bothTenants: REFUSED_BY_NAME.bothTenants, autoCall: REFUSED_BY_NAME.autoCall, playbookRun: REFUSED_BY_NAME.playbookRun, signedExport: REFUSED_BY_NAME.signedExport },
@@ -207,7 +207,7 @@ export class ColdChainService {
     const [rows, window] = await Promise.all([this.ops.breaches(tenantId, { since, cursor: q.cursor, limit: q.limit }), this.ops.breachWindow(tenantId, since)]);
     const last = rows[rows.length - 1];
     return {
-      items: rows.map((b) => this.breachWire(b, a)),
+      items: rows.map((b) => this.breachWire(b)),
       nextCursor: rows.length === q.limit && last ? encodeKeyset(last.createdUs, last.id) : null,
       window: { since: since.toISOString(), months: q.hours ? null : BREACH_LIST_MONTHS, hours: q.hours ?? null, count: window.count, open: window.open,
         medianAlertToAction: medianAlertToAction(window.pairs), loss: recordedLoss(window.losses) },
@@ -218,9 +218,9 @@ export class ColdChainService {
     this.assertManager(a);
     const b = await this.ops.breach(tenantId, id);
     if (!b) throw new BreachNotFoundError(id);
-    return this.breachWire(b, a);
+    return this.breachWire(b);
   }
-  private breachWire(b: BreachRow, _a?: ColdActor) {
+  private breachWire(b: BreachRow) {
     return {
       id: b.id, subjectType: b.subjectType, subjectId: b.subjectId, subjectRef: subjectRef(b.subjectId), device: b.deviceId ? { id: b.deviceId, serial: b.deviceSerial } : null,
       band: { minC: b.bandMinC, maxC: b.bandMaxC }, direction: b.direction, peakC: b.peakC, readingsOut: b.readingsOut,

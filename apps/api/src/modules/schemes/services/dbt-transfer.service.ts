@@ -26,7 +26,8 @@ export class DbtTransferService {
   /** PC-56 GOV-3a (GOV-3 Q2-A): CLOSED — nobody records a payment on this platform. Refused by name for every caller (no permission is
    *  asked first, so the name is heard), before the application is read and before anything is written: no transfer row, no status move,
    *  no audit row, no outbox row. An approved application stays approved here; the payment itself happens outside this platform. */
-  async record(_tenantId: string, _actor: SchemesActor, _applicationId: string, _dto: RecordDbtDto, _ip: string | null): Promise<never> {
+  record(tenantId: string, actor: SchemesActor, applicationId: string, dto: RecordDbtDto, ip: string | null): Promise<never>;
+  async record(): Promise<never> {
     throw new DbtIsNotRecordedHereError('record_credit');
   }
   /** A farmer's own read of the credit records typed on her application before GOV-3a (kept: it writes nothing). */

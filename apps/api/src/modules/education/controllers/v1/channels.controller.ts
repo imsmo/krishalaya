@@ -1,6 +1,6 @@
 // modules/education/controllers/v1/channels.controller.ts · register + moderate external content channels.
 // register/update need channel.host (own channel); approve/suspend/reject need content.moderate. `education` flag.
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../../../../core/auth/auth.guard';
 import { PermissionsGuard, RequirePermissions } from '../../../../core/auth/permissions.guard';
 import { FeatureFlag, FeatureFlagGuard } from '../../../../core/feature-flags/flags.guard';

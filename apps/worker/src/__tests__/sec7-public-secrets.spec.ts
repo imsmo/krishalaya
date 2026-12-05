@@ -4,7 +4,6 @@
 import { randomBytes } from 'crypto';
 import { WorkerConfig } from '../config';
 
-const PUBLISHED = 'Zx9Qw7Vb3Nm2Kp5Lr8Td1Gh4Js6Fd0Ay2Bc7Xe';
 const PUBLISHED_DB_PASSWORD = 'Str0ng-Db-Passw0rd-9x';
 const fresh = () => randomBytes(32).toString('hex');
 const SEC7 = /uses a value that was committed to the public repository/;

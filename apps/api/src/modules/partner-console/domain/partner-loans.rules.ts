@@ -65,11 +65,6 @@ const minor = (v: unknown): string => {
   const s = String(v ?? '');
   return /^-?\d+$/.test(s) ? BigInt(s).toString() : '0';
 };
-const minorOrNull = (v: unknown): string | null => {
-  if (v === null || v === undefined) return null;
-  const s = String(v);
-  return /^-?\d+$/.test(s) ? BigInt(s).toString() : null;
-};
 
 export interface PartnerLoanView {
   /** The loan's id — the loan REFERENCE (there is no loan number on the platform; the console prints its short form). */

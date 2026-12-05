@@ -1,6 +1,6 @@
 // modules/auctions/__tests__/auction.service.spec.ts · pure-domain unit tests: the auction_status
 // state machine (Law 5) + the Auction aggregate (bid rules, anti-snipe, reserve, resolution).
-import { canTransition, isBiddable, isTerminal, IllegalAuctionTransitionError, AUCTION_STATUSES, AuctionStatus } from '../domain/auction.state';
+import { canTransition, isBiddable, isTerminal, AUCTION_STATUSES, AuctionStatus } from '../domain/auction.state';
 import { Auction } from '../domain/auction.entity';
 import { AuctionEventType } from '../domain/auctions.events';
 import { BidTooLowError, AuctionNotBiddableError, InvalidAuctionError } from '../domain/auctions.errors';

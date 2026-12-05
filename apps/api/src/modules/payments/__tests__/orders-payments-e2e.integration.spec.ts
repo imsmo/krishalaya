@@ -45,9 +45,6 @@ import { CouponMoneyService } from '../../promotions/services/coupon-money.servi
 import { CouponRedemptionRepository } from '../../promotions/repositories/coupon-redemption.repository';
 import { FlagsService } from '../../../core/feature-flags/flags.service';
 import { InMemoryCacheService } from '../../../core/cache/cache.service.in-memory';
-import { SettlementPricingService } from '../services/settlement-pricing.service';
-import { CommissionRuleRepository } from '../repositories/commission-rule.repository';
-import { TaxRuleRepository } from '../repositories/tax-rule.repository';
 import { SettlementLineRepository } from '../repositories/settlement-line.repository';
 import { quarantinePendingOutbox } from '../../../../test/helpers/outbox';
 
@@ -120,7 +117,6 @@ run('orders ↔ payments end-to-end via outbox relay (integration, real Postgres
     const handlers = new OutboxHandlerRegistry();
     handlers.register(new PaymentSucceededHandler(new OrderRepository(replica as any), outbox));
     // commission_split defaults OFF → full escrow release to the seller (this spec asserts that path)
-    const pricing = new SettlementPricingService(new CommissionRuleRepository(replica as any), new TaxRuleRepository(replica as any), new OrderRepository(replica as never));
     handlers.register(new OrderCompletedHandler(composeOrderSettlement({ wallet: wallet, flags: new FlagsService(pools, new InMemoryCacheService()), replica, lines: new SettlementLineRepository(), couponMoney: new CouponMoneyService(wallet, new CouponRedemptionRepository(replica as any)), uow: uow })));
     dispatcher = new OutboxDispatcher(admin, handlers, metrics);
     await quarantinePendingOutbox(admin);   // PC-56 TEST-1: relay only this suite's events (test/helpers/outbox.ts)

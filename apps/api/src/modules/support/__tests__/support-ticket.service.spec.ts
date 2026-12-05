@@ -19,9 +19,9 @@ function harness(opts: { ticket?: SupportTicket | null; exists?: boolean; csatAp
   // index, which is how the service tells "recorded" from "already recorded".
   const appends = opts.csatAppends ? [...opts.csatAppends] : [{ id: 'csat-1' }];
   const csat = {
-    append: jest.fn(async (_tx: any, _p: any) => (appends.length > 1 ? appends.shift() : appends[0])),
-    latestScoreFor: jest.fn(async (_tx: any, _t: string, _id: string) => (opts.latestScore === undefined ? 5 : opts.latestScore)),
-    historyFor: jest.fn(async (_t: string, _id: string) => [] as any[]),
+    append: jest.fn<Promise<{ id: string } | null | undefined>, [tx: any, p: any]>(async () => (appends.length > 1 ? appends.shift() : appends[0])),
+    latestScoreFor: jest.fn<Promise<number | null>, [tx: any, t: string, id: string]>(async () => (opts.latestScore === undefined ? 5 : opts.latestScore)),
+    historyFor: jest.fn<Promise<any[]>, [t: string, id: string]>(async () => [] as any[]),
   };
   const svc = new SupportTicketService(uow as any, outbox as any, idem as any, metrics as any, audit as any, repo as any, csat as any);
   return { svc, repo, audit, csat };

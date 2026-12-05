@@ -20,6 +20,7 @@ import {
 } from '../domain/tenant-sender.state';
 import { TenantSenderRepository, TenantSenderRow } from '../repositories/tenant-sender.repository';
 import { IdentityFacts, SES_IDENTITY_CLIENT, SesIdentityPort } from '../gateway/ses-identity.client';
+import { omit } from '../../../shared/utils/omit';
 
 export interface RegisterSenderInput { channel: SenderChannel; displayName: string; fromDomain?: string; fromLocalPart?: string; smsHeader?: string }
 interface Act { userId: string; idemKey?: string | null; ip?: string | null }
@@ -32,7 +33,7 @@ export interface SenderView extends Omit<TenantSenderRow, 'createdBy'> {
 }
 
 export function senderView(r: TenantSenderRow): SenderView {
-  const { createdBy: _c, ...rest } = r;
+  const rest = omit(r, 'createdBy');
   return {
     ...rest,
     fromAddress: r.channel === 'email' && r.fromDomain && r.fromLocalPart ? `${r.fromLocalPart}@${r.fromDomain}` : null,

@@ -1,7 +1,7 @@
 // modules/memberships/__tests__/membership-tier.service.spec.ts · pure-domain unit tests: the membership
 // status machine (Law 5) + the MembershipTier and UserMembership aggregates. The services' UoW/wallet/
 // outbox are covered by the integration spec.
-import { canTransition, hasBenefits, isLive, IllegalMembershipTransitionError, MEMBERSHIP_STATUSES, MembershipStatus } from '../domain/user-membership.state';
+import { canTransition, hasBenefits, isLive, MEMBERSHIP_STATUSES, MembershipStatus } from '../domain/user-membership.state';
 import { MembershipTier, parseBenefits } from '../domain/membership-tier.entity';
 import { UserMembership, nextPeriodEnd } from '../domain/user-membership.entity';
 import { MembershipEventType } from '../domain/memberships.events';

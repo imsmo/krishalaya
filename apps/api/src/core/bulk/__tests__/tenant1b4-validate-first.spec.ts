@@ -5,12 +5,13 @@
 // This suite exists because two mutations survived without it. The domain tests cover the row reader, the state machine and
 // the entity; the CLAIM logic and the hash check live in the processor, and **a rule in a place the suite does not reach is
 // a rule that is not defended.** Third time this programme has learned that, and the fix is the same each time: reach it.
+import { createHash } from 'node:crypto';
 import { BulkImportProcessor } from '../csv-import.processor';
 import { BulkImportJob } from '../domain/bulk-import-job.entity';
 import type { BulkRowApplier, RowVerdict } from '../bulk-applier.registry';
 
 const CSV = 'phone,full_name,role\n9876543210,Meera Ben J.,farmer\n9123456789,Kanji Bhai R.,farmer\n';
-const HASH_OF_CSV = require('node:crypto').createHash('sha256').update(Buffer.from(CSV)).digest('hex');
+const HASH_OF_CSV = createHash('sha256').update(Buffer.from(CSV)).digest('hex');
 
 /** An applier that CAN validate, and records whether anything was applied. */
 function validatingApplier(verdicts: Record<number, RowVerdict> = {}): BulkRowApplier & { applied: string[] } {
@@ -33,7 +34,7 @@ function harness(job: BulkImportJob, applier: BulkRowApplier | undefined, bytes 
   let current = job;
   const saved: string[] = [];
   const repo = {
-    getForUpdate: jest.fn(async (_tx: unknown, _t: string, _id: string) => current),
+    getForUpdate: jest.fn<Promise<BulkImportJob>, [unknown, string, string]>(async () => current),
     update: jest.fn(async (_tx: unknown, j: BulkImportJob) => { current = j; saved.push(j.status); }),
   };
   const uow = { run: jest.fn(async (_t: string, fn: (tx: unknown) => Promise<unknown>) => fn({ query: jest.fn(async () => ({ rows: [] })) })) };

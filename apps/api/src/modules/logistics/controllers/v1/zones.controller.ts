@@ -57,6 +57,7 @@ export class ZonesController {
   }
   @Post('proposals/:id/confirm') @RequirePermissions(ZONES_MANAGE)
   confirm(@CurrentContext() ctx: RequestContext, @Req() r: Request, @Headers('idempotency-key') key: string, @Param('id') id: string, @Body() _b: unknown) {
+    void _b; // kept: the route declares a body (Nest decorator contract); the handler reads nothing from it
     return this.zones.confirm(ctx.tenantId, this.actor(ctx), reqKey(key), id, ipOf(r)).then((data) => ({ data }));
   }
   @Post('proposals/:id/refuse') @RequirePermissions(ZONES_MANAGE)

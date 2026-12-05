@@ -14,7 +14,7 @@
 // entity's rule, unchanged) and the EMD is still held ONCE per (auction, bidder) at the first bid. B9: the outbid notice carries the lot's
 // title (`lot_name`, the variable `bid.outbid`'s template declares — seed 0007) and nothing about the other bidder.
 import { Inject, Injectable } from '@nestjs/common';
-import { UNIT_OF_WORK, UnitOfWork, TxContext } from '../../../core/database/unit-of-work';
+import { UNIT_OF_WORK, UnitOfWork } from '../../../core/database/unit-of-work';
 import { OUTBOX_WRITER, OutboxWriter } from '../../../core/outbox/outbox.writer';
 import { IDEMPOTENCY_SERVICE, IdempotencyService } from '../../../core/idempotency/idempotency.service';
 import { METRICS, Metrics, timed } from '../../../core/observability/metrics';

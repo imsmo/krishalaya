@@ -45,6 +45,7 @@ export class CropLensService {
    * a consumer that believed otherwise would look for a crops endpoint that will never exist.
    */
   async crops(_q: QueryCropsDto) {
+    void _q; // kept: the route validates `season` / `branch` (ZodQuery) and passes them here, but the lens does not apply them yet (PC-56 LINT-1 finding)
     const rows = await this.repo.cropLens(CROP_LIMIT);
     const items = rows.map((c) => {
       const seasons = seasonsForCrop(

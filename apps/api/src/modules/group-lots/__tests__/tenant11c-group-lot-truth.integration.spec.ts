@@ -39,9 +39,6 @@ import { PriceHistoryRepository } from '../../listings/repositories/price-histor
 import { ListingAttributeRepository } from '../../listings/repositories/listing-attribute.repository';
 import { ListingMediaRepository } from '../../listings/repositories/listing-media.repository';
 import { ListingService } from '../../listings/services/listing.service';
-import { SettlementPricingService } from '../../payments/services/settlement-pricing.service';
-import { CommissionRuleRepository } from '../../payments/repositories/commission-rule.repository';
-import { TaxRuleRepository } from '../../payments/repositories/tax-rule.repository';
 import { SettlementLineRepository } from '../../payments/repositories/settlement-line.repository';
 import { OrderCompletedHandler } from '../../payments/events/handlers/order-completed.handler';
 import { CouponMoneyService } from '../../promotions/services/coupon-money.service';

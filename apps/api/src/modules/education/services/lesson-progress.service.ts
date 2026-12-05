@@ -3,7 +3,7 @@
 // (anti-IDOR across courses). progress_pct is recomputed from distinct completed lessons; reaching 100 stamps
 // completed_at + emits CourseCompleted exactly once (idempotent).
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { UNIT_OF_WORK, UnitOfWork, TxContext } from '../../../core/database/unit-of-work';
+import { UNIT_OF_WORK, UnitOfWork } from '../../../core/database/unit-of-work';
 import { OUTBOX_WRITER, OutboxWriter } from '../../../core/outbox/outbox.writer';
 import { METRICS, Metrics, timed } from '../../../core/observability/metrics';
 import { LessonProgress } from '../domain/lesson-progress.entity';

@@ -27,7 +27,8 @@ export class StorefrontPublicStatsJob implements ScheduledJob {
     return new Date(r.rows[0].at).toISOString();
   }
 
-  async run(_relayPool: Pool): Promise<void> {
+  run(relayPool: Pool): Promise<void>; // the ScheduledJob contract; this job reads through its own pools
+  async run(): Promise<void> {
     const at = await this.refresh();
     this.log.log(`${this.name}: public counts recomputed at ${at}`);
   }

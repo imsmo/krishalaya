@@ -36,6 +36,7 @@ import { CouponRedemptionRepository } from '../repositories/coupon-redemption.re
 import { CouponAttemptRepository, AttemptStage } from '../repositories/coupon-attempt.repository';
 import { CouponMoneyService } from './coupon-money.service';
 import { CreateCouponDto } from '../dto/create-coupon.dto';
+import { omit } from '../../../shared/utils/omit';
 
 export interface PromotionActor { userId: string; canManage: boolean; }
 
@@ -176,7 +177,7 @@ export class CouponService {
   async listMyRedemptions(tenantId: string, userId: string, q: { cursor?: { c: string; id: string }; limit: number }) {
     const rows = await this.redemptions.listForUser(tenantId, userId, q);
     const last = rows[rows.length - 1];
-    const items = rows.map(({ createdAtRaw: _raw, ...x }) => x);
+    const items = rows.map((x) => omit(x, 'createdAtRaw'));
     return { items, nextCursor: rows.length === q.limit && last ? encodeCursor(last.createdAtRaw, last.id) : null };
   }
 

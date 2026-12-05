@@ -40,6 +40,7 @@ import {
 } from '../domain/tenant-integrations.errors';
 import { PROVIDER_VERIFIER, ProviderVerifier } from '../infra/provider-verifier';
 import { ConnectionRow, ProposalRow, ProviderRow, TenantIntegrationRepository } from '../repositories/tenant-integration.repository';
+import { omit } from '../../../shared/utils/omit';
 
 export interface IntegrationsActor { userId: string; permissions: ReadonlySet<string>; ip: string | null; requestId: string | null }
 export const canManageIntegrations = (a: Pick<IntegrationsActor, 'permissions'>) =>
@@ -155,7 +156,7 @@ export class TenantIntegrationService {
     this.assert(actor);
     const p = await this.uow.run(tenantId, (tx) => this.repo.proposalTx(tx, tenantId, id), { userId: actor.userId });
     if (!p) throw new IntegrationProposalNotFoundError();
-    const { sealed: _sealed, ...row } = p;
+    const row = omit(p, 'sealed');
     return proposalView(row, actor.userId, Date.now());
   }
 

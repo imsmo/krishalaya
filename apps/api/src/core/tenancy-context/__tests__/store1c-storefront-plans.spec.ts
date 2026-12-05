@@ -17,7 +17,7 @@ const PLAN_ROWS = [
 ];
 
 function readModel(trial: unknown = 14) {
-  const query = jest.fn(async (sql: string, _params?: unknown[]) => (/FROM plans p/.test(sql) ? { rows: PLAN_ROWS } : { rows: trial === undefined ? [] : [{ value: trial }] }));
+  const query = jest.fn<Promise<{ rows: unknown[] }>, [sql: string, params?: unknown[]]>(async (sql) => (/FROM plans p/.test(sql) ? { rows: PLAN_ROWS } : { rows: trial === undefined ? [] : [{ value: trial }] }));
   return { rm: new StorefrontPublicReadModel({ replica: () => ({ query }) } as never), query };
 }
 

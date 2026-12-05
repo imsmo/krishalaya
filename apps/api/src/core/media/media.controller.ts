@@ -1,7 +1,7 @@
 // core/media/media.controller.ts · presigned upload/download for the authenticated caller.
 // validate → authorize → delegate. Upload needs only authentication (a user uploads their own
 // media); download is owner/moderator-or-platform scoped (404 to others) and only when clean.
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../auth/auth.guard';
 import { PermissionsGuard } from '../auth/permissions.guard';
 import { CurrentContext } from '../tenancy-context/current-context.decorator';

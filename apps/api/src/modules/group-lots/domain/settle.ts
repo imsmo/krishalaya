@@ -23,7 +23,7 @@ export function settleShares(input: SettlementInput): SettlementResult {
 
   // Floor each share, track remainder, then hand out the leftover paise to the largest quantities first.
   const raw = input.pledges.map((p) => ({ id: p.id, qty: p.qtyMilli > 0n ? p.qtyMilli : 0n, floor: (net * (p.qtyMilli > 0n ? p.qtyMilli : 0n)) / total }));
-  let allocated = raw.reduce((a, r) => a + r.floor, 0n);
+  const allocated = raw.reduce((a, r) => a + r.floor, 0n);
   let leftover = net - allocated;
   // order by qty desc, then id asc for determinism
   const order = [...raw].sort((a, b) => (b.qty > a.qty ? 1 : b.qty < a.qty ? -1 : (a.id < b.id ? -1 : 1)));

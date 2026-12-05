@@ -15,7 +15,7 @@ import { OpsAlertService } from '../services/ops-alert.service';
 
 function spyReplica(rows: unknown[]) {
   const calls: Array<{ sql: string; params: unknown[] }> = [];
-  const replica = { forTenant: (_t: string) => ({ query: async (sql: string, params: unknown[]) => { calls.push({ sql, params }); return { rows }; } }) };
+  const replica = { forTenant: () => ({ query: async (sql: string, params: unknown[]) => { calls.push({ sql, params }); return { rows }; } }) };
   return { replica, calls };
 }
 const flat = (sql: string) => sql.replace(/\s+/g, ' ');

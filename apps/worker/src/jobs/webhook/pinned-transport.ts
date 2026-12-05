@@ -37,7 +37,7 @@ export function makePinnedTransport(request: RequestFn = https.request as unknow
   return (target, body, headers) => new Promise<TransportResult>((resolve) => {
     const t0 = Date.now();
     let settled = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined = undefined; // a let, not a const: `done` (the catch path) can read it before the setTimeout below assigns it
     const done = (r: TransportResult) => { if (!settled) { settled = true; if (timer) clearTimeout(timer); resolve(r); } };
     const payload = Buffer.from(body, 'utf8');
     let req: ClientRequest;

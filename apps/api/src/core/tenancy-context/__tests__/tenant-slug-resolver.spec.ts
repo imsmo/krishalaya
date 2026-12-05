@@ -2,6 +2,8 @@
 // Unit tests for the storefront slug → tenant-uuid resolver (mocked pg pool). Verifies: malformed slugs never
 // touch the DB; a live tenant resolves; positive + negative results are cached; a DB error degrades to null WITHOUT
 // caching (so the next request retries). Real RLS/registry behaviour is exercised by the integration/e2e suites.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { TenantSlugResolver } from '../tenant-slug-resolver';
 
 const TENANT = '88888888-0000-7000-8000-000000000001';
@@ -38,7 +40,7 @@ describe('TenantSlugResolver', () => {
     // [PC-56 TENANT-SW-d] `tenants` is behind RLS (0200): the read goes through the SECURITY DEFINER `resolve_tenant_slug`, and the
     // browsable-status filter lives in that function — asserted where it now is.
     expect(seenSql).toMatch(/resolve_tenant_slug\(\$1\)/);
-    const mig = require('node:fs').readFileSync(require('node:path').join(__dirname, '../../../../../../db/migrations/0200_onboarding_governance_pack.sql'), 'utf8') as string;
+    const mig = readFileSync(join(__dirname, '../../../../../../db/migrations/0200_onboarding_governance_pack.sql'), 'utf8') as string;
     const fn = mig.slice(mig.indexOf('CREATE OR REPLACE FUNCTION resolve_tenant_slug'), mig.indexOf('CREATE OR REPLACE FUNCTION resolve_live_tenant'));
     expect(fn).toMatch(/status IN \('trial', 'active', 'grace'\)/);
     expect(fn).toMatch(/SECURITY DEFINER SET search_path = public/);

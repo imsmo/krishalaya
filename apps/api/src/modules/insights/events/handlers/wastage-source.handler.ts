@@ -31,7 +31,8 @@ export class WastageSourceHandler implements OutboxHandler {
   constructor(readonly eventType: string, private readonly table: WastageSourceTable, private readonly idKey: string,
               private readonly uow: UnitOfWork, private readonly repo: InsightsRepository) {}
 
-  async handle(event: OutboxEvent, _relayTx: TxContext): Promise<void> {
+  handle(event: OutboxEvent, relayTx: TxContext): Promise<void>; // the OutboxHandler contract (callers pass the relay tx); this handler does not use it
+  async handle(event: OutboxEvent): Promise<void> {
     const id = event.payload?.[this.idKey];
     if (!event.tenantId || typeof id !== 'string' || !UUID.test(id)) return;   // malformed — never invent a source
     const tenantId = event.tenantId;

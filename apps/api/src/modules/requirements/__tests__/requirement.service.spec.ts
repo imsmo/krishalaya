@@ -8,7 +8,6 @@ import { RequirementResponse } from '../domain/requirement-response.entity';
 import { RequirementEventType, ResponseEventType } from '../domain/requirements.events';
 import { InvalidRequirementError, RequirementNotOpenError, InvalidResponseError, ResponseNotLiveError, ResponseNotAcceptableError } from '../domain/requirements.errors';
 
-const FUTURE = new Date('2030-01-01T00:00:00Z');
 const NOW = new Date('2026-06-01T00:00:00Z');
 const req = (over: any = {}) => Requirement.post({ id: 'r1', tenantId: 't1', buyerUserId: 'buyer1', title: 'Need wheat', quantity: '50', unitCode: 'quintal', now: NOW, ...over });
 const resp = (over: any = {}) => RequirementResponse.submit({ id: 'q1', requirementId: 'r1', tenantId: 't1', sellerUserId: 'seller1', listingId: 'l1', quotedPriceMinor: 90000n, quantity: '50', now: NOW, ...over });

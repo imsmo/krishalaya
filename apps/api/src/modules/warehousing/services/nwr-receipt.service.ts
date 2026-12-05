@@ -62,7 +62,8 @@ export class NwrReceiptService {
   }
 
   /** PC-56 OPS-2b · OPS2-B1 (founder Q5-A): a receipt is never released on its own — refused BY NAME before any lock or write. */
-  async release(_tenantId: string, actor: WhActor, _id: string): Promise<never> {
+  release(tenantId: string, actor: WhActor, id: string): Promise<never>;
+  async release(_tenantId: string, actor: WhActor): Promise<never> {
     if (!actor.canManage) throw new WarehousingForbiddenError('requires warehouse.manage');
     throw new EnwrReleaseNotStandaloneError();
   }

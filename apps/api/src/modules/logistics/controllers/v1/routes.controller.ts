@@ -222,12 +222,14 @@ export class ColdChainController {
   @Post('alert-rules/changes/:id/confirm') @RequirePermissions(ShipmentPermissions.Manage)
   confirmAlertRuleChange(@CurrentContext() ctx: RequestContext, @Req() r: Request, @Headers('idempotency-key') key: string, @Param('id') id: string,
                          @ZodBody(AlertRuleChangeActSchema) _dto: z.infer<typeof AlertRuleChangeActSchema>) {
+    void _dto; // kept: ZodBody validates the body (422 on a bad one); the handler reads nothing from it
     if (!UUID_RE.test(id)) throw new BadRequestError('id must be a uuid');
     return this.alerts.confirmChange(ctx.tenantId, this.alertActor(ctx, r), reqKey(key), id).then((data) => ({ data }));
   }
   @Post('alert-rules/changes/:id/withdraw') @RequirePermissions(ShipmentPermissions.Manage)
   withdrawAlertRuleChange(@CurrentContext() ctx: RequestContext, @Req() r: Request, @Headers('idempotency-key') key: string, @Param('id') id: string,
                           @ZodBody(AlertRuleChangeActSchema) _dto: z.infer<typeof AlertRuleChangeActSchema>) {
+    void _dto; // kept: ZodBody validates the body (422 on a bad one); the handler reads nothing from it
     if (!UUID_RE.test(id)) throw new BadRequestError('id must be a uuid');
     return this.alerts.withdrawChange(ctx.tenantId, this.alertActor(ctx, r), reqKey(key), id).then((data) => ({ data }));
   }

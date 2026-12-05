@@ -20,7 +20,8 @@ export class SetupCallRequestedHandler implements OutboxHandler {
   private readonly log = new Logger(SetupCallRequestedHandler.name);
   constructor(private readonly uow: UnitOfWork, private readonly repo: SetupCallRepository) {}
 
-  async handle(event: OutboxEvent, _relayTx: TxContext): Promise<void> {
+  handle(event: OutboxEvent, relayTx: TxContext): Promise<void>; // the OutboxHandler contract (callers pass the relay tx); this handler does not use it
+  async handle(event: OutboxEvent): Promise<void> {
     const requestId = typeof event.payload.requestId === 'string' ? event.payload.requestId : null;
     if (!event.tenantId || !requestId) return;   // malformed — fail closed, never invent a request
     const tenantId = event.tenantId;

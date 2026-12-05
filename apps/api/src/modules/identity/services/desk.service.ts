@@ -31,6 +31,7 @@ import {
   DeskProposalExpiredError, DeskProposalLiveError, DeskProposalNotFoundError, DeskStaleError,
 } from '../domain/desk.errors';
 import { DeskProposalRow, DeskRepository, DeskRow } from '../repositories/desk.repository';
+import { omit } from '../../../shared/utils/omit';
 
 export interface DeskActor { userId: string; canManage: boolean }
 export interface DeskProposalInput {
@@ -72,7 +73,7 @@ export class DeskService {
     return {
       desks: desks.map((d) => ({
         ...d, permissions: perms.get(d.id) ?? [],
-        members: members.filter((m) => m.deskId === d.id).map(({ deskId, ...m }) => m),
+        members: members.filter((m) => m.deskId === d.id).map((m) => omit(m, 'deskId')),
         pendingProposal: live.find((p) => p.deskId === d.id) ? this.proposalView(live.find((p) => p.deskId === d.id)!, actor.userId) : null,
       })),
       templates: DESK_TEMPLATES.map((t) => ({
@@ -93,7 +94,7 @@ export class DeskService {
   }
 
   private proposalView(p: DeskProposalRow, me: string) {
-    const { cursorTs, ...rest } = p;
+    const rest = omit(p, 'cursorTs');
     return { ...rest, youProposed: p.proposedBy === me, canConfirm: p.status === 'proposed' && p.proposedBy !== me, canRefuse: p.status === 'proposed' };
   }
 
@@ -146,7 +147,8 @@ export class DeskService {
     const uniq = (xs: string[] | null | undefined) => [...new Set((xs ?? []).map((x) => String(x).trim()).filter(Boolean))];
 
     let desk: DeskRow | null = null; let before: string[] = []; let after: string[] = [];
-    let membersAdd: string[] = []; let membersRemove: string[] = []; let install: InstallItem[] = []; let reGranted = 0;
+    let membersAdd: string[] = []; let membersRemove: string[] = []; let reGranted = 0;
+    const install: InstallItem[] = [];
     const kind = input.kind;
     if (kind === 'create') {
       const code = String(input.code ?? '').trim();

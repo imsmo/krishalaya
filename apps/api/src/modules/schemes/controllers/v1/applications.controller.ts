@@ -91,6 +91,7 @@ export class ApplicationsController {
   // would hide the name). The service refuses before anything is read or written. Their addresses stay so an old caller hears the name. ---
   @Post(':id/field-visits')
   scheduleVisit(@CurrentContext() ctx: RequestContext, @Param('id') id: string, @Body() _dto: unknown) {
+    void _dto; // kept: the route declares a body (Nest decorator contract); the handler reads nothing from it
     return this.visits.schedule(ctx.tenantId, this.actor(ctx), id).then((data) => ({ data }));
   }
   // KEPT (GOV-4a): the applicant's own read of visits recorded before; a scheme.process holder's too; anyone else 404 (HOTFIX-15).

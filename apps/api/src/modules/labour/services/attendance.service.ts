@@ -28,7 +28,7 @@ import { LabourBookingRepository } from '../repositories/labour-booking.reposito
 import { AttendanceRepository, AttendanceDay } from '../repositories/attendance.repository';
 import {
   AssignmentNotFoundError, LabourForbiddenError,
-  BookingNotFoundError, AssignmentNotAcceptedError, OutOfFenceError, AlreadyClockedInError,
+  BookingNotFoundError, AssignmentNotAcceptedError, AlreadyClockedInError,
   NotClockedInError, AlreadyClockedOutError, ClockOutBeforeClockInError, NotClockedOutError, AlreadyConfirmedError,
   AttendanceRowMismatchError, BookingSettledError, AttendanceRecordNotFoundError, AttendanceReasonRequiredError, LabourRefusedError, namedLabourRefusal,
 } from '../domain/labour.errors';

@@ -1,7 +1,7 @@
 // modules/livestock/controllers/v1/animals.controller.ts · farmer animal registry + species/breed browse.
 // register/update/retire act on the CALLER's OWN animals (owner = ctx.userId, never client-supplied; reads
 // 404 on non-owner — no cross-owner IDOR). Species/breed browse is any authenticated user. `livestock` flag.
-import { Body, Controller, Get, Headers, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Controller, Get, Headers, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { AuthGuard } from '../../../../core/auth/auth.guard';
 import { PermissionsGuard, RequirePermissions } from '../../../../core/auth/permissions.guard';
 import { FeatureFlag, FeatureFlagGuard } from '../../../../core/feature-flags/flags.guard';

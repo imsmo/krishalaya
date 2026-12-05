@@ -224,7 +224,8 @@ export class InsuranceClaimService {
 
   /** SETTLE — REFUSED FROM THE TENANT REALM BY NAME (founder Q1, PC-56 PARTNER-3a). Thrown before any read, any idempotency record, any
    *  ledger call: no posting exists in this service any more. The claim stays approved; the policy stays active. */
-  async settle(_tenantId: string, _actor: InsuranceActor, _claimId: string): Promise<never> {
+  settle(tenantId: string, actor: InsuranceActor, claimId: string): Promise<never>;
+  async settle(): Promise<never> {
     throw new InsuranceSettlementNotOnPlatformError();
   }
 
