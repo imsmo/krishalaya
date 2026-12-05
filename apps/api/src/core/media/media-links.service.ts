@@ -40,9 +40,10 @@ export class MediaService {
     const id = uuidv7();
     const s3Key = objectKey(tenantId, dto.kind, id, dto.mimeType);
     await this.uow.run(tenantId, async (tx) => this.repo.insertPending(tx, { id, tenantId, uploaderUserId: userId, kind: dto.kind, s3Key, mimeType: dto.mimeType }), { userId });
-    const uploadUrl = await this.store.presignUpload(s3Key);
+    // PC-56 FOLLOW-2b: report the lifetime the URL CARRIES (capped by the credentials), never the configured TTL
+    const { url: uploadUrl, expiresSec } = await this.store.presignUploadWithExpiry(s3Key);
     this.metrics.inc('media.upload_requested', { tenant: tenantId, kind: dto.kind });
-    return { mediaId: id, s3Key, uploadUrl, expiresInSec: this.config.media.presignExpirySec };
+    return { mediaId: id, s3Key, uploadUrl, expiresInSec: expiresSec };
   }
 
   async confirmUpload(tenantId: string, actor: MediaActor, mediaId: string, dto: { bytes: number; sha256: string; width?: number; height?: number }) {
@@ -62,7 +63,8 @@ export class MediaService {
       const m = await this.repo.getVisible(tenantId, mediaId, actor.userId, actor.canModerate);
       if (!m) throw new MediaNotFoundError();
       if (m.scanStatus !== 'clean') throw new MediaNotScannedError(m.scanStatus);
-      return { mediaId, url: await this.store.presignDownload(m.s3Key), expiresInSec: this.config.media.presignExpirySec };
+      const { url, expiresSec } = await this.store.presignDownloadWithExpiry(m.s3Key);   // PC-56 FOLLOW-2b: the URL's real lifetime
+      return { mediaId, url, expiresInSec: expiresSec };
     });
   }
 

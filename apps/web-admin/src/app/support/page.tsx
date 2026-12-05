@@ -94,6 +94,8 @@ export default async function SupportPage(
         <Chip as={Link} href="/support/exports">{t.t('support.exportsLink')}</Chip>
         {/* PC-56 ADMIN-2d · replies an operator wrote that never reached a farmer */}
         <Chip as={Link} href="/support/replies/stuck">{t.t('support.stuckRepliesLink')}</Chip>
+        {/* PC-56 FOLLOW-2b · the platform's open ops notices (ops.notices.read). */}
+        <Chip as={Link} href="/ops/notices">{t.t('opsn.link')}</Chip>
       </nav>
 
       <nav className="kv-filters" aria-label={t.t('support.filterStatus')}>

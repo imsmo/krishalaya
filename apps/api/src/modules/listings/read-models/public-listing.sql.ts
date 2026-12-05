@@ -45,8 +45,9 @@ export const licenceRequiredSql = (l: string, todayParam: string): string =>
                                            WHERE kva.path @> (SELECT kvc.path FROM categories kvc WHERE kvc.id = ${l}.category_id)
                                              AND kva.deleted_at IS NULL)))`;
 
-/** PC-56 STORE-2b (lead fix-forward): the public reads no longer bind this — they compare `effective_from`/`effective_to` against the
- *  DATABASE's `CURRENT_DATE`, the same clock that stamps `effective_from DEFAULT CURRENT_DATE`, so the marker, the feed lock and the (2b)
- *  enforcement agree with the row at every hour (a JS UTC day was one day behind the IST database between 00:00 and 05:30). Kept only for
- *  callers that still want a UTC day string (specs); catalogue's RegulatedRuleRepository still uses the UTC day — named, owed. */
+/** PC-56 STORE-2b (lead fix-forward): the public reads no longer bind this. PC-56 FOLLOW-2b: they compare `effective_from`/`effective_to`
+ *  against the INDIAN civil day on the database clock (`civilDaySql(INDIA_ZONE)`, core/time/civil-day.ts) — the marker, the feed lock, the
+ *  cart lock and catalogue's RegulatedRuleRepository (FOLLOW-1d) all read that one day. (This comment used to say "the IST database's
+ *  CURRENT_DATE"; nothing sets a session zone, so that was the server's zone, UTC by default.) Kept only for callers that still want a UTC
+ *  day string (specs). */
 export const todayUtc = (now: Date = new Date()): string => now.toISOString().slice(0, 10);

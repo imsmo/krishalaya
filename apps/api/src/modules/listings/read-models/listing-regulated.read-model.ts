@@ -17,6 +17,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
 import { sellerNotSuspendedSql } from '../../../shared/sql/member-suspension.sql';
 import { UUID_RE } from '../../../shared/pagination/us-keyset';
+import { civilDaySql, INDIA_ZONE } from '../../../core/time/civil-day';
 
 export interface RegulatedMarker {
   licenceRequired: boolean;
@@ -63,7 +64,8 @@ export class ListingRegulatedReadModel {
          LEFT JOIN admin_regions rg ON rg.id = q.region_id
         WHERE q.deleted_at IS NULL
           AND q.rule_type IN ('license_required', 'banned_state', 'safety_label')
-          AND q.effective_from <= CURRENT_DATE AND (q.effective_to IS NULL OR q.effective_to >= CURRENT_DATE)
+          -- PC-56 FOLLOW-2b: the Indian civil day on the database clock (was the session's CURRENT_DATE — UTC on a default server)
+          AND q.effective_from <= ${civilDaySql(INDIA_ZONE)} AND (q.effective_to IS NULL OR q.effective_to >= ${civilDaySql(INDIA_ZONE)})
           AND (q.product_id = $1
                OR q.category_id IN (SELECT anc.id FROM categories anc
                                      WHERE anc.path @> (SELECT c.path FROM categories c WHERE c.id = $2) AND anc.deleted_at IS NULL))

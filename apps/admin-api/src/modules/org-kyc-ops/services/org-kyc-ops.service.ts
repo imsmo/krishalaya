@@ -38,12 +38,13 @@ export class OrgKycOpsService {
       this.refuse('reveal', cur, actor.userId, true);
       const key = await this.repo.scanKey(client, id, cur.tenantId);
       if (!key) throw new OrgKycRefusedError('reveal', 'NO_SCAN');
-      const url = await this.store.presignDownload(key);              // throws (fails closed) when storage is not configured — nothing recorded
+      // throws (fails closed) when storage is not configured — nothing recorded. PC-56 FOLLOW-2b: the lifetime reported is the URL's own.
+      const { url, expiresSec } = await this.store.presignDownloadWithExpiry(key);
       await this.repo.insertDecision(client, { tenantId: cur.tenantId, documentId: id, act: 'reveal', fromStatus: cur.status, toStatus: cur.status,
         reasonCode: null, note: reason, adminId: actor.userId });
       await this.auditor.write(client, { ...audit(actor), action: 'org_kyc.reveal', entityType: 'kyc_document', entityId: id,
         oldValue: null, newValue: { tenantId: cur.tenantId, docType: cur.docTypeCode }, reason });
-      return { url, expiresInSec: this.store.expirySec };
+      return { url, expiresInSec: expiresSec };
     });
   }
 

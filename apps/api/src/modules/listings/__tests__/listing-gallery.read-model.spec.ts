@@ -18,7 +18,9 @@ function build(listingRow: Record<string, unknown> | undefined, mediaRows: unkno
     .mockResolvedValueOnce({ rows: mediaRows });                        // 2nd query: media_links JOIN media_assets (if reached)
   const executor = { query };
   const replica: any = { forTenant: jest.fn().mockReturnValue(executor) };
-  const store: any = { presignDownload: jest.fn((key: string) => `https://cdn.example/${key}`) };
+  const store: any = { presignDownload: jest.fn((key: string) => `https://cdn.example/${key}`),
+    // PC-56 FOLLOW-2b: the gallery now signs through the variant that also returns the URL's real lifetime
+    presignDownloadWithExpiry: jest.fn(async (key: string, sec: number) => ({ url: `https://cdn.example/${key}`, expiresSec: sec })) };
   const rm = new ListingGalleryReadModel(replica, store);
   return { rm, query };
 }

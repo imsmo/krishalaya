@@ -7,7 +7,9 @@
 //       – `verified` (the organisation's own check — "checked by <organisation>", never "platform-verified"),
 //       – of an ORGANIC type (`cert_type` value whose `meta.organic` is true — npop · pgs_india · usda_organic, migration 0219; a lab report, a
 //         GI tag, GAP or halal never makes a lot "certified organic"),
-//       – VALID TODAY (`valid_until >= CURRENT_DATE` — the database's calendar day; a certificate with no `valid_until` does not count: no
+//       – VALID TODAY (`valid_until >= civilDaySql(INDIA_ZONE)` — the INDIAN civil day on the database clock; PC-56 FOLLOW-2b: it was the
+//         session's CURRENT_DATE, UTC on a default server, so a certificate kept its badge until 05:30 IST on the day AFTER its last day;
+//         the expiry job — certificate.repository findDueToExpire — moves with it; a certificate with no `valid_until` does not count: no
 //         validity, no badge), and
 //       – COVERING the listing: `subject_type = 'listing'` and the listing's id; or `subject_type = 'tenant'` and the organisation's id (an
 //         organisation-wide certificate); or `subject_type = 'farm'` and the PARCEL of a trace lot of this listing (listings carry no farm or
@@ -18,6 +20,8 @@
 // ONE fragment over a listing alias, applied by the public search read model (the `organic=certified` filter, the chip, the facet count) and
 // the listing detail's public facts. Runs on the tenant's replica under RLS (the certificate is the listing's own organisation's).
 
+import { civilDaySql, INDIA_ZONE } from '../../../core/time/civil-day';
+
 /** EXISTS a verified, organic, valid-today certificate covering listing alias `l` (see the header). */
 export const COVERED_SQL = (l: string): string =>
   `EXISTS (SELECT 1 FROM certificates kvcert
@@ -25,7 +29,7 @@ export const COVERED_SQL = (l: string): string =>
             WHERE kvcert.tenant_id = ${l}.tenant_id AND kvcert.deleted_at IS NULL
               AND kvcert.status = 'verified'
               AND (kvct.meta->>'organic') = 'true'
-              AND kvcert.valid_until IS NOT NULL AND kvcert.valid_until >= CURRENT_DATE
+              AND kvcert.valid_until IS NOT NULL AND kvcert.valid_until >= ${civilDaySql(INDIA_ZONE)}
               AND ((kvcert.subject_type = 'listing' AND kvcert.subject_id = ${l}.id)
                 OR (kvcert.subject_type = 'tenant' AND kvcert.subject_id = ${l}.tenant_id)
                 OR (kvcert.subject_type = 'farm' AND kvcert.subject_id IN (SELECT kvtl.parcel_id FROM trace_lots kvtl

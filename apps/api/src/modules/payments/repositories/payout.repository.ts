@@ -211,9 +211,11 @@ export class PayoutRepository {
   /** How many queued payouts are sitting behind an unapproved batch, and how much money that is.
    *
    *  PC-56 ADMIN-6b. The gate above is silent by design — it skips rather than raising — and a silent gate needs a
-   *  number somewhere or it becomes indistinguishable from a stalled queue. This feeds the `kv_payouts_awaiting_
-   *  approval` gauge, which is the lesson 0113 taught: the recon staleness alarm could never fire because its gauge
-   *  was hardcoded, so a gate that holds money must publish the size of what it is holding. */
+   *  number somewhere or it becomes indistinguishable from a stalled queue — the lesson 0113 taught: the recon staleness
+   *  alarm could never fire because its gauge was hardcoded, so a gate that holds money must publish the size of what it
+   *  is holding. PC-56 FOLLOW-2b: this comment used to say it "feeds the kv_payouts_awaiting_approval gauge". No such gauge
+   *  exists and nothing calls this method; the gauges for held payouts are the worker's `kv_payout_held{reason}`
+   *  (payout-queue-monitor.job.ts), which do not yet include "awaiting approval" (named as owed in build_follow2b_notes). */
   async awaitingApproval(systemTx: TxContext): Promise<{ count: number; totalMinor: string }> {
     const r = await systemTx.query<{ n: string; total: string }>(
       `SELECT count(*)::text AS n, COALESCE(SUM(p.amount_minor), 0)::text AS total

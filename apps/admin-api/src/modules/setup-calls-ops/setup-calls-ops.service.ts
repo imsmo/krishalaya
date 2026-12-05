@@ -42,12 +42,15 @@ export class SetupCallsOpsService {
     return { items, nextCursor: items.length === Math.min(q.limit, 100) && last ? Buffer.from(`${last.cur}|${last.id}`).toString('base64') : null };
   }
 
-  /** The admin realm's open in-app notices (PII-free summaries). */
+  /** The admin realm's open in-app notices (PII-free summaries).
+   *  PC-56 FOLLOW-2b: a LEFT JOIN. The INNER JOIN dropped every PLATFORM notice (tenant_id NULL since 0252/0259: the SMS budget, a
+   *  notice that could not be delivered, a dispute on an order that could not be paused) — `organisation` is null for those. The
+   *  console's notices page reads modules/ops-notices (ops.notices.read), which also acknowledges every kind. */
   async notices(limit = 50) {
     const r = await this.pool.query(
-      `SELECT n.id, n.tenant_id, t.display_name AS org, n.kind, n.ref_id, n.summary, n.created_at FROM platform_ops_notices n JOIN tenants t ON t.id = n.tenant_id
+      `SELECT n.id, n.tenant_id, t.display_name AS org, n.kind, n.ref_id, n.summary, n.created_at FROM platform_ops_notices n LEFT JOIN tenants t ON t.id = n.tenant_id
         WHERE n.acknowledged_at IS NULL ORDER BY n.created_at DESC, n.id DESC LIMIT $1`, [Math.min(limit, 200)]);
-    return r.rows.map((x: any) => ({ id: x.id, tenantId: x.tenant_id, organisation: x.org, kind: x.kind, refId: x.ref_id, summary: x.summary, createdAt: iso(x.created_at) }));
+    return r.rows.map((x: any) => ({ id: x.id, tenantId: x.tenant_id ?? null, organisation: x.org ?? null, kind: x.kind, refId: x.ref_id, summary: x.summary, createdAt: iso(x.created_at) }));
   }
 
   /** The case — the requester's phone from THEIR user record, for the human who will call. Audited (PII disclosed). */

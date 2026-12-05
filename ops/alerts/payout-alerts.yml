@@ -13,7 +13,18 @@ spec:
           for: 10m          # two more monitor ticks: a single slow executor tick is not a page
           labels: { severity: page, money: "true" }
           annotations:
-            summary: "{{ $value }} payout(s) ready to send have waited >15 min — the payout executor is not draining"
+            summary: "{{ $value }} payout(s) the executor may claim have waited >15 min — the payout executor is not draining"
+            runbook: ops/runbooks/payout-stuck-or-mismatch.md
+        # PC-56 FOLLOW-2b · a payout the ₹1 gate holds (its destination never passed the check) is the gate WORKING — the
+        # money is reserved and safe, so this is a TICKET, never a page. It still needs a person: the payee must finish the
+        # ₹1 check (or the payout must be cancelled and reversed) or the reserved money waits for ever. Measured per payout
+        # (the oldest one held), so one payout held a day raises it even while others come and go.
+        - alert: PayoutHeldDestinationNotVerified
+          expr: kv_payout_oldest_held_minutes{namespace="krishalaya",reason="destination_not_verified"} > 1440
+          for: 15m
+          labels: { severity: ticket, money: "true" }
+          annotations:
+            summary: "A queued payout has been held >24 h because its destination has not passed the ₹1 check ({{ $value }} min)"
             runbook: ops/runbooks/payout-stuck-or-mismatch.md
         - alert: PayoutGatewayConfirmationMissing
           expr: kv_payout_processing_stuck{namespace="krishalaya"} > 0

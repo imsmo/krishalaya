@@ -76,7 +76,9 @@ function harness(cur: any, opts: { opened?: boolean; reason?: any; storeThrows?:
     cancel: jest.fn(async () => { writes.push('cancel'); }),
   } as any;
   const audit = { write: jest.fn(async (_c: any, e: any) => { writes.push(`audit:${e.action}`); }) } as any;
-  const store = { presignDownload: jest.fn(() => { if (opts.storeThrows) throw new Error('not configured'); return 'https://signed.example.invalid/x'; }), expirySec: 120 } as any;
+  const store = { presignDownload: jest.fn(() => { if (opts.storeThrows) throw new Error('not configured'); return 'https://signed.example.invalid/x'; }), expirySec: 120,
+    // PC-56 FOLLOW-2b: reveal now signs through the variant that also returns the URL's real lifetime
+    presignDownloadWithExpiry: jest.fn(() => { if (opts.storeThrows) throw new Error('not configured'); return { url: 'https://signed.example.invalid/x', expiresSec: 120 }; }) } as any;
   return { svc: new OrgKycOpsService(pool, audit, repo, store), writes, repo, store };
 }
 

@@ -52,7 +52,11 @@ export class ListingGalleryReadModel {
          FROM media_links ml JOIN media_assets ma ON ma.id = ml.media_id
         WHERE ml.entity_type='listing' AND ml.entity_id=$1 AND ma.scan_status='clean'
         ORDER BY ml.sort_order, ml.created_at`, [listingId]);
-    const items = await Promise.all(r.rows.map(async (x) => ({ mediaId: x.media_id, url: await this.store.presignDownload(x.s3_key, URL_TTL_SEC), sortOrder: x.sort_order })));
-    return { items, expiresInSec: URL_TTL_SEC };
+    // PC-56 FOLLOW-2b: each URL's real lifetime (URL_TTL_SEC capped by the signing credentials); the gallery reports the SHORTEST, so
+    // "re-fetch within expiresInSec" is true of every item. With no item there is no URL to outlive, and the requested TTL is reported.
+    const signed = await Promise.all(r.rows.map(async (x) => ({ x, s: await this.store.presignDownloadWithExpiry(x.s3_key, URL_TTL_SEC) })));
+    const items = signed.map(({ x, s }) => ({ mediaId: x.media_id, url: s.url, sortOrder: x.sort_order }));
+    const expiresInSec = signed.length ? Math.min(...signed.map(({ s }) => s.expiresSec)) : URL_TTL_SEC;
+    return { items, expiresInSec };
   }
 }

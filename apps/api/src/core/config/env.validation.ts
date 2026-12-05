@@ -79,7 +79,9 @@ export const EnvSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().prefault(''),
   S3_ENDPOINT: z.string().optional(),                   // set for MinIO/LocalStack; absent ⇒ AWS S3
   S3_FORCE_PATH_STYLE: z.enum(['true', 'false']).optional(),  // MinIO needs path-style addressing
-  S3_PRESIGN_EXPIRY_SEC: z.coerce.number().int().positive().max(604800).prefault(900), // 15 min (max 7d)
+  // 15 min. PC-56 FOLLOW-2b: max 1 h (was 7 d). An STS/IRSA session never lives longer than that for a presign, so a larger value could
+  // only ever be a promise the URL cannot keep (survey_follow2 item 5); a 7-day public URL is the thing admin-object-store forbids.
+  S3_PRESIGN_EXPIRY_SEC: z.coerce.number().int().positive().max(3600).prefault(900),
   MEDIA_SCAN_SECRET: z.string().prefault(''),            // HMAC secret for the AV scan-result webhook
   MEDIA_MAX_UPLOAD_BYTES: z.coerce.number().int().positive().prefault(52428800), // 50 MiB default cap
   RAZORPAY_KEY_ID: z.string().prefault(''),

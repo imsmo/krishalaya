@@ -32,6 +32,7 @@ import { US_SQL, UUID_RE } from '../../../shared/pagination/us-keyset';
 import { confirmedGradeIdSql, districtIdSql, districtNameSql, licenceRequiredSql } from './public-listing.sql';
 // PC-56 STORE-5b · D1 / B18: the badge rule, written once (a listing is `certified` only while a verified organic certificate covers it)
 import { CERTIFIED_SQL } from './certified.sql';
+import { civilDaySql, INDIA_ZONE } from '../../../core/time/civil-day';
 import { organicWire } from '../domain/organic-claim';
 
 // Browse/search is tenant-scoped (a storefront belongs to a tenant). A blank/invalid tenant is a CLIENT error,
@@ -211,7 +212,7 @@ export class ListingSearchReadModel {
                t.slug AS org_slug, t.display_name AS org_name,
                (SELECT kvo.default_name FROM attribute_options kvo WHERE kvo.id = ${confirmedGradeIdSql('l')}) AS grade_name,
                ${districtNameSql('l')} AS district_name,
-               ${licenceRequiredSql('l', 'CURRENT_DATE')} AS licence_required,
+               ${licenceRequiredSql('l', civilDaySql(INDIA_ZONE))} AS licence_required,   -- PC-56 FOLLOW-2b: the Indian day, as the cart
                ${CERTIFIED_SQL('l')} AS organic_covered`;
       const sql = `
         SELECT l.id, l.title, l.price_minor, l.currency_code, l.unit_code, l.quantity_available,

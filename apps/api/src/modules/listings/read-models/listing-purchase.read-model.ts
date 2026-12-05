@@ -10,16 +10,18 @@
 //     (`admin_regions.path @> address path` — a district or a village inside a banned state is inside it), else null;
 //   • the organisation (slug + display name) and the district NAME — what a cart line says about who sells (never a person) — and the
 //     listing's visibility (a members-only lot is not on sale to the storefront).
-// Rules are GLOBAL master data (no tenant_id, no RLS — written by the admin realm). The window is checked on the DATABASE's calendar day
-// (`CURRENT_DATE` — the same clock that stamps `effective_from DEFAULT CURRENT_DATE`; PC-56 STORE-2b lead fix-forward: a JS UTC day was one
-// day behind the DB between 00:00 and 05:30 IST, so a rule effective "today" was not enforced until 05:30). (The 2a comment continued: the day the 2a
-// marker and catalogue's RegulatedRuleRepository use). This read does NOT degrade: if it fails, the caller fails (a buy is never allowed on
+// Rules are GLOBAL master data (no tenant_id, no RLS — written by the admin realm). The window is checked on the INDIAN civil day on the
+// database clock (`civilDaySql(INDIA_ZONE)` = `(now() AT TIME ZONE 'Asia/Kolkata')::date`, core/time/civil-day.ts — PC-56 FOLLOW-2b). It
+// used to read the session's `CURRENT_DATE`, and this comment called that "the IST database"; nothing sets a session zone, so on a default
+// (UTC) server a rule effective "today" in India did not lock the cart between 00:00 and 05:30 IST — while catalogue's
+// RegulatedRuleRepository (FOLLOW-1d) already enforced it. Both now read the same day. This read does NOT degrade: if it fails, the caller fails (a buy is never allowed on
 // an unanswered safety question). Bounded: at most MAX_IDS ids (a cart holds at most 200 lines).
 import { Inject, Injectable } from '@nestjs/common';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
 import { sellerSuspendedExpr } from '../../../shared/sql/member-suspension.sql';
 import { UUID_RE } from '../../../shared/pagination/us-keyset';
 import { districtNameSql, licenceRequiredSql } from './public-listing.sql';
+import { civilDaySql, INDIA_ZONE } from '../../../core/time/civil-day';
 
 export const MAX_PURCHASE_FACT_IDS = 200;
 
@@ -59,8 +61,8 @@ export class ListingPurchaseReadModel {
       banned_region: string | null; slug: string | null; display_name: string | null; district: string | null }>(
       `SELECT l.id, l.visibility::text AS visibility,
               ${sellerSuspendedExpr('l.tenant_id', 'l.seller_user_id')} AS suspended,
-              ${licenceRequiredSql('l', 'CURRENT_DATE')} AS licence_required,
-              CASE WHEN $3::uuid IS NULL THEN NULL ELSE ${bannedRegionSql('l', 'CURRENT_DATE', '$3')} END AS banned_region,
+              ${licenceRequiredSql('l', civilDaySql(INDIA_ZONE))} AS licence_required,
+              CASE WHEN $3::uuid IS NULL THEN NULL ELSE ${bannedRegionSql('l', civilDaySql(INDIA_ZONE), '$3')} END AS banned_region,
               t.slug, t.display_name,
               ${districtNameSql('l')} AS district
          FROM listings l

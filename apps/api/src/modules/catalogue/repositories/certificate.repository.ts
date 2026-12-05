@@ -9,6 +9,7 @@ import { Certificate, CertSubjectType } from '../domain/certificate.entity';
 import { CertificateStatus } from '../domain/certificate.state';
 import { pgDate } from '../../../core/database/pg-date';
 import { US_SQL } from '../../../shared/pagination/us-keyset';
+import { civilDayOfSql } from '../../../core/time/civil-day';
 // [PC-56 TENANT-6b-1] `date` columns are read through core/database/pg-date. The shape this file used —
 // `String(row.some_date).slice(0, 10)` — yields "Mon Jul 13" for the JS Date node-pg hands back for a `date`
 // (oid 1082), in EVERY timezone. Verified against the live schema: every column it was applied to here is a
@@ -65,12 +66,15 @@ export class CertificateRepository {
   }
 
   /** Worker job: verified certs whose valid_until has passed, claimed across tenants (SKIP LOCKED), bounded.
-   *  PC-56 STORE-5b: "passed" is the DATABASE's calendar day of `asOf` (`$1::timestamptz::date` — the same clock the badge rule's
-   *  `CURRENT_DATE` and the public read's `expired` use; it was the UTC day of a JS Date, a day behind between 00:00 and 05:30 IST). */
+   *  PC-56 STORE-5b: "passed" is a calendar day of `asOf` (it was the UTC day of a JS Date, a day behind between 00:00 and 05:30 IST).
+   *  PC-56 FOLLOW-2b: that day is now the INDIAN civil day of `asOf` (`civilDayOfSql('$1')`), the same day the badge rule
+   *  (listings/read-models/certified.sql.ts, `valid_until >= civilDaySql(INDIA_ZONE)`) reads — the cast `$1::timestamptz::date` used the
+   *  SESSION's zone (UTC on a default server), so the badge and the expiry were each a day off near Indian midnight. They move together:
+   *  a certificate is expired by this job on exactly the first Indian day the badge stops showing it. */
   async findDueToExpire(tx: TxContext, asOf: Date, limit: number): Promise<Array<{ id: string; tenantId: string }>> {
     const r = await tx.query(
       `SELECT id, tenant_id FROM certificates
-        WHERE status='verified' AND valid_until IS NOT NULL AND valid_until < $1::timestamptz::date AND deleted_at IS NULL
+        WHERE status='verified' AND valid_until IS NOT NULL AND valid_until < ${civilDayOfSql('$1')} AND deleted_at IS NULL
         ORDER BY valid_until ASC LIMIT $2 FOR UPDATE SKIP LOCKED`,
       [asOf.toISOString(), limit]);
     return r.rows.map((x: any) => ({ id: x.id, tenantId: x.tenant_id }));

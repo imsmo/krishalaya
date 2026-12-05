@@ -18,7 +18,7 @@ describe('STORE-5b · publicOrganic', () => {
     const s = CERTIFIED_SQL('l');
     expect(s).toContain(`l.organic_claim = 'certified'`);
     expect(s).toContain(COVERED_SQL('l'));
-    for (const frag of [`kvcert.status = 'verified'`, `(kvct.meta->>'organic') = 'true'`, `kvcert.valid_until >= CURRENT_DATE`, `kvcert.tenant_id = l.tenant_id`,
+    for (const frag of [`kvcert.status = 'verified'`, `(kvct.meta->>'organic') = 'true'`, `kvcert.valid_until >= (now() AT TIME ZONE 'Asia/Kolkata')::date` /* PC-56 FOLLOW-2b: the Indian day (was CURRENT_DATE, the session's) */, `kvcert.tenant_id = l.tenant_id`,
       `kvcert.subject_type = 'listing' AND kvcert.subject_id = l.id`, `kvcert.subject_type = 'tenant' AND kvcert.subject_id = l.tenant_id`, `kvtl.listing_id = l.id`]) {
       expect(s).toContain(frag);
     }

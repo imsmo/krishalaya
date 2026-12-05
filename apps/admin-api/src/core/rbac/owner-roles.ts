@@ -292,6 +292,12 @@ export const OwnerPermissions = {
   PlatformPagesRead: 'platform.pages.read',
   PlatformPagesManage: 'platform.pages.manage',
   PlatformPagesPublish: 'platform.pages.publish',
+  /* ---- PC-56 FOLLOW-2b · the platform's in-app ops notices (`platform_ops_notices`, 0200/0252/0259), founder N-Q1. The SMS budget,
+     a notice that could not be delivered, a dispute on an order that could not be paused: none is a tenant's business, so
+     `tenant.read` (the old gate on setup-calls/notices) was the wrong key. Reading is a window; acknowledging closes the notice
+     for everyone and is audited, so it is its own grant. ---- */
+  OpsNoticesRead: 'ops.notices.read',
+  OpsNoticesManage: 'ops.notices.manage',
 } as const;
 export type OwnerPermission = (typeof OwnerPermissions)[keyof typeof OwnerPermissions];
 
@@ -389,7 +395,8 @@ const OWNER_ROLE_GRANTS: Readonly<Record<string, readonly string[]>> = Object.fr
   platform_plans_viewer:      [OwnerPermissions.PlansRead],        // pricing / product analyst read-only
   platform_support_impersonator: [OwnerPermissions.ImpersonationGrant, OwnerPermissions.ImpersonationRead],
   platform_impersonation_auditor: [OwnerPermissions.ImpersonationRead],   // read-only audit of act-as sessions
-  platform_support_oversight: [OwnerPermissions.SupportOversightManage, OwnerPermissions.SupportOversightRead, OwnerPermissions.SupportHub],
+  platform_support_oversight: [OwnerPermissions.SupportOversightManage, OwnerPermissions.SupportOversightRead, OwnerPermissions.SupportHub,
+    OwnerPermissions.OpsNoticesRead, OwnerPermissions.OpsNoticesManage],   // PC-56 FOLLOW-2b (N-Q1)
   platform_support_oversight_viewer: [OwnerPermissions.SupportOversightRead],   // NOC / support-lead read-only
   platform_reports_viewer: [OwnerPermissions.ReportsRead],   // exec / finance / analyst — read-only dashboards
   platform_providers_ops: [OwnerPermissions.ProvidersManage, OwnerPermissions.ProvidersRead],

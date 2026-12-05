@@ -41,3 +41,10 @@ export function civilDay(zone: string = INDIA_ZONE, at: Date = new Date()): stri
 export function civilDaySql(zone: string = INDIA_ZONE): string {
   return `(now() AT TIME ZONE '${zone.replace(/'/g, "''")}')::date`;
 }
+
+/** PC-56 FOLLOW-2b · the civil day in `zone` of a GIVEN instant (a bound `timestamptz` parameter or column), in SQL:
+ *  `((<instant>)::timestamptz AT TIME ZONE '<zone>')::date`. `<instant>::timestamptz::date` reads the SESSION's zone instead (UTC on a
+ *  default server), which is the defect this replaces. `instantSql` is a code-owned expression (`$1`, a column) — never caller text. */
+export function civilDayOfSql(instantSql: string, zone: string = INDIA_ZONE): string {
+  return `((${instantSql})::timestamptz AT TIME ZONE '${zone.replace(/'/g, "''")}')::date`;
+}

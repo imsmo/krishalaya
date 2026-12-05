@@ -40,7 +40,8 @@ export class InvoicePdfService {
     const asset = await this.repo.invoicePdfAsset(invoiceId);
     if (!asset) throw new MediaAssetMissingError(`invoice ${invoiceId} pdf`);
 
-    const url = await this.store.presignDownload(asset.s3Key);
+    // PC-56 FOLLOW-2b: the lifetime reported (and audited) is the one the URL carries, not the configured maximum
+    const { url, expiresSec } = await this.store.presignDownloadWithExpiry(asset.s3Key);
 
     // Audited OUTSIDE a write transaction: there is no state change to bind it to, and the read must not be
     // rollback-able — the fact that a link was minted is true whether or not the operator clicks it.
@@ -49,14 +50,14 @@ export class InvoicePdfService {
       action: 'billing.invoice_pdf_downloaded', entityType: 'saas_invoice', entityId: invoiceId,
       // the URL itself is NEVER recorded: it is a bearer credential for the object, and an audit log is read by more
       // people than the operator who triggered it
-      newValue: { mediaId: asset.mediaId, invoiceNo: asset.invoiceNo, expiresInSec: this.store.expirySec },
+      newValue: { mediaId: asset.mediaId, invoiceNo: asset.invoiceNo, expiresInSec: expiresSec },
       reason: `invoice PDF link minted for ${asset.invoiceNo}`,
       ip: actor.ip, requestId: actor.requestId || null,
     });
 
     return {
       url,
-      expiresInSec: this.store.expirySec,
+      expiresInSec: expiresSec,
       // a stable, human filename built from the invoice NUMBER — what appears on the document and in the tenant's
       // records, never the uuid
       fileName: `${asset.invoiceNo.replace(/[^A-Za-z0-9._-]+/g, '-')}.pdf`,

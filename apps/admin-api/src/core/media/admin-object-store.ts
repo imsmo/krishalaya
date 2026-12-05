@@ -85,12 +85,19 @@ export class AdminObjectStore implements OnModuleInit {
    * permanent public URL with extra steps. It is further capped at the credentials' remaining lifetime.
    */
   async presignDownload(key: string, expiresSec?: number): Promise<string> {
+    return (await this.presignDownloadWithExpiry(key, expiresSec)).url;
+  }
+
+  /** PC-56 FOLLOW-2b (survey_follow2 item 5): the URL AND the lifetime it actually carries — the request clamped to the configured
+   *  maximum, then capped by the credentials' remaining life. `expirySec` (the configured maximum) is NOT what a caller may report:
+   *  the clamp and the cap both shorten it, and the URL is the only truth. */
+  async presignDownloadWithExpiry(key: string, expiresSec?: number): Promise<{ url: string; expiresSec: number }> {
     const e = this.config.env;
     if (!this.configured) throw new MediaNotConfiguredError();
     const max = e.MEDIA_PRESIGN_EXPIRY_SEC;
     const expires = expiresSec === undefined ? max : Math.max(1, Math.min(expiresSec, max));
     try {
-      const { url } = await presignS3UrlWithSource(this.credentials(), {
+      return await presignS3UrlWithSource(this.credentials(), {
         method: 'GET',
         region: e.MEDIA_REGION,
         bucket: e.MEDIA_BUCKET,
@@ -99,12 +106,12 @@ export class AdminObjectStore implements OnModuleInit {
         forcePathStyle: e.MEDIA_FORCE_PATH_STYLE,
         expiresSec: expires,
       });
-      return url;
     } catch (err) {
       if (err instanceof S3CredentialSourceError) throw new MediaCredentialsUnavailableError();
       throw err;
     }
   }
 
+  /** The configured MAXIMUM. Not the lifetime of any URL — report `presignDownloadWithExpiry().expiresSec` for that (FOLLOW-2b). */
   get expirySec(): number { return this.config.env.MEDIA_PRESIGN_EXPIRY_SEC; }
 }
