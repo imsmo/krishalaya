@@ -6,7 +6,6 @@
 //     invoices; the `kyc` switch OFF (404) → said; an error is not "none";
 //   • saved methods masked, "no card is ever saved"; the wallet balance from the SERVER in the data's currency;
 //   • the shortcuts with the address count (and "50+" at the cap), both chromes' hrefs; the request history; a load error with a Retry.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

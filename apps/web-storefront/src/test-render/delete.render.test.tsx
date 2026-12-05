@@ -5,7 +5,6 @@
 //     the submit with a key minted at render;
 //   • success → the request and its cooling date; failure → named (blocked on a race / concurrency / server) with the SAME key; "within 30
 //     days" refused by name.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

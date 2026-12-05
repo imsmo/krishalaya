@@ -1,7 +1,6 @@
 // apps/web-storefront/src/test-render/trace-verify.render.test.tsx · PC-56 STORE-5b · C2 (canon W304) — the verify page: the SERVER's recompute per
 // step (recomputes ✓ / MISMATCH — every hash after it breaks / written before version 2), the chain's summary, the full hashes, the exact formula
 // and the steps to recompute, the seal (sealed at / not yet sealed), the honesty note, "Download the record" → the export page, the refusals.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));

@@ -8,7 +8,6 @@
 // PC-56 STORE-4b · C2: the thread now lives under the organisation's chrome (/<slug>/messages/[id]; the platform route is a door) — these
 // HOTFIX-6 guarantees are re-asserted against THAT page and its actions. Its DOM now also carries the order's id (the "Open order" link) and the
 // composer's key nonce (minted at render) — neither is a person; the person-uuid guarantee is unchanged.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));

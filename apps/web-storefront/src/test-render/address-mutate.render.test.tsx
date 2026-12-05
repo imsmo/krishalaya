@@ -4,7 +4,6 @@
 //     the default, or "no default until you add one" for the last; a key minted at render;
 //   • make-default confirm: before → after;
 //   • W3039: the act reaches the API; the outcome said on the book; W3040: not found / concurrency / server named, Retry with the SAME key.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

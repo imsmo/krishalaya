@@ -3,7 +3,6 @@
 // line that cannot be bought says WHY by name; a line below its minimum says the minimum; "Resolve N items" replaces the checkout link while
 // anything blocks; the summary is the items subtotal only; empty → THIS store's browse; error ≠ empty with Retry; buying paused (the flag or
 // the API's named refusal); sign-in required (no guest cart); signed in to ANOTHER store; no person's name; every §E refusal printed.
-import * as React from 'react';
 
 jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), notFound: () => { throw new Error('NEXT_NOT_FOUND'); }, redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); } }));
 jest.mock('../lib/i18n', () => {

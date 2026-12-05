@@ -7,7 +7,7 @@
     "dev": "next dev -p 3004",
     "build": "next build",
     "start": "next start -p 3004",
-    "lint": "next lint",
+    "lint": "ESLINT_USE_FLAT_CONFIG=true eslint src",
     "typecheck": "tsc --noEmit",
     "test": "jest",
     "test:render": "jest -c jest.render.config.js"

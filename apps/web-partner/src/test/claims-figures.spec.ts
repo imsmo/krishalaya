@@ -6,6 +6,7 @@ import {
   CLAIM_EVENT_CODES, CLAIM_STATUSES, SURVEY_STAGES, chipCounts, claimRef, claimStatusKey, claimsHref, claimsQuery, countsState, damageText, decidedRows, eventLabel, eventRows,
   isSurveyStage, reportText, reportedKey, stageCountsState, stageTabCount, statusRows, surveyStage, surveyStageCounts, surveysHref, waitingText, windowLabel,
 } from '../features/partner3/figures';
+import * as fs from 'node:fs';
 
 describe('PC-56 PARTNER-3a · the claims figures', () => {
   it('the statuses are the machine\'s nine; an unknown one prints as unrecognised; the reference is the id\'s head', () => {
@@ -83,7 +84,7 @@ describe('PC-56 PARTNER-3a · the claims figures', () => {
       .toEqual([{ key: 'partner3.report.noDamageRecorded' }, { key: 'partner3.report.noDamageRecorded' }]);
     expect([reportText({ status: 'unknown_status', damagePercent: null }), reportText(null)]).toEqual([{ key: 'partner3.report.noSurveyYet' }, null]);
     // the source scan: `damageText` is the only producer of a "%" in the whole figures module (M2's neighbourhood)
-    const src = require('node:fs').readFileSync(`${__dirname}/../features/partner3/figures.ts`, 'utf8') as string;
+    const src = fs.readFileSync(`${__dirname}/../features/partner3/figures.ts`, 'utf8') as string;
     const body = src.split('\n').filter((l: string) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
     expect([...body.matchAll(/%/g)].length).toBe(1);
     expect(body).toMatch(/return Number\.isInteger\(v\)[^\n]*\$\{v\}%/);

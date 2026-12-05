@@ -5,7 +5,6 @@
 //   • ready → the receipt (file, rows, sha256, generated-at, requester = you) + "Download (link valid N minutes)" with N from the plane, every
 //     fetch logged; the mint → this app's download route with the token (never rendered into the page);
 //   • expired → the removal date + request again; failed → the plane's code by name + request again.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

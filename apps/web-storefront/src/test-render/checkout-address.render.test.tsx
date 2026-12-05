@@ -6,7 +6,6 @@
 //     the NEW address SELECTED and its methods re-quoted (W3050); failure is named, the values kept (W3051);
 //   • unserviceable is said kindly; a load error has Retry (W3052–W3054 DECOR); the W283 refusals printed by name; no slot, pickup, GSTIN,
 //     vehicle-note, 3PL, per-km, ₹50 slab, ₹450 minimum or "+18% GST" OFFERED.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

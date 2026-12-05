@@ -2,7 +2,6 @@
 // There was no notifications render test before this hotfix (the brief's "existing render test" did not exist — named in the report): this
 // one pins that the All tab asks the SDK with `unreadOnly: false` (serialised to the strict 'false' the API now reads — pinned by the SDK's
 // hotfix6 spec) and therefore lists READ rows too; the Unread tab asks `true` and lists unread only.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));

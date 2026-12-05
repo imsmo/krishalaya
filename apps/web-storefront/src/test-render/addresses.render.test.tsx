@@ -1,7 +1,6 @@
 // apps/web-storefront/src/test-render/addresses.render.test.tsx · PC-56 STORE-4a · C7 — canon W301 "Addresses" (components/account/AddressesScreen.tsx)
 // under BOTH chromes: the label BY CODE in three languages, the note, the receiver's phone MASKED, the country, the default badge, the empty
 // state with the add CTA, a load error that is not an empty book, both chromes' hrefs, the refusals (unserviceable, flagged off, driver view).
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

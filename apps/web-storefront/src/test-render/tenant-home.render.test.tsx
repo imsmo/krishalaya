@@ -8,7 +8,6 @@
 //   • the count is CAPPED ("1,000+ published"); "98.2%" is never rendered (refused by name); "members-only" ONLY when > 0;
 //     group lots off → the sentence AND no group-lot facet; cards name the ORGANISATION — never a farmer or member number;
 //   • "Verified organisation" only when the platform's approval says so.
-import * as React from 'react';
 
 type Shell = { kind: 'ok'; tenant: unknown; branding: unknown } | { kind: 'not_found' } | { kind: 'unavailable' };
 const mock: { shell: Shell; profile: unknown; listings: unknown; flags: unknown; lang: string } = { shell: { kind: 'not_found' }, profile: null, listings: null, flags: null, lang: 'en' };

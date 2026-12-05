@@ -6,7 +6,6 @@
 //   • an escrow-funded order: the escrow sentence ("this releases the payment to the organisation") and the quality-window line;
 //   • the act completes under the page's key (the same request on a double tap) → `?ok=received`;
 //   • the money buttons (the confirm's Yes, the Pay link) carry `kv-btn--money` (56px in every mode — D4).
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));

@@ -1,7 +1,6 @@
 // apps/web-storefront/src/test-render/press.render.test.tsx · PC-56 STORE-SWEEP-a · C3 (survey F-9; founders D5 / D7) — PRESS, reworded: no promised
 // reply time ("two business days" gone), no channel that does not exist — the press mailbox is the facts read (set → a mailto link; empty → "not
 // published yet"; a failed read → said), and the Contact page linked.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('server-only', () => ({}), { virtual: true });

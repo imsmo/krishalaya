@@ -7,7 +7,6 @@
 //   • mark read carries the row's instant and a key minted at render; "Mark all read" (an EXTRA) its own key; the acts send those keys;
 //   • empty: "All caught up — payment notices always reach you here"; an error is NOT empty (a Retry that reloads); no "Flagged off" state;
 //   • the refused canon claims printed by name (features/store4c/refusals.ts, surface `inbox`).
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

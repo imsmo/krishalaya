@@ -5,7 +5,6 @@
 //   • listed → the listing ("buy it as one purchase"); cancelled → the reason by its code + "See similar lots" (the group-lot facet); not found;
 //   • the `group_lots` flag OFF → "this organisation does not run group lots"; error → Retry reload (W3089–W3091 DECOR — "Register interest"
 //     refused by name); the platform /g/[id] is a door.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

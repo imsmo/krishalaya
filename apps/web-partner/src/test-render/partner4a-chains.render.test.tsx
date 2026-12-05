@@ -8,7 +8,7 @@
 // No form, no act, nothing written; no rupee figure and no percentage anywhere.
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { LenderChain } from '../components/partner4/LenderChain';
+import { LenderChain, LenderSwitchedOff } from '../components/partner4/LenderChain';
 import { PARTNER4_CHAINS, partner4RefusalKeys } from '../features/partner4/refusals';
 import { en } from '../i18n/en';
 import { gu } from '../i18n/gu';
@@ -75,7 +75,6 @@ describe('PC-56 PARTNER-4a · the lending chains (render)', () => {
     expect(text(renderToStaticMarkup(<LenderChain t={tr(en)} chain="loan_export" state="ready" mailbox={{ kind: 'error' }} />))).toContain(en['partner1.ops.mailboxError']);
   });
   it('the switched-off state of a lending page says switched off — never "unavailable", and never "lending is off" (there is no lending flag on this axis)', () => {
-    const { LenderSwitchedOff } = require('../components/partner4/LenderChain') as typeof import('../components/partner4/LenderChain');
     const html = renderToStaticMarkup(<LenderSwitchedOff t={tr(en)} page="portfolio" />);
     expect(html).toContain('data-kv-state="off"');
     expect(text(html)).toContain(en['partner.off.title']);

@@ -9,7 +9,6 @@
 //       → said; the review shows old vs new and the lock date; Save under the SAME key; success → "Updated — locks on <date>"; a failure named
 //       (locked, …) with Retry under the same key; a locked review has no form;
 //   every chain link returns to the review page, the edit page or the order — never the home page (the canon's W273 defect).
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

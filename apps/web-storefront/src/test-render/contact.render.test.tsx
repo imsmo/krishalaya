@@ -3,7 +3,6 @@
 // link; the entity and the registered office likewise; the self-serve signup link; the 4b door named (message the organisation from the order or
 // the lot); Grievances → /trust-data#grievances; phone, short code, chat app, callbacks, one ticket system, the languages-by-voice line and the
 // legal figures refused by name.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('server-only', () => ({}), { virtual: true });

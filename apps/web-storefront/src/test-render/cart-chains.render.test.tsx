@@ -5,7 +5,6 @@
 //   • W3045 confirm: Remove ("you can add it again"), Accept with BOTH numbers (the price the buyer saw rides as expectedPriceMinor);
 //     W3046 success: removed / accepted notices; W3047 failure: the price changed AGAIN (the newest numbers), the line gone (its reason);
 //   • the actions: a decimal STRING to the API, never a float; refusals mapped by name into the URL; the typed value kept.
-import * as React from 'react';
 
 jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), notFound: () => { throw new Error('NEXT_NOT_FOUND'); }, redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); } }));
 jest.mock('../lib/i18n', () => {

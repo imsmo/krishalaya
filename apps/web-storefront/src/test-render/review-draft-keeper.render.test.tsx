@@ -6,7 +6,6 @@
 //   • the edit form (W3141) mounts it with `edit` (its "Send now" returns to the edit page); the edit's review step (W3142) mounts none;
 //   • the success renders mount `DraftDone` for THIS order: the order page `?status=reviewed` (W3146) and the review page `?ok=updated` (W3143);
 //   • the 5a `offline` refusal reworded.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));

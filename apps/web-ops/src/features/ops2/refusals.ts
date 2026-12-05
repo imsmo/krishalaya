@@ -63,8 +63,6 @@ export const SURFACES_2C: readonly Ops2Surface[] = ['billing', 'wh_insights', 's
 /** The pages OPS-2c builds that READ NOTHING (E7, E11) — zero inputs, no API client, no error state. */
 export const HONEST_2C: readonly Ops2Surface[] = ['wh_insights'];
 const BILLING_ALL: readonly Ops2Surface[] = ['billing', 'storage_export', 'storage_act'];
-const STORAGE_CHAINS: readonly Ops2Surface[] = ['storage_export', 'storage_act'];
-const EXPORTS_2C: readonly Ops2Surface[] = ['storage_export', 'wh_export'];
 const EXPORTS_ALL: readonly Ops2Surface[] = ['storage_export', 'wh_export', 'assay_export', 'enwr_export', 'weighbridge_export'];   // NAMED WIDENING (OPS-2b): the two 2b export chains; (OPS-2a): the weighbridge's
 
 export const OPS2_REFUSALS: readonly Ops2Refusal[] = Object.freeze([

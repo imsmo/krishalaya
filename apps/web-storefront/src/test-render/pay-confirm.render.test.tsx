@@ -2,7 +2,6 @@
 // pages moved under the organisation — their states are now proven in payment-processing.render.test.tsx). The PLATFORM's money routes are DOORS:
 //   /checkout, /checkout/pay, /checkout/confirm → the session's store (`/<slug>/checkout…`), carrying the order / group / status; /auctions/[id]
 //   → `/<slug>/auctions/[id]` for a signed-in buyer, else "open it from its organisation's store"; the store unreadable → said, with a Retry.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

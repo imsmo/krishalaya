@@ -2,7 +2,6 @@
 //   • the slug route renders the trace under the STORE's chrome (data-kv-chrome=<slug>, the store's own paths) and names the organisation;
 //   • ANOTHER organisation's lot (or certificate) on a store chrome is never rendered under this store's mark — it redirects to the platform's page;
 //   • no brand-domain literal anywhere in the markup.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));

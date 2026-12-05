@@ -10,7 +10,6 @@
 //   • FAILURE (W2469 / W3067) ×3: switched off (code not used), the route's rate limit with its wait, unavailable — each with Retry carrying
 //     the SAME key the first attempt used (W2470–W2472: an idempotent replay, no confirm page);
 //   • every §E refusal printed by name in kv-refused; no phone number in ANY href, on any state.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 const KEY = '0190a8b2-0000-7000-8000-00000000c0de';

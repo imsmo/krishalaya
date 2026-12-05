@@ -6,7 +6,6 @@
 //     organisation's own deadline — never "12h"), extended;
 //   • the store's `auctions` flag OFF → the honest state and NO list call; error (Retry reloads) ≠ empty ≠ off; the refusals by name;
 //   • the headers: "Auctions" / "My bids" / "Group lots" only when the store's flags are ON; the platform's /auctions is a door.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); },

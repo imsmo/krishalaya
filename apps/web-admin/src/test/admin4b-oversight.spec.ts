@@ -5,7 +5,7 @@ import {
   rulesRecoverable, buildUnmask, UNMASK_REASON_MIN, minorText, notificationKnown, instalmentLabel,
   bounceTone, seedingText, rateView, durationKey, breakdownTrustworthy, COVERAGE_FLOOR_PCT, orderedSlices,
   sliceWidthPct, hasUnattributed, buildOversightExport, isOversightExportReport,
-  type EligibilityView, type StateCounts, type Rate, type RejectionBreakdown,
+  type EligibilityView, type StateCounts, type RejectionBreakdown,
 } from '../features/schemes-registry/oversight';
 
 const bd = (over: Partial<RejectionBreakdown> = {}): RejectionBreakdown => ({

@@ -152,7 +152,7 @@ export function IotDashboardView({ t, state, readAt, overview, lastBreach, logge
 
 // ══ W401 · /iot/device?type=&id=&hours= ══
 export interface IotDeviceProps { t: Tr; state: IotState | 'notFound'; readAt: number; hours: number; type: SubjectType | null; id: string | null; detail: ColdSubjectDetail | null; lang?: string }
-export function IotDeviceView({ t, state, readAt, hours, type, id, detail, lang = 'en' }: IotDeviceProps) {
+export function IotDeviceView({ t, state, hours, type, id, detail, lang = 'en' }: IotDeviceProps) {
   if (state === 'off' || state === 'forbidden') return <NotShown t={t} state={state} page="device" surface="iot_device" />;
   const self = type && id ? deviceHref(type, id, hours) : IOT.device;
   const sep = self.includes('?') ? '&' : '?';

@@ -3,7 +3,6 @@
 // with the other store's sign-in link, a suspended seller, sold out, buying paused, a failure) — never "check your entry"; the button says
 // "Add N <unit> to cart" (no line total); success → "View cart" → THIS store's cart; an anonymous visitor is told a cart needs a sign-in; the
 // action sends a DECIMAL STRING and maps the API's refusal into the URL.
-import * as React from 'react';
 
 jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), notFound: () => { throw new Error('NEXT_NOT_FOUND'); }, redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); } }));
 jest.mock('../lib/env', () => ({ env: { publicApiUrl: 'https://api.test', serverApiUrl: 'https://api.test', appName: 'Krishalaya', siteUrl: '', platformTenantSlug: null, tenantAppUrl: null, razorpayKeyId: null } }));

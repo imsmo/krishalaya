@@ -7,7 +7,6 @@
 //   • the returns form is gone; the dispute form only with the store's `disputes` flag (else "not available in this store");
 //   • a cancelled order says who ended it (the system: the organisation did not confirm in time) and what happened to the money;
 //   • a stranger → notFound; a load error → Retry + Back; the platform /orders/[id] is a door.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); },

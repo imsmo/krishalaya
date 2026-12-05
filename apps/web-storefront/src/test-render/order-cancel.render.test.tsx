@@ -6,7 +6,6 @@
 //   • every named failure (moved forward + the dispute door, not a party, reason / note refusals with the values kept, concurrency → the SAME
 //     key, anything else); success → the order page `?ok=cancelled`;
 //   • not cancellable (picked up or later) → said, with the way to raise a problem; the refusals (the fee ladder, bank days, "notified").
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); },

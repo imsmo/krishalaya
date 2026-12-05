@@ -2,7 +2,6 @@
 // FORM CHAIN PRINTS THE REFUSAL AND THE LIVE ACT. `/offline?form=error|review|success|failure` under both chromes: each state says "Add to cart —
 // needs signal. Nothing is saved on the phone.", its own true sentence, a link to the LIVE act (the store's browse, with signal) and back to the
 // offline rules — never the canon's W273 links (DELTA); "the audit trail has the entry", "reconcile zero-sum" and "page the on-call" refused.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('server-only', () => ({}), { virtual: true });

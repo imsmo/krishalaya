@@ -2,7 +2,6 @@
 // (/[tenantSlug]/sellers): the profile (verified = the platform's approval), the capped live-listing count, the live grid + Show more, the
 // verified-purchase reviews aggregate ONLY with the reviews flag ON and with NO identity (founder D1); "Follow", the farmer's identity, the
 // badges, "reviews translated" and bulk pricing refused by name; ERROR with Retry; the kill-switch OFF.
-import * as React from 'react';
 
 jest.mock('../lib/session', () => ({ requireSession: async () => 'tok' }));
 jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), notFound: () => { throw new Error('NEXT_NOT_FOUND'); }, redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); } }));

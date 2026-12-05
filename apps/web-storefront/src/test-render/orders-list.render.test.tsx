@@ -5,7 +5,6 @@
 //   • awaiting payment + the acceptance deadline — never for an auction order;
 //   • a load error is NOT an empty list (said, with a Retry that reloads); an empty tab says so with "Browse this store"; keyset Next;
 //   • the platform's /orders is a door to the session's store (tab and cursor carried); the store unreadable → said, with a Retry.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); },

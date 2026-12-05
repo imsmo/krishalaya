@@ -4,7 +4,6 @@
 //     listing title), "You: …", a reported preview → "hidden pending review", the unread count, the lock with its kind;
 //   • no person's name or uuid anywhere in the page; keyset Next; empty (the true sentence); error ≠ empty, Retry = a reload;
 //   • an entry point's failure is said by name; the refusals by name; the platform /messages is a door to /<slug>/messages.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

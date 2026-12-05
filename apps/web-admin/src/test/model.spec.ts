@@ -4,6 +4,8 @@ import {
   modelStatusKey, modelStatusTone, parseThreshold, validReason, formatThreshold4, formatPercent2,
   buildTuneThreshold, ModelActionError,
 } from '../features/ai-models/model';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 
 describe('model state machine', () => {
   it('has the four statuses', () => {
@@ -68,8 +70,6 @@ describe('builders', () => {
   // PC-56 FOLLOW-1d (D-1): the single-operator promote (POST ai/models/:id/promote) is removed from admin-api, so its body builder
   // and its form are gone too; nothing in the console may call that route again.
   it('no console code calls the removed single-operator promote route', () => {
-    const fs = require('node:fs') as typeof import('node:fs');
-    const path = require('node:path') as typeof import('node:path');
     const root = path.join(__dirname, '..');
     const files = ['app/ai-models/actions.ts', 'app/ai-models/[id]/page.tsx', 'features/ai-models/model.ts'];
     for (const f of files) {

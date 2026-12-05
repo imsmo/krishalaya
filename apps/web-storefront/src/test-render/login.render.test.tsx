@@ -9,7 +9,6 @@
 //   no rendered href or hidden value carries a phone number.
 // The request-scoped modules are jest fakes (the seam web-tenant's rtl-sweep test documents); `useFormStatus` (Next's React canary) is
 // supplied for react-dom 18.3.1's server renderer.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 const mockState: {

@@ -6,7 +6,6 @@
 //   • the brand is the platform store name from packages/tokens (founder D2) with the catalogue's vernacular sub-line;
 //   • no "1800" / "*123#" / "12 languages" / "Gujarat" (region-neutral, no helpline the gateway cannot answer);
 //   • GMV and the mandi pulse are REFUSALS (a sentence, never a figure); the counts print "as of" (AsOf); never-computed → "not counted yet".
-import * as React from 'react';
 
 const mock: { stats: unknown; feed: unknown; cats: unknown; lang: string } = { stats: null, feed: null, cats: [], lang: 'en' };
 const fail = (status: number) => { throw Object.assign(new Error('api'), { status }); };

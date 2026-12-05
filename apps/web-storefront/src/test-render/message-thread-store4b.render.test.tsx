@@ -6,7 +6,6 @@
 //   • ⋮ "Report" only on another party's visible message; the refusals by name (call, block, translation, transcript, AI, KYC, mic, …);
 //   • NO uuid in the DOM but the thread's, the messages', the context's and the key nonces (never a person's); flag OFF → the sentence, no
 //     API call; a thread that is not the buyer's → notFound; the platform /messages/[id] is a door carrying the id.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

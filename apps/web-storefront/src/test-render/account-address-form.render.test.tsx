@@ -5,7 +5,6 @@
 //     literal), the postal field on the one rule (4–10 digits, no six-digit pin), and a key minted at render;
 //   • a NON-INDIAN postal code (five digits, GB) is accepted and sent with the country and the key; a missing country is refused by name;
 //   • the receiver phone is printed MASKED on every card — the full number never reaches the page.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));

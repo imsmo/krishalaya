@@ -3,7 +3,6 @@
 //     "platform-verified"; the number, issuer, validity, what it covers; a rejected certificate shows its reason; expired / pending meanings;
 //   • the lookup FORM by number (the store's organisation; the platform asks for the organisation too); not published ≠ not found;
 //   • the refusals by name; no uuid in the markup.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));

@@ -3,7 +3,6 @@
 //   • queued (W3154): the position and the plane's ETA, "Check ready page", Back → the verify page;
 //   • ready (W3155): the receipt (file, rows, sha256, generated-at, You), "Download (link valid 15 minutes)" from the plane's TTL, every fetch
 //     logged, CSV not JSON; "signed" refused.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));

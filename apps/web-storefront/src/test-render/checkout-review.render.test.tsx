@@ -7,7 +7,6 @@
 //   • the GST sentence (D5), the quality window FROM THE API (hours), "payment is processed by {platform}" (D8), the snapshot sentence;
 //   • the Place button locks (pending); the stock that shrank at placement → back here with the remainder and "reduce or remove" (no partial
 //     take); mixed currencies named; a line problem → this store's cart; the W285 refusals by name.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

@@ -3,7 +3,6 @@
 //     "step n of N" and SHORT hashes, the sold line with NO money, the seal sentence (or "not yet sealed"), the certificates (type from the
 //     vocabulary, linked to W305), "Check the record yourself" → W304, the refusals; no uuid in the markup but the certificate id;
 //   • the states: in progress (no events), not published, NO LONGER published, not found (404), the error with Retry (a reload).
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));

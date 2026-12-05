@@ -5,7 +5,6 @@
 // `offers` flag is OFF and shown when ON; the auction door only with `auctions` ON; escrow only with online payments ON; the lock; NO
 // person; the TOMBSTONE (sold out / paused / expired / withdrawn) with the title and NO price, "Ask the seller to relist" → the organisation;
 // ERROR with Retry; the kill-switch OFF; the §E refusals of this surface printed by name.
-import * as React from 'react';
 
 jest.mock('../lib/session', () => ({ requireSession: async () => 'tok' }));
 jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), notFound: () => { throw new Error('NEXT_NOT_FOUND'); }, redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); } }));

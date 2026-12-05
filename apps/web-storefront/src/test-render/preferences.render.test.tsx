@@ -7,7 +7,6 @@
 //   • senior mode posts the device cookie and says "on this device";
 //   • the review renders the server's three previews + the consent half; Save sends each act with its derived key; each failure is NAMED, with
 //     the same key on Retry; the success says what applies where; the refusals by name; the old /notifications/preferences is a door.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

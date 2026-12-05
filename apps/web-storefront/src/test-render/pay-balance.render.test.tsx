@@ -4,7 +4,6 @@
 //   • "Deposit applied −X · Balance due Y" above the amount for an auction order (server figures; none without a deposit);
 //   • wallet pay is offered when the wallet covers the BALANCE (even though it does not cover the total);
 //   • ORDER_PAYMENT_AMOUNT_MISMATCH is refused BY NAME (the attempt action and the page), never "something went wrong".
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); },

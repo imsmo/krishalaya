@@ -9,7 +9,7 @@ import { en } from '../i18n/en';
 import { hi } from '../i18n/hi';
 import { gu } from '../i18n/gu';
 import {
-  ACT_CODES, COUPONS_HREF, COUPON_FIELDS, COUPON_OUTCOMES, COUPON_REFUSALS, COUPON_STATUSES, DISCOUNT_TYPES, ENGINE_TYPES, MONEY_STATES, NEW_COUPON_HREF, NEW_PROMOTION_HREF,
+  ACT_CODES, COUPONS_HREF, COUPON_FIELDS, COUPON_OUTCOMES, COUPON_REFUSALS, COUPON_STATUSES, DISCOUNT_TYPES, ENGINE_TYPES, MONEY_STATES,
   NO_ENGINE_TYPES, OFFERS_HREF, PROMOTION_FIELDS, PROMOTION_REFUSALS, PROMOTION_STATUSES, PROMO_ACTS, actHref, actsFor, codeKey, consoleState, couponCreateBody, couponEntries,
   couponPanelHref, couponStatusKey, cursorFrom, deleteHref, failureCodesFrom, isMoneyField, localToIso, moneyStateKey, outcomeKey, promoStatusKey, promotionCreateBody,
   promotionEntries, retryIsMutation, rupeesToMinor, typeLabel, usesKey,

@@ -3,7 +3,6 @@
 // refused BY NAME; the grievance block and the company facts from the platform-facts read — each fact SET printed (a mailbox as a mailto link),
 // each EMPTY one "not published yet", and with every fact empty there is no `@` on the page; a failed read is said (never "not published");
 // none of the canon's legal figures ("48 hours / 30 days / intermediary rules") unless they are the published facts.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('server-only', () => ({}), { virtual: true });

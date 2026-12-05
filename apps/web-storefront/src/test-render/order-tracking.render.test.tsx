@@ -9,7 +9,6 @@
 //   • the W292 refusals printed by name; no "Loading", no map, no person.
 //   • NOTIFY-1a: "Your delivery code" ONLY for a 6-digit code from the buyer's read (logistics ON) — a null code, a malformed one, a refused read or
 //     the flag OFF draw no card and never break the page; the code never appears in an href; the section says how the code reaches the buyer.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); },

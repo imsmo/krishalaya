@@ -4,7 +4,6 @@
 //   • online payments OFF → the single honest line "pay on delivery; the organisation confirms" and NO method radio (HOTFIX-4 D2);
 //   • the escrow sentence (D6) and the refund sentence as the code has it (D3); the W284 refusals by name; no COD cap, NEFT, "GST-matched
 //     invoices", pay-later or helpline OFFERED; the choice is server-held (choosePaymentAction writes it; the URL carries only the step).
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

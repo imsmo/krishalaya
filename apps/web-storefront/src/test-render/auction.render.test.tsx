@@ -5,7 +5,6 @@
 //     connection lost → Retry / flagged off (the DB flag decides);
 //   • the bid form only with a session of THIS organisation (its key minted at render); the amount parsed with the API's exponent;
 //   • shill detection, outbid SMS, the seller's rating, the mandi price and masked bidder names refused by name.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

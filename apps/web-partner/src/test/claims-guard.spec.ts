@@ -3,6 +3,8 @@
 // `partner.`, `partner1.` — in en, hi and gu: no mailbox ('@'), no brand domain, no helpline, no country code, no round-the-clock promise, no
 // hardware-key name, no penny-drop, no "invisible by construction", no "emailed", no sandbox money, no comparison with other lenders, no
 // business hours, no severity labels, no LA-number.
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { en } from '../i18n/en';
 import { hi } from '../i18n/hi';
 import { gu } from '../i18n/gu';
@@ -169,8 +171,6 @@ describe('PC-56 PARTNER-2b · claims guard (where the money is not)', () => {
     expect(en['partner2.reports.neverFile']).toMatch(/^We never file for you/);
   });
   it('the premiums page cannot print money: its view and page import no money formatter and carry no rupee sign, no "collected", no premium amount, no currency formatter (M1)', () => {
-    const fs = require('node:fs') as typeof import('node:fs');
-    const path = require('node:path') as typeof import('node:path');
     const SRC = path.join(__dirname, '..');
     for (const rel of ['components/partner2/InsurerPremiumsView.tsx', 'app/insurer/premiums/page.tsx']) {
       const code = fs.readFileSync(path.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
@@ -625,9 +625,7 @@ describe('PC-56 PARTNER-4a · claims guard (the lender\'s own book)', () => {
     }
   });
   it('no lending view or page prints a percentage sign, a rate word or a money-record anchor (M8 kills here)', () => {
-    const fs2 = require('node:fs') as typeof import('node:fs');
-    const path2 = require('node:path') as typeof import('node:path');
-    const SRC = path2.join(__dirname, '..');
+    const SRC = path.join(__dirname, '..');
     for (const rel of ['components/partner4/LenderQueueView.tsx', 'components/partner4/LenderApplicationView.tsx', 'components/partner4/LenderPortfolioView.tsx',
       'components/partner4/LenderLoanView.tsx', 'components/partner4/LenderChain.tsx', 'components/partner4/LendingSubNav.tsx',
       'components/partner4/LenderPayoutsView.tsx', 'components/partner4/LenderRepaymentsView.tsx', 'components/partner4/LenderBatchView.tsx',
@@ -636,7 +634,7 @@ describe('PC-56 PARTNER-4a · claims guard (the lender\'s own book)', () => {
       // PC-56 PARTNER-4c · the two KCC views and the two KCC pages
       'components/partner4/LenderKccView.tsx', 'components/partner4/LenderKccDrawlsView.tsx',
       'app/lender/kcc/[id]/page.tsx', 'app/lender/kcc/[id]/drawls/page.tsx']) {
-      const code = fs2.readFileSync(path2.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+      const code = fs.readFileSync(path.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
       for (const [name, re] of [['%', /%/], ['toFixed', /toFixed/], ['percent', /percent/i], ['borrowerUserId', /borrowerUserId/], ['channel', /channel/i],
         ['ledgerTxn', /ledgerTxn|ledger_txn/i], ['originationFee', /originationFee|origination_fee/i], ['narrative', /narrative/i],
         // PC-56 PARTNER-4c · not one field of the drawl ledger may be named in a lending view or page
@@ -744,20 +742,18 @@ describe('PC-56 PARTNER-5a · claims guard (the book in arrears, as counts)', ()
     expect(en['partner5.aging.sumCheck']).toMatch(/^The six rows add up to the servicing book’s outstanding: \{sum\} = \{total\}$/);
   });
   it('no arrears view or page names a percentage, a float formatter, a borrower, a channel, a reason or a cause in its CODE (M5 has a twin here)', () => {
-    const fs2 = require('node:fs') as typeof import('node:fs');
-    const path2 = require('node:path') as typeof import('node:path');
-    const SRC = path2.join(__dirname, '..');
+    const SRC = path.join(__dirname, '..');
     const files = ['components/partner5/LenderAgingView.tsx', 'components/partner5/LenderWriteoffsView.tsx', 'components/partner5/LenderChain5.tsx',
       'app/lender/portfolio/aging/page.tsx', 'app/lender/portfolio/writeoffs/page.tsx',
       // PC-56 PARTNER-5b · NAMED UPDATE: the three honest collections views and pages join the scan (and the folder listing below)
       'components/partner5/LenderCollectionsView.tsx', 'components/partner5/LenderCollectionsCaseView.tsx', 'components/partner5/LenderRestructureView.tsx',
       'app/lender/collections/page.tsx', 'app/lender/collections/[id]/page.tsx', 'app/lender/collections/[id]/restructure/page.tsx'];
-    expect(fs2.readdirSync(path2.join(SRC, 'components', 'partner5')).filter((f) => f.endsWith('.tsx')).sort())
+    expect(fs.readdirSync(path.join(SRC, 'components', 'partner5')).filter((f) => f.endsWith('.tsx')).sort())
       // PC-56 PARTNER-5c · NAMED UPDATE: + LenderReportsView.tsx (W214) — scanned by its own 5c code scan below (its i18n key names the
       // production-zero REASON, so this scan's `reason` ban is not the right instrument for it)
       .toEqual(['LenderAgingView.tsx', 'LenderChain5.tsx', 'LenderCollectionsCaseView.tsx', 'LenderCollectionsView.tsx', 'LenderReportsView.tsx', 'LenderRestructureView.tsx', 'LenderWriteoffsView.tsx']);
     for (const rel of files) {
-      const code = fs2.readFileSync(path2.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+      const code = fs.readFileSync(path.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
       expect([rel, code.length > 300]).toEqual([rel, true]);
       for (const [name, re] of [['%', /%/], ['toFixed', /toFixed/], ['percent', /percent/i], ['borrowerUserId', /borrowerUserId|borrower_user_id/],
         ['channel', /channel/i], ['reason', /reason/i], ['cause', /cause/i], ['writtenOffAt', /writtenOffAt|written_off_at|writtenOffBy/i]] as const) {
@@ -882,12 +878,10 @@ describe('PC-56 PARTNER-5b · claims guard (collections the platform does not do
     for (const s of ['confirm', 'success', 'failure']) expect(/accept/i.test(en[`partner5.chain.restructureAct.${s}.body`])).toBe(false);
   });
   it('the three pages and their three views name no read, no input, no figure, no borrower and no proposal field in their CODE', () => {
-    const fs2 = require('node:fs') as typeof import('node:fs');
-    const path2 = require('node:path') as typeof import('node:path');
-    const SRC = path2.join(__dirname, '..');
+    const SRC = path.join(__dirname, '..');
     for (const rel of ['components/partner5/LenderCollectionsView.tsx', 'components/partner5/LenderCollectionsCaseView.tsx', 'components/partner5/LenderRestructureView.tsx',
       'app/lender/collections/page.tsx', 'app/lender/collections/[id]/page.tsx', 'app/lender/collections/[id]/restructure/page.tsx']) {
-      const code = fs2.readFileSync(path2.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+      const code = fs.readFileSync(path.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
       expect([rel, code.length > 300]).toEqual([rel, true]);
       for (const [name, re] of [['partnerClient', /partnerClient|api-client|@krishalaya\/sdk-js/], ['mailbox', /mailbox/i], ['<input', /<input|<select|<textarea|<form|<label|htmlFor/],
         ['formatMoney', /formatMoney|formatCount|toFixed|%/], ['borrower field', /borrowerUserId|borrower_user_id|borrowerName|phone/i],
@@ -1010,11 +1004,9 @@ describe('PC-56 PARTNER-5c · claims guard (the promise the platform sets)', () 
     for (const cat of [hi, gu]) expect((cat as Record<string, string>)['partner4.refusal.onTime']).not.toBe(en['partner4.refusal.onTime']);
   });
   it('the W214 page and view name no percentage, no float formatter, no division and no latency arithmetic in their CODE; the dashboard view no longer formats a share', () => {
-    const fs2 = require('node:fs') as typeof import('node:fs');
-    const path2 = require('node:path') as typeof import('node:path');
-    const SRC = path2.join(__dirname, '..');
+    const SRC = path.join(__dirname, '..');
     for (const rel of ['components/partner5/LenderReportsView.tsx', 'app/lender/reports/page.tsx', 'components/partner1/DashboardView.tsx']) {
-      const code = fs2.readFileSync(path2.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+      const code = fs.readFileSync(path.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
       expect([rel, code.length > 300]).toEqual([rel, true]);
       for (const [name, re] of [['%', /%/], ['toFixed', /toFixed/], ['percent', /percent/i], ['bpsPercentText', /bpsPercentText|approvalRateBps|shareBps|onTime\./],
         ['division of figures', /\b(withinPromise|decided|within|medianSec|p90Sec)\s*\//], ['seconds arithmetic', /\/\s*3600|\/\s*60\b|\*\s*100\b/], ['Math', /Math\./]] as const) {
@@ -1102,12 +1094,10 @@ describe('PC-56 PARTNER-6a · claims guard (where a claim is not paid)', () => {
     for (const k of ['partner6.settlements.windowFy', 'partner6.settlements.windowRange']) expect([k, /filed/i.test(en[k])]).toEqual([k, true]);
   });
   it('the W260 / W261 views and pages print no money in their CODE: no currency formatter, no amount or approvedMinor field, no "%", no rupee sign', () => {
-    const fs2 = require('node:fs') as typeof import('node:fs');
-    const path2 = require('node:path') as typeof import('node:path');
-    const SRC = path2.join(__dirname, '..');
+    const SRC = path.join(__dirname, '..');
     for (const rel of ['components/partner6/InsurerSettlementsView.tsx', 'components/partner6/InsurerSettlementView.tsx', 'components/partner6/InsurerChain6.tsx',
       'app/insurer/settlements/page.tsx', 'app/insurer/settlements/[id]/page.tsx', 'features/partner6/figures.ts']) {
-      const code = fs2.readFileSync(path2.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+      const code = fs.readFileSync(path.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
       expect([rel, code.length > 300]).toEqual([rel, true]);
       for (const [name, re] of [['formatMoney', /formatMoney|formatCurrency|Intl\.NumberFormat|toLocaleString|toFixed/], ['amount field', /approvedMinor|approved_minor|amountMinor|amount_minor|sumInsured|\bamount\b/i],
         ['%', /%/], ['₹', /₹/], ['claimant field', /claimant|holderName|fullName|accountLast4|account_last4|ifsc|payoutId|payout_id|surveyor/i], ['<input', /<input|<select|<textarea|<form/]] as const) {
@@ -1208,12 +1198,10 @@ describe('PC-56 PARTNER-6b · claims guard (consent and the filings the platform
     for (const k of Object.keys(en).filter((x) => SCOPE_6B.test(x) || x.startsWith('partner6.refusal.'))) expect([k, /revocab|time-?boxed|standing access|within \d+ seconds|both sides/i.test(en[k])]).toEqual([k, false]);
   });
   it('the W213 / W224 views, pages and chain carry no figure in their CODE: no number formatter, no count, no "%", no input', () => {
-    const fs2 = require('node:fs') as typeof import('node:fs');
-    const path2 = require('node:path') as typeof import('node:path');
-    const SRC = path2.join(__dirname, '..');
+    const SRC = path.join(__dirname, '..');
     for (const rel of ['components/partner6/LenderConsentsView.tsx', 'components/partner6/LenderRegulatoryView.tsx', 'components/partner6/LenderChain6.tsx',
       'app/lender/consents/page.tsx', 'app/lender/reports/regulatory/page.tsx']) {
-      const code = fs2.readFileSync(path2.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+      const code = fs.readFileSync(path.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
       expect([rel, code.length > 300]).toEqual([rel, true]);
       for (const [name, re] of [['formatter', /Intl\.NumberFormat|toLocaleString|toFixed|formatMoney/], ['count field', /\.length|count|total|\bn\b=|\{n\}/i],
         ['%', /%/], ['₹', /₹/], ['person field', /userId|user_id|phone|fullName|full_name|gender|land_parcels|landParcel|purposeRef|purpose_ref|expiresAt|expires_at|grantedAt|granted_at/i],
@@ -1305,12 +1293,10 @@ describe('PC-56 PARTNER-6c · claims guard (what the platform tells a partner pe
     expect(en['partner6.notifications.statement']).toMatch(/delivery log is on the Webhooks page/);
   });
   it('the W270 / W271 views, pages, chain and language act carry no inbox, item, counter, person field or literal language list in their CODE', () => {
-    const fs2 = require('node:fs') as typeof import('node:fs');
-    const path2 = require('node:path') as typeof import('node:path');
-    const SRC = path2.join(__dirname, '..');
+    const SRC = path.join(__dirname, '..');
     for (const rel of ['components/partner6/AccountNotificationsView.tsx', 'components/partner6/AccountNotificationPrefsView.tsx', 'components/partner6/AccountChain6.tsx',
       'app/account/notifications/page.tsx', 'app/account/notifications/preferences/page.tsx', 'app/account/notifications/preferences/actions.ts', 'features/partner6/language.ts']) {
-      const code = fs2.readFileSync(path2.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+      const code = fs.readFileSync(path.join(SRC, rel), 'utf8').split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
       expect([rel, code.length > 300]).toEqual([rel, true]);
       for (const [name, re] of [['formatter', /Intl\.NumberFormat|toLocaleString|toFixed|formatMoney/], ['count / unread field', /\bunread\b|\bcounts?\b|\btotal\b/i],
         ['%', /%/], ['₹', /₹/], ['person field', /userId|user_id|phone|fullName|full_name|policyholder|payee|surveyor/i],

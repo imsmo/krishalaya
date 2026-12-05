@@ -9,7 +9,6 @@
 //     (edit until <date> + "Edit my review") and Locked (no edit link); a form error keeps the values (the held draft);
 //   • the order page's W290 door reads the flag: ON → the organisation's review route; OFF → the honest sentence;
 //   • the platform /orders/[id]/review is a door to the organisation's.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));

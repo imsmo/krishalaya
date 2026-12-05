@@ -3,7 +3,6 @@
 // order with its mechanism; "the whole order payment" stated; none of "3%", "6 hours", "credits", "photos" as a promise, "disputed value only" or
 // "held until" anywhere (mutant M4 prints "freezes the disputed value only" → red); the store's `disputes` flag decides the dispute rules (OFF →
 // "this organisation has not switched on disputes"; unreadable → said so); the refusals by name; no platform name under a store.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('server-only', () => ({}), { virtual: true });

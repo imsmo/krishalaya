@@ -7,6 +7,8 @@ import {
   OPS5_CANON_FILES, OPS5_CHAIN_GROUPS, OPS5_CHAINS, OPS5_DELTAS, OPS5_REFUSALS, SURFACES_5A, SURFACES_5B, chain5ById, chain5State, ops5RefusalKeys,
   type Ops5Surface,
 } from '../features/ops5/refusals';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { en } from '../i18n/en';
 import { hi } from '../i18n/hi';
 import { gu } from '../i18n/gu';
@@ -29,7 +31,7 @@ describe('PC-56 OPS-5 · the registry', () => {
     expect(Object.fromEntries(a.map((f) => [f.file.split('-')[0], f.verdict]))).toEqual({ W402: 'REAL', W403: 'BUILT (read)', W3292: 'REAL', W3293: 'REAL', W3294: 'REAL' });
     expect(Object.fromEntries(b.map((f) => [f.file.split('-')[0], f.verdict]))).toEqual({ W369: 'BUILT (read)', W3321: 'REAL', W3322: 'REAL', W3323: 'PARITY-DECOR', W3324: 'PARITY-DECOR', W3325: 'PARITY-DECOR' });
     // the type itself: no `pending_` value survives in the registry source
-    expect(/pending_/.test(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'features', 'ops5', 'refusals.ts'), 'utf8').split('\n').filter((l: string) => !/^\s*(\/\/|\/?\*)/.test(l)).join('\n'))).toBe(false);
+    expect(/pending_/.test(fs.readFileSync(path.join(__dirname, '..', 'features', 'ops5', 'refusals.ts'), 'utf8').split('\n').filter((l: string) => !/^\s*(\/\/|\/?\*)/.test(l)).join('\n'))).toBe(false);
   });
   it('the chain groups: 8 files, each in exactly one of three groups; with the 3 pages they make the 11', () => {
     const all = OPS5_CHAIN_GROUPS.flatMap((g) => g.files);

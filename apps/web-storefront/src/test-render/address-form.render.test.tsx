@@ -5,7 +5,6 @@
 //   • the key minted at render rides the chain to Submit — and back on Retry; a blank phone on an edit keeps the current one;
 //   • W3036: success for a copied edit → the book `?ok=copied`; W3037: each named failure (validation / label / not found / concurrency /
 //     server), the values and the key kept.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

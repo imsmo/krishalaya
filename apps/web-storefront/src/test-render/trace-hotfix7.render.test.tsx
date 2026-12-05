@@ -4,7 +4,6 @@
 //   • OFF ≠ NOT FOUND: TRACE_NOT_PUBLISHED renders "not published" (noindex metadata) — never the 404; TRACE_SCAN_NOT_FOUND is the 404.
 // PC-56 STORE-5b: the page is now the shared TraceScreen (v3): the organisation line is `store5b.trace.recordedBy`, steps print their LABELS
 // (`trace.step.*` — "in transit" was the raw code), and the page reads more mocks (env, the language-aware client for the certificate types).
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

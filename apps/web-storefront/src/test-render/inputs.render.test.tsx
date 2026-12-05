@@ -2,7 +2,6 @@
 // the inputs subtree of the PUBLIC tree (commerce kind input_regulated — data, not a code); the "Licence required to buy" LOCK shown on the
 // card, never used to hide it; nothing about licence states; FIFO / expiry / MRP-capped / 18+ / the label helpline / "hasn't switched on input
 // sales" refused by name; no inputs category → said plainly; ERROR with Retry; the kill-switch OFF.
-import * as React from 'react';
 
 jest.mock('../lib/session', () => ({ requireSession: async () => 'tok' }));
 jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), notFound: () => { throw new Error('NEXT_NOT_FOUND'); }, redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); } }));

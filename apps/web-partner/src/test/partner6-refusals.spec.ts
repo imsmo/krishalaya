@@ -5,6 +5,7 @@
 // DELTAs recorded; and — the i18n parity of this wave (web-partner has no separate i18n-parity spec; partner5-refusals carries the same
 // check) — every `partner6.` key in all three catalogues, none English-only, no "%" and no "₹" in any `partner6.` value.
 import * as fs from 'node:fs';
+import * as path from 'node:path';
 import { en } from '../i18n/en';
 import { hi } from '../i18n/hi';
 import { gu } from '../i18n/gu';
@@ -152,7 +153,7 @@ describe('PC-56 PARTNER-6a · i18n parity for partner6.*', () => {
 describe('PC-56 PARTNER-6b · the lender\'s two honest pages and their four DECOR chains in the registry', () => {
   it('no `pending_6b` survives anywhere — not as a verdict, not in the registry\'s source, not in the verdict type', () => {
     expect(PARTNER6_CANON_FILES.some((f) => (f.verdict as string) === 'pending_6b')).toBe(false);
-    const src = fs.readFileSync(require('node:path').join(__dirname, '..', 'features', 'partner6', 'refusals.ts'), 'utf8')
+    const src = fs.readFileSync(path.join(__dirname, '..', 'features', 'partner6', 'refusals.ts'), 'utf8')
       .split('\n').filter((l: string) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
     expect(src.includes('pending_6b')).toBe(false);
     expect(/P6B\(/.test(src)).toBe(false);
@@ -216,7 +217,7 @@ describe('PC-56 PARTNER-6b · the lender\'s two honest pages and their four DECO
 // ══ PC-56 PARTNER-6c · WHAT THE PLATFORM TELLS A PARTNER PERSON (founder 6c-1 … 6c-6; doors Q5-A / Q7-A) ══════════════════════════════════════
 describe('PC-56 PARTNER-6c · every partner person\'s two account pages, the REAL language chain and two DECOR chains in the registry', () => {
   it('no `pending_6c` survives anywhere — not as a verdict, not in the registry\'s source, not in the verdict type; 31 of 31 decided', () => {
-    const src = fs.readFileSync(require('node:path').join(__dirname, '..', 'features', 'partner6', 'refusals.ts'), 'utf8')
+    const src = fs.readFileSync(path.join(__dirname, '..', 'features', 'partner6', 'refusals.ts'), 'utf8')
       .split('\n').filter((l: string) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
     expect(/\bpending_\w*/.test(src)).toBe(false);
     expect(/P6C\(/.test(src)).toBe(false);
@@ -305,7 +306,7 @@ describe('PC-56 PARTNER-6c · the partner panel: 222 canon files, each with exac
   });
   it('no `pending_*` value survives in ANY partner registry\'s source (code only; a positive control proves the scan fires)', () => {
     const PENDING = /\bpending_\w*/;
-    const code = (n: number) => fs.readFileSync(require('node:path').join(__dirname, '..', 'features', `partner${n}`, 'refusals.ts'), 'utf8')
+    const code = (n: number) => fs.readFileSync(path.join(__dirname, '..', 'features', `partner${n}`, 'refusals.ts'), 'utf8')
       .split('\n').filter((l: string) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
     // the positive control: the scan fires on the shape every earlier wave's placeholder had, and not on a word that merely contains it
     expect(PENDING.test("verdict: 'pending_6c' as const")).toBe(true);

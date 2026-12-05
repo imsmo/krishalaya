@@ -4,7 +4,6 @@
 //   • no GMV figure — the 1b refusal printed instead; no "12 languages", no USSD, no "voice-first", no "escrow on every order", no "where the
 //     money went" as a claim; "From Farm to Future" as a vision with its note; the principles; the refusals by name;
 //   • the press mailbox from the facts read, or "not published yet".
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('server-only', () => ({}), { virtual: true });

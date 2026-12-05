@@ -2,7 +2,6 @@
 // the cart's refusals mapped BY NAME at the preview (a ban names the region; a line problem points back to THIS store's cart; the Place button is
 // withheld while the preview refuses), buying paused said platform-wide, a load error with Retry (a reload — W3052–W3054 PARITY-DECOR), and
 // one store per session (signed in to another organisation → said, never another store's checkout under this name).
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

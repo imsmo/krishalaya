@@ -3,7 +3,6 @@
 // (the 4b button lives on the order and lot pages; links: this store's orders, this store's lots) — behind the store's `communication` flag (OFF →
 // said; unreadable → said); the refusals by name (phone, short code, chat app, callbacks, one ticket system, a general thread); the PLATFORM's
 // Grievances link — on a path store the same origin, on the store's own host the platform origin; no platform name, no mailbox.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('server-only', () => ({}), { virtual: true });

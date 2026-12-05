@@ -33,9 +33,9 @@ export default async function DairyPosPage(
   const lang = await getLang();
   const client = opsClient();
 
-  let members: DairyMembership[] = []; let membersFailed = false;
+  let members: DairyMembership[] = [];
   try { members = (await client.dairy.listMemberships({ box: 'all', limit: 100 })).items; }
-  catch { membersFailed = true; }
+  catch { /* a failed read leaves the list empty (PC-56 LINT-3: the flag set here was never read) */ }
 
   const slipMember = (searchParams.slipMember ?? '').trim();
   const slipFrom = /^\d{4}-\d{2}-\d{2}$/.test(searchParams.slipFrom ?? '') ? String(searchParams.slipFrom) : '';

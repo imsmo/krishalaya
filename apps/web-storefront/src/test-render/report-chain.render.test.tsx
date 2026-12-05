@@ -4,7 +4,6 @@
 //   • W3110: the act posts the RENDERED key and the chosen code, then lands on the thread with ?status=reported;
 //   • W3111: each failure by name (not found / your own / not a reason / switched off / server) — Retry carries the SAME key and the reason;
 //   • the vocabulary unreadable → said, with a reload (never a guessed list); flag OFF → the sentence; block / safety desk / on-call refused.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { SdkError } from '@krishalaya/sdk-js';
 

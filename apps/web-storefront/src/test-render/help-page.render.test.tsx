@@ -7,7 +7,6 @@
 //   • the refusals by name (derived from features/sweep/refusals.ts); every question of the registry, in order; the platform-only question never
 //     under a store; "still need help?" → Contact (platform) / the store's contact page (store);
 //   • under a store: no platform name (literal or token) in the page body, links stay inside the store.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('server-only', () => ({}), { virtual: true });

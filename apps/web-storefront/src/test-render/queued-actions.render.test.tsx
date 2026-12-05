@@ -3,7 +3,6 @@
 // copy): every one in order, with its name, "— needs signal" and its reason in words; then the truth about everything else and the 6b "coming"
 // line; the canon's queue drawer refused by name (no "queued / sending… / confirmed / failed — needs you" UI, no "3 waiting to sync", no
 // Undo / Fix). Mutant M1 (a money act reclassified content) turns this red: the money list printed no longer matches the founder's 16.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('server-only', () => ({}), { virtual: true });

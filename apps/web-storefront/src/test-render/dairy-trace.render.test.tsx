@@ -1,7 +1,6 @@
 // apps/web-storefront/src/test-render/dairy-trace.render.test.tsx · PC-56 STORE-5b · C5 (canon W306) — REFUSED (founder D6): for ANY lot the honest
 // "dairy trace not available yet", a link back to the lot's trace, the refusals by name (cows, member litres, churn, cold-chain chart, the split);
 // no API read at all.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); } }));

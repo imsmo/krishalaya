@@ -10,7 +10,6 @@
 //     order says refunded to source (or requested at the gateway) from the payment read; every order of a group with its own Pay link.
 import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { SdkError } from '@krishalaya/sdk-js';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); },
   useRouter: () => ({ replace: () => undefined, push: () => undefined, refresh: () => undefined }) }));

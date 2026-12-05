@@ -5,7 +5,9 @@
 #   • schema builds, migrations idempotent, partition runway, RLS coverage (tenant isolation), seeds ×2 → db-migrate.yml
 #   • tenant-isolation / ledger / partition-RLS specs against a real Postgres → api-ci.yml (the api `integration` jest project)
 # NOT RUN HERE, ON PURPOSE (named, not hidden):
-#   • lint — 4 Next.js apps have no ESLint config (founder decision pending since DEV-01); api lint is EMFILE-env-gated.
+#   • lint of the server apps — api lint is EMFILE-env-gated. (The six web apps ARE linted below since PC-56 LINT-3: `next lint` throws
+#     under Next 15.5 + ESLint 8.57 flat config, so each app's `lint` runs `eslint src` with the root eslint.config.mjs; mobile lints
+#     in mobile-ci.yml.)
 #   • mobile typecheck — @krishalaya/mobile carries a known pre-existing tsc baseline (89 errors at the HOTFIX-3 brief; none added
 #     by any wave); mobile-ci.yml is its own workflow.
 name: CI
@@ -55,6 +57,11 @@ jobs:
       # have no working `next lint`, so this money-only config gates them; --no-inline-config means no comment can switch it off.
       - name: Guard — no float money in the clients (web, mobile, sdk-js)
         run: pnpm guard:no-float-money-clients
+      # PC-56 LINT-3 L-3: the six web apps, whole, with the root config (0 errors at LINT-3; warnings allowed). `next lint` is not used: it
+      # throws under Next 15.5 + ESLint 8.57 (`Unknown options: useEslintrc, extensions`); `next build` still calls it and carries on.
+      # `--fail-if-no-match`: a filter that matches nothing (a typo) is an error, not a silent green.
+      - name: Lint — the six web apps (root eslint.config.mjs)
+        run: pnpm -r --fail-if-no-match --filter './apps/web-*' lint
   security:
     runs-on: ubuntu-latest
     steps:

@@ -4,7 +4,6 @@
 //   • ERROR ≠ EMPTY: a failed read → "Pricing is not available right now" + Retry (a reload of the same URL); zero plans → "No public plans
 //     for India yet"; the country is ?country= else the platform's;
 //   • an exponent that disagrees with the currency → the price is NOT printed (said instead).
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 const mock: { lang: string; plans: unknown; asked: string[] } = { lang: 'en', plans: null, asked: [] };

@@ -4,7 +4,6 @@
 // kind, "Sold by <org> · <district>" and the regulated lock — never a farmer; "Show more" keeps the sort the cursor belongs to; EMPTY without
 // "Tell me when" (refused by name); ERROR ≠ EMPTY with Retry = the same URL; the kill-switch OFF → "temporarily unavailable" (never "for
 // this tenant/plan", never "no listings"); every §E refusal of the surface printed.
-import * as React from 'react';
 
 jest.mock('next/navigation', () => ({ ...jest.requireActual('next/navigation'), notFound: () => { throw new Error('NEXT_NOT_FOUND'); }, redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); } }));
 jest.mock('../lib/env', () => ({ env: { publicApiUrl: 'https://api.test', serverApiUrl: 'https://api.test', appName: 'Krishalaya', siteUrl: '', platformTenantSlug: null, tenantAppUrl: null, razorpayKeyId: null } }));

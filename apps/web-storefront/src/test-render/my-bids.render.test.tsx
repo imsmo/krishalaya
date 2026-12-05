@@ -5,7 +5,6 @@
 //     the forfeit warning (TRUE), the offline sentence, the decided outcomes (incl. "paid, then cancelled — deposit and payment returned");
 //   • the sealed raise-only sentence (TRUE since founder D1); "every bid records the connection it came from" (the ip) — the fingerprint refused;
 //   • empty → "See live auctions"; error (Retry reloads — W3115–W3117 DECOR) ≠ empty; flag OFF honest; sign-in only; the platform door.
-import * as React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 jest.mock('next/navigation', () => ({ redirect: (to: string) => { throw new Error(`REDIRECT ${to}`); }, notFound: () => { throw new Error('NEXT_NOT_FOUND'); },
