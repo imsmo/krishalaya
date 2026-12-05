@@ -52,7 +52,7 @@ export class ListingGalleryReadModel {
          FROM media_links ml JOIN media_assets ma ON ma.id = ml.media_id
         WHERE ml.entity_type='listing' AND ml.entity_id=$1 AND ma.scan_status='clean'
         ORDER BY ml.sort_order, ml.created_at`, [listingId]);
-    const items = r.rows.map((x) => ({ mediaId: x.media_id, url: this.store.presignDownload(x.s3_key, URL_TTL_SEC), sortOrder: x.sort_order }));
+    const items = await Promise.all(r.rows.map(async (x) => ({ mediaId: x.media_id, url: await this.store.presignDownload(x.s3_key, URL_TTL_SEC), sortOrder: x.sort_order })));
     return { items, expiresInSec: URL_TTL_SEC };
   }
 }

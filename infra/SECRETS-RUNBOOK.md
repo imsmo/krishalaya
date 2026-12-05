@@ -58,7 +58,9 @@ aws secretsmanager create-secret --name krishalaya-prod/api/env --region ap-sout
 ```
 Repeat for `krishalaya-prod/{admin-api,wallet,worker,realtime,ai}/env` with each service's vars (wallet uses the
 `kv_wallet` URL; worker + ai-services use `kv_relay`; realtime needs the SAME `JWT_ACCESS_SECRET` as the API).
-**Never** set `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` (S3 uses the pod's IRSA role) and **never** set
+**Never** set `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` (S3 uses the pod's IRSA role), nor admin-api's
+`MEDIA_ACCESS_KEY_ID`/`MEDIA_SECRET_ACCESS_KEY`/`MEDIA_ENDPOINT` (its IRSA role reads media, GetObject only — PC-56
+FOLLOW-1c), and **never** set
 `AUTH_EXPOSE_OTP=true` — boot will refuse either.
 
 > **SMS/OTP (P0-3):** add the provider selection to the API env JSON so real users get OTP texts. For India:

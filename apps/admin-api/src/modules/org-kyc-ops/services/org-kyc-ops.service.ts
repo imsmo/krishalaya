@@ -38,7 +38,7 @@ export class OrgKycOpsService {
       this.refuse('reveal', cur, actor.userId, true);
       const key = await this.repo.scanKey(client, id, cur.tenantId);
       if (!key) throw new OrgKycRefusedError('reveal', 'NO_SCAN');
-      const url = this.store.presignDownload(key);              // throws (fails closed) when storage is not configured — nothing recorded
+      const url = await this.store.presignDownload(key);              // throws (fails closed) when storage is not configured — nothing recorded
       await this.repo.insertDecision(client, { tenantId: cur.tenantId, documentId: id, act: 'reveal', fromStatus: cur.status, toStatus: cur.status,
         reasonCode: null, note: reason, adminId: actor.userId });
       await this.auditor.write(client, { ...audit(actor), action: 'org_kyc.reveal', entityType: 'kyc_document', entityId: id,

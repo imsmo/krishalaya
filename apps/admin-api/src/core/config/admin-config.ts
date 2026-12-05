@@ -40,7 +40,7 @@ export interface AdminEnv {
   // radius of a compromised admin token stays "can read documents it is already allowed to read".
   MEDIA_BUCKET: string;
   MEDIA_REGION: string;
-  MEDIA_ACCESS_KEY_ID: string;
+  MEDIA_ACCESS_KEY_ID: string;         // dev/test only (MinIO, the 127.0.0.1 stub) — refused in production (IRSA)
   MEDIA_SECRET_ACCESS_KEY: string;
   MEDIA_ENDPOINT: string | null;       // MinIO/LocalStack; absent ⇒ AWS virtual-hosted
   MEDIA_FORCE_PATH_STYLE: boolean;
@@ -154,6 +154,11 @@ export class AdminConfig {
     // DEV-56 Part 3: the dev-only login bypass must be IMPOSSIBLE to run in production, not merely off by default —
     // the process refuses to boot if this is ever true here, exactly like AUTH_EXPOSE_OTP in apps/api.
     if (this.env.ADMIN_DEV_LOGIN_ENABLED) problems.push('ADMIN_DEV_LOGIN_ENABLED must be false in production (dev-only auth bypass)');
+    // PC-56 FOLLOW-1c (D-4): object storage is IRSA only, mirroring apps/api — a static key in production would be a
+    // long-lived credential able to read every stored document, and a custom endpoint would send reads somewhere else.
+    // The pod's admin-api role (infra/terraform/modules/irsa, media_read) grants GetObject and nothing more.
+    if (raw.MEDIA_ACCESS_KEY_ID || raw.MEDIA_SECRET_ACCESS_KEY) problems.push('MEDIA_ACCESS_KEY_ID / MEDIA_SECRET_ACCESS_KEY must be EMPTY in production (S3 reads use the pod IRSA role, no long-lived keys)');
+    if (raw.MEDIA_ENDPOINT) problems.push('MEDIA_ENDPOINT must be empty in production (real AWS S3, not MinIO/LocalStack)');
     // PC-56 ADMIN-AUTH-1: the real sign-in must be fully configured — without it nobody can reach the console, and a
     // half-configured one (http redirect, no domain restriction, a WebAuthn origin the RP id does not cover) is worse.
     problems.push(...this.signInProblems());

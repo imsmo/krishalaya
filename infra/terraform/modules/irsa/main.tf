@@ -3,6 +3,7 @@
 # Each backend SA gets a role it can assume via the cluster OIDC provider. Roles grant ONLY:
 #   - decrypt with the platform CMK + read this env's Secrets Manager entries (their env secret)
 #   - (api, worker) read/write objects in the media bucket
+#   - (admin-api) read objects in the media bucket (GetObject only — PC-56 FOLLOW-1c)
 # Annotate the K8s ServiceAccount with the role ARN (Helm serviceAccount.roleArn).
 
 terraform {
@@ -112,6 +113,37 @@ resource "aws_iam_role_policy_attachment" "media_rw" {
   for_each   = toset([for sa in var.media_rw_service_accounts : sa if contains(var.secret_reader_service_accounts, sa)])
   role       = aws_iam_role.app[each.value].name
   policy_arn = aws_iam_policy.media_rw.arn
+}
+
+# PC-56 FOLLOW-1c (D-4): media READ-ONLY (admin-api). admin-api hands a platform operator a short presigned GET for an
+# artefact the api already stored (a SaaS-invoice PDF, an organisation's KYC scan). It creates no media, so it gets
+# GetObject (+ KMS Decrypt, the bucket is SSE-KMS with the platform CMK) and nothing else: no Put, no Delete, no List.
+# A presigned URL can do no more than the role that signed it, so this is what bounds a leaked admin link.
+data "aws_iam_policy_document" "media_read" {
+  statement {
+    sid       = "MediaObjectsRead"
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = ["${var.media_bucket_arn}/*"]
+  }
+  statement {
+    sid       = "MediaKmsDecrypt"
+    effect    = "Allow"
+    actions   = ["kms:Decrypt"]
+    resources = [var.kms_key_arn]
+  }
+}
+
+resource "aws_iam_policy" "media_read" {
+  name   = "${var.name}-irsa-media-read"
+  policy = data.aws_iam_policy_document.media_read.json
+  tags   = local.tags
+}
+
+resource "aws_iam_role_policy_attachment" "media_read" {
+  for_each   = toset([for sa in var.media_read_service_accounts : sa if contains(var.secret_reader_service_accounts, sa)])
+  role       = aws_iam_role.app[each.value].name
+  policy_arn = aws_iam_policy.media_read.arn
 }
 
 # PC-56 KYC-1c (D-17): ERASED-MEDIA PURGE — worker only. The media bucket is VERSIONED (modules/s3-cdn), so deleting

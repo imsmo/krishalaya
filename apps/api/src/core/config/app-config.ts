@@ -98,6 +98,8 @@ export class AppConfig {
     }
 
     // --- S3 media: IRSA only — static keys are forbidden in prod; no MinIO endpoint ---
+    // (PC-56 FOLLOW-1c: ObjectStore signs with packages/storage `s3CredentialSource` — the AWS default chain, i.e. the pod's
+    // IRSA role — and at boot refuses, by name (S3_CREDENTIALS_UNAVAILABLE), a chain that resolves to nothing.)
     if (!env.S3_MEDIA_BUCKET) p.push('S3_MEDIA_BUCKET must be set in production');
     if (env.S3_ACCESS_KEY_ID || env.S3_SECRET_ACCESS_KEY) p.push('S3 static keys must be EMPTY in production (use the IRSA role, no long-lived keys)');
     if (env.S3_ENDPOINT) p.push('S3_ENDPOINT must be empty in production (real AWS S3, not MinIO/LocalStack)');
@@ -312,8 +314,10 @@ export class AppConfig {
     return {
       region: this.env.AWS_REGION,
       bucket: this.env.S3_MEDIA_BUCKET,
-      accessKeyId: this.env.S3_ACCESS_KEY_ID,
-      secretAccessKey: this.env.S3_SECRET_ACCESS_KEY,
+      // PC-56 FOLLOW-1c: the static pair is a DEV/TEST credential only (assertProductionSecurity refuses it in production);
+      // null ⇒ ObjectStore signs with the AWS default chain (the pod's IRSA role in EKS).
+      staticCredentials: this.env.S3_ACCESS_KEY_ID && this.env.S3_SECRET_ACCESS_KEY
+        ? { accessKeyId: this.env.S3_ACCESS_KEY_ID, secretAccessKey: this.env.S3_SECRET_ACCESS_KEY } : null,
       endpoint: this.env.S3_ENDPOINT ?? null,
       forcePathStyle: this.env.S3_FORCE_PATH_STYLE === 'true',
       presignExpirySec: this.env.S3_PRESIGN_EXPIRY_SEC,

@@ -49,6 +49,13 @@ variable "media_rw_service_accounts" {
   default     = ["api", "worker"]
 }
 
+# PC-56 FOLLOW-1c (D-4): service accounts that may only READ media objects (GetObject). admin-api only.
+variable "media_read_service_accounts" {
+  type        = list(string)
+  description = "Service accounts that may read (GetObject) media objects and nothing else. admin-api only."
+  default     = ["admin-api"]
+}
+
 variable "tags" {
   type    = map(string)
   default = {}

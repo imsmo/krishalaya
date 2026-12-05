@@ -17,3 +17,12 @@ export class MediaAssetMissingError extends HttpException {
     super({ code: 'MEDIA_ASSET_MISSING', message: `no stored asset for ${ref}`, ref }, HttpStatus.NOT_FOUND);
   }
 }
+
+/** PC-56 FOLLOW-1c: storage IS configured but its credentials (the pod's IRSA role) could not be resolved right now.
+ *  503 with its own code — a transient outage of the credential chain is a different fact from "not configured". */
+export class MediaCredentialsUnavailableError extends HttpException {
+  constructor() {
+    super({ code: 'S3_CREDENTIALS_UNAVAILABLE', message: 'object storage credentials are unavailable' },
+      HttpStatus.SERVICE_UNAVAILABLE);
+  }
+}

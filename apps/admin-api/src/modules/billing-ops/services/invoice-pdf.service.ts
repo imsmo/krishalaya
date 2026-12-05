@@ -40,7 +40,7 @@ export class InvoicePdfService {
     const asset = await this.repo.invoicePdfAsset(invoiceId);
     if (!asset) throw new MediaAssetMissingError(`invoice ${invoiceId} pdf`);
 
-    const url = this.store.presignDownload(asset.s3Key);
+    const url = await this.store.presignDownload(asset.s3Key);
 
     // Audited OUTSIDE a write transaction: there is no state change to bind it to, and the read must not be
     // rollback-able — the fact that a link was minted is true whether or not the operator clicks it.

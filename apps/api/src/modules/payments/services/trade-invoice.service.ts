@@ -159,7 +159,7 @@ export class TradeInvoiceService {
     const key = await this.invoices.getCleanPdfKey(tenantId, orderId);
     if (!key) throw new InvoicePdfNotReadyError();              // renderer off, or scan not clean yet
     this.metrics.inc('payments.invoice_download_url', { tenant: tenantId });
-    return { invoiceNo: inv.invoiceNo, url: this.store.presignDownload(key, PDF_URL_TTL_SEC), expiresInSec: PDF_URL_TTL_SEC };
+    return { invoiceNo: inv.invoiceNo, url: await this.store.presignDownload(key, PDF_URL_TTL_SEC), expiresInSec: PDF_URL_TTL_SEC };
   }
 }
 

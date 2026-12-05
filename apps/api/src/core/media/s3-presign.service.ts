@@ -1,20 +1,49 @@
 // core/media/s3-presign.service.ts
 // ObjectStore — the S3 boundary. Presigning is LOCAL crypto (no network) so it needs no resilience;
 // the server-side putObject (used for generated PDFs) is a real network PUT and IS wrapped in
-// core/resilience. Config comes from AppConfig.media (bucket/region/creds/endpoint). Fails CLOSED:
+// core/resilience. Config comes from AppConfig.media (bucket/region/endpoint). Fails CLOSED:
 // presign refuses if no bucket is configured (a misconfigured deploy can't hand out broken URLs).
-import { Injectable } from '@nestjs/common';
+//
+// CREDENTIALS (PC-56 FOLLOW-1c, closes survey F-4). Until this wave every URL was signed with the static S3 key pair —
+// which production forbids — so in production every URL was signed with an EMPTY key and S3 refused all of them. Now
+// the signer gets its credentials from packages/storage `s3CredentialSource`: static keys in dev/test (MinIO, the
+// 127.0.0.1 stub), otherwise the AWS default chain (inside EKS: the pod's IRSA role → short-lived STS credentials,
+// memoised, refreshed before expiry). Presigning is therefore ASYNC: resolving the chain may be a network call the
+// first time and before each refresh. Every URL carries the session token and never claims to outlive the credentials.
+// BOOT SELF-CHECK: in production the source is resolved once at module init; nothing resolved ⇒ boot is refused with
+// `S3_CREDENTIALS_UNAVAILABLE` rather than a pod that answers every media request with a URL S3 will refuse.
+import { Inject, Injectable, OnModuleInit, Optional } from '@nestjs/common';
 import { Readable } from 'node:stream';
 import { AppConfig } from '../config/app-config';
 import { ResilienceService } from '../resilience/resilience.service';
 import { InfraError } from '../../shared/errors/app-error';
-import { presignS3Url } from '@krishalaya/storage';
+import { presignS3UrlWithSource, s3CredentialSource, S3CredentialSourceError, type S3CredentialSource } from '@krishalaya/storage';
 
 export const OBJECT_STORE = Symbol('OBJECT_STORE');
+/** Optional DI override of the credential source (tests inject a stubbed chain; production leaves it unset). */
+export const S3_CREDENTIAL_SOURCE = Symbol('S3_CREDENTIAL_SOURCE');
 
 @Injectable()
-export class ObjectStore {
-  constructor(private readonly config: AppConfig, private readonly resilience: ResilienceService) {}
+export class ObjectStore implements OnModuleInit {
+  private readonly credentials: S3CredentialSource;
+
+  constructor(
+    private readonly config: AppConfig,
+    private readonly resilience: ResilienceService,
+    @Optional() @Inject(S3_CREDENTIAL_SOURCE) credentials?: S3CredentialSource | null,
+  ) {
+    this.credentials = credentials ?? s3CredentialSource({ static: config.media.staticCredentials, production: config.isProd });
+  }
+
+  /** D-3: production refuses to boot when the credential chain resolves to nothing — by name. */
+  async onModuleInit(): Promise<void> {
+    if (!this.config.isProd) return;
+    try { await this.credentials(); }
+    catch (e) {
+      const detail = e instanceof S3CredentialSourceError ? e.message : `S3_CREDENTIALS_UNAVAILABLE: ${(e as Error)?.name ?? 'Error'}`;
+      throw new Error(`FATAL: S3_CREDENTIALS_UNAVAILABLE — the api cannot sign media URLs (${detail})`);
+    }
+  }
 
   private cfg() {
     const m = this.config.media;
@@ -22,20 +51,28 @@ export class ObjectStore {
     return m;
   }
 
-  presignUpload(key: string, expiresSec?: number): string {
+  private async presign(method: 'PUT' | 'GET', key: string, expiresSec?: number): Promise<string> {
     const m = this.cfg();
-    return presignS3Url({ method: 'PUT', region: m.region, bucket: m.bucket, key, accessKeyId: m.accessKeyId, secretAccessKey: m.secretAccessKey, endpoint: m.endpoint, forcePathStyle: m.forcePathStyle, expiresSec: expiresSec ?? m.presignExpirySec });
+    try {
+      const { url } = await presignS3UrlWithSource(this.credentials, {
+        method, region: m.region, bucket: m.bucket, key, endpoint: m.endpoint, forcePathStyle: m.forcePathStyle,
+        expiresSec: expiresSec ?? m.presignExpirySec,
+      });
+      return url;
+    } catch (e) {
+      if (e instanceof S3CredentialSourceError) throw new InfraError('S3_CREDENTIALS_UNAVAILABLE', 'object storage credentials are unavailable');
+      throw e;
+    }
   }
 
-  presignDownload(key: string, expiresSec?: number): string {
-    const m = this.cfg();
-    return presignS3Url({ method: 'GET', region: m.region, bucket: m.bucket, key, accessKeyId: m.accessKeyId, secretAccessKey: m.secretAccessKey, endpoint: m.endpoint, forcePathStyle: m.forcePathStyle, expiresSec: expiresSec ?? m.presignExpirySec });
-  }
+  presignUpload(key: string, expiresSec?: number): Promise<string> { return this.presign('PUT', key, expiresSec); }
+
+  presignDownload(key: string, expiresSec?: number): Promise<string> { return this.presign('GET', key, expiresSec); }
 
   /** Server-side upload of generated bytes (e.g. statement/invoice PDFs) via a short-lived signed
    *  PUT. Wrapped in resilience (timeout + circuit-breaker); not auto-retried as a money op would be. */
   async putObject(key: string, body: Buffer, contentType: string): Promise<void> {
-    const url = this.presignUpload(key, 120);
+    const url = await this.presignUpload(key, 120);
     await this.resilience.run('s3', async () => {
       const res = await fetch(url, { method: 'PUT', headers: { 'content-type': contentType }, body: body as any });
       if (!res.ok) throw new InfraError('S3_PUT_FAILED', `S3 putObject failed (${res.status})`, { status: res.status });
@@ -44,7 +81,7 @@ export class ObjectStore {
 
   /** Server-side download of an object (e.g. for the EXIF-strip job). Resilience-wrapped. */
   async getObject(key: string): Promise<Buffer> {
-    const url = this.presignDownload(key, 120);
+    const url = await this.presignDownload(key, 120);
     return this.resilience.run('s3', async () => {
       const res = await fetch(url, { method: 'GET' });
       if (!res.ok) throw new InfraError('S3_GET_FAILED', `S3 getObject failed (${res.status})`, { status: res.status });
@@ -62,7 +99,7 @@ export class ObjectStore {
    * `RequestInit` in the compiler's lib does not declare it while the runtime honours it.
    */
   async putObjectStream(key: string, body: Readable, contentType: string, contentLength: number): Promise<void> {
-    const url = this.presignUpload(key, 300);
+    const url = await this.presignUpload(key, 300);
     await this.resilience.run('s3', async () => {
       const init = { method: 'PUT', headers: { 'content-type': contentType, 'content-length': String(contentLength) }, body: Readable.toWeb(body), duplex: 'half' } as unknown as RequestInit;
       const res = await fetch(url, init);
@@ -76,7 +113,7 @@ export class ObjectStore {
    * a district union's file in the request pod's memory; this hands back the body as a Node stream to pipe.
    */
   async getObjectStream(key: string): Promise<Readable> {
-    const url = this.presignDownload(key, 120);
+    const url = await this.presignDownload(key, 120);
     return this.resilience.run('s3', async () => {
       const res = await fetch(url, { method: 'GET' });
       if (!res.ok || !res.body) throw new InfraError('S3_GET_FAILED', `S3 getObject failed (${res.status})`, { status: res.status });

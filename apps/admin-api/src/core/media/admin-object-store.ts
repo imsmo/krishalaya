@@ -14,21 +14,66 @@
 //
 // FAILS CLOSED. With no bucket configured this throws rather than returning a URL that cannot work: a misconfigured
 // deploy must not hand an operator a broken link and let them conclude the document is missing.
-import { Injectable } from '@nestjs/common';
-import { presignS3Url } from '@krishalaya/storage';
+// CREDENTIALS (PC-56 FOLLOW-1c, D-4). It used to sign with MEDIA_ACCESS_KEY_ID/SECRET only — and a production deploy
+// has no static key (IRSA), so the SaaS-invoice PDF link read "not available" in production. It now signs through
+// packages/storage `s3CredentialSource`, the same source as apps/api and the worker: the static pair in dev/test, the
+// AWS default chain (the pod's admin-api IRSA role: GetObject only) in production, where AdminConfig refuses a static
+// key. Every URL carries the session token and never claims to outlive the credentials. In production a configured
+// store resolves its credentials once at boot and refuses to start, by name (S3_CREDENTIALS_UNAVAILABLE), if the chain
+// resolves to nothing.
+import { Inject, Injectable, OnModuleInit, Optional } from '@nestjs/common';
+import { presignS3UrlWithSource, s3CredentialSource, S3CredentialSourceError, type S3CredentialSource } from '@krishalaya/storage';
 import { AdminConfig } from '../config/admin-config';
-import { MediaNotConfiguredError } from './media.errors';
+import { MediaCredentialsUnavailableError, MediaNotConfiguredError } from './media.errors';
+
+/** Optional DI override of the credential source (tests inject a stubbed chain; production leaves it unset). */
+export const ADMIN_S3_CREDENTIAL_SOURCE = Symbol('ADMIN_S3_CREDENTIAL_SOURCE');
 
 @Injectable()
-export class AdminObjectStore {
-  constructor(private readonly config: AdminConfig) {}
+export class AdminObjectStore implements OnModuleInit {
+  private credentialSource: S3CredentialSource | null;
+  private readonly injectedSource: boolean;
+
+  constructor(
+    private readonly config: AdminConfig,
+    @Optional() @Inject(ADMIN_S3_CREDENTIAL_SOURCE) credentials?: S3CredentialSource | null,
+  ) {
+    this.credentialSource = credentials ?? null;
+    this.injectedSource = !!credentials;
+  }
+
+  private get hasStaticKeys(): boolean {
+    const e = this.config.env;
+    return !!(e.MEDIA_ACCESS_KEY_ID && e.MEDIA_SECRET_ACCESS_KEY);
+  }
 
   /** True when this deploy can actually serve a download. Callers use it to say "not available here" instead of
    *  throwing at a page render — a console that 500s because storage is unconfigured is less useful than one that
-   *  says so. */
+   *  says so. A bucket is required; then production signs with its IRSA role, and dev/test needs the static pair
+   *  (outside production there is no IRSA role, and a laptop must not go hunting through the AWS chain at page render). */
   get configured(): boolean {
-    const e = this.config.env;
-    return !!(e.MEDIA_BUCKET && e.MEDIA_ACCESS_KEY_ID && e.MEDIA_SECRET_ACCESS_KEY);
+    return !!this.config.env.MEDIA_BUCKET && (this.config.isProd || this.hasStaticKeys || this.injectedSource);
+  }
+
+  private credentials(): S3CredentialSource {
+    if (!this.credentialSource) {
+      const e = this.config.env;
+      this.credentialSource = s3CredentialSource({
+        static: this.hasStaticKeys ? { accessKeyId: e.MEDIA_ACCESS_KEY_ID, secretAccessKey: e.MEDIA_SECRET_ACCESS_KEY } : null,
+        production: this.config.isProd,
+      });
+    }
+    return this.credentialSource;
+  }
+
+  /** D-3/D-4: in production a configured store must be able to sign — refuse boot, by name, if the chain is empty. */
+  async onModuleInit(): Promise<void> {
+    if (!this.config.isProd || !this.config.env.MEDIA_BUCKET) return;
+    try { await this.credentials()(); }
+    catch (e) {
+      const detail = e instanceof S3CredentialSourceError ? e.message : `S3_CREDENTIALS_UNAVAILABLE: ${(e as Error)?.name ?? 'Error'}`;
+      throw new Error(`FATAL: S3_CREDENTIALS_UNAVAILABLE — admin-api cannot sign media download links (${detail})`);
+    }
   }
 
   /**
@@ -37,24 +82,28 @@ export class AdminObjectStore {
    * The expiry defaults to the configured window (120s) and is deliberately short: this is a link to a tax document,
    * and a link that outlives the click is a link that gets pasted into a chat thread and forwarded. The caller may
    * shorten it further but never lengthen it beyond the configured maximum — an "expires in a week" download is a
-   * permanent public URL with extra steps.
+   * permanent public URL with extra steps. It is further capped at the credentials' remaining lifetime.
    */
-  presignDownload(key: string, expiresSec?: number): string {
+  async presignDownload(key: string, expiresSec?: number): Promise<string> {
     const e = this.config.env;
     if (!this.configured) throw new MediaNotConfiguredError();
     const max = e.MEDIA_PRESIGN_EXPIRY_SEC;
     const expires = expiresSec === undefined ? max : Math.max(1, Math.min(expiresSec, max));
-    return presignS3Url({
-      method: 'GET',
-      region: e.MEDIA_REGION,
-      bucket: e.MEDIA_BUCKET,
-      key,
-      accessKeyId: e.MEDIA_ACCESS_KEY_ID,
-      secretAccessKey: e.MEDIA_SECRET_ACCESS_KEY,
-      endpoint: e.MEDIA_ENDPOINT,
-      forcePathStyle: e.MEDIA_FORCE_PATH_STYLE,
-      expiresSec: expires,
-    });
+    try {
+      const { url } = await presignS3UrlWithSource(this.credentials(), {
+        method: 'GET',
+        region: e.MEDIA_REGION,
+        bucket: e.MEDIA_BUCKET,
+        key,
+        endpoint: e.MEDIA_ENDPOINT,
+        forcePathStyle: e.MEDIA_FORCE_PATH_STYLE,
+        expiresSec: expires,
+      });
+      return url;
+    } catch (err) {
+      if (err instanceof S3CredentialSourceError) throw new MediaCredentialsUnavailableError();
+      throw err;
+    }
   }
 
   get expirySec(): number { return this.config.env.MEDIA_PRESIGN_EXPIRY_SEC; }

@@ -40,7 +40,7 @@ export class MediaService {
     const id = uuidv7();
     const s3Key = objectKey(tenantId, dto.kind, id, dto.mimeType);
     await this.uow.run(tenantId, async (tx) => this.repo.insertPending(tx, { id, tenantId, uploaderUserId: userId, kind: dto.kind, s3Key, mimeType: dto.mimeType }), { userId });
-    const uploadUrl = this.store.presignUpload(s3Key);
+    const uploadUrl = await this.store.presignUpload(s3Key);
     this.metrics.inc('media.upload_requested', { tenant: tenantId, kind: dto.kind });
     return { mediaId: id, s3Key, uploadUrl, expiresInSec: this.config.media.presignExpirySec };
   }
@@ -62,7 +62,7 @@ export class MediaService {
       const m = await this.repo.getVisible(tenantId, mediaId, actor.userId, actor.canModerate);
       if (!m) throw new MediaNotFoundError();
       if (m.scanStatus !== 'clean') throw new MediaNotScannedError(m.scanStatus);
-      return { mediaId, url: this.store.presignDownload(m.s3Key), expiresInSec: this.config.media.presignExpirySec };
+      return { mediaId, url: await this.store.presignDownload(m.s3Key), expiresInSec: this.config.media.presignExpirySec };
     });
   }
 

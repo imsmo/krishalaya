@@ -29,9 +29,15 @@ records them as clean tenant documents — the storage hook for statement/invoic
 - **Key layout** embeds tenant + kind + id so the scan callback resolves the owner from a signed
   key (no cross-tenant lookup); keys are parsed with a strict regex (path-traversal-safe).
 - **Misconfig fails closed** — presign refuses with no bucket configured.
+- **IRSA in production (PC-56 FOLLOW-1c)** — credentials come from packages/storage `s3CredentialSource` (static pair
+  in dev/test; otherwise the AWS default chain → the pod's IRSA role → STS credentials, memoised and refreshed 15 min
+  before expiry). Presigning is therefore async. Every URL carries `X-Amz-Security-Token` and its `X-Amz-Expires` is
+  capped at the credentials' remaining lifetime. In production the chain is resolved once at boot and an empty chain
+  refuses boot by name (`S3_CREDENTIALS_UNAVAILABLE`); at request time it is a 503 with that code.
 
 ## Config (AppConfig.media, from env)
-`S3_MEDIA_BUCKET`, `AWS_REGION`, `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` (empty ⇒ IAM role),
+`S3_MEDIA_BUCKET`, `AWS_REGION`, `S3_ACCESS_KEY_ID`/`S3_SECRET_ACCESS_KEY` (dev/test only; empty ⇒ the AWS default
+chain — in EKS the pod's IRSA role; refused in production),
 `S3_ENDPOINT` + `S3_FORCE_PATH_STYLE` (MinIO/LocalStack), `S3_PRESIGN_EXPIRY_SEC`,
 `MEDIA_SCAN_SECRET`, `MEDIA_MAX_UPLOAD_BYTES`.
 
@@ -40,6 +46,9 @@ Unit (`media.spec.ts`): SigV4 structure + determinism + path-style, object-key r
 traversal rejection, MIME allow-list, tenant-isolation SQL contract. Integration
 (`media.integration.spec.ts`, real Postgres + RLS): request→pending→download-withheld→signed
 scan-clean→download; forged callback rejected; infected stays blocked; stranger 404; cross-tenant RLS.
+FOLLOW-1c: `follow1c-object-store-irsa.spec.ts` (token, expiry cap, boot refusal; injected chain) and
+`follow1c-irsa-roundtrip.integration.spec.ts` (presign → PUT → GET against the 127.0.0.1 S3 stub that accepts only
+temporary credentials with their token).
 
 ## PDF rendering (built)
 `pdf/pdf-writer.ts` is a self-contained PDF 1.4 generator (text-only, Helvetica, paginated) — NO
