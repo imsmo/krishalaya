@@ -519,6 +519,9 @@ export interface BusinessKycStatus {
   rejectReason: string | null;
   reviewedAt: string | null;
   submittedAt: string | null;
+  /** PC-56 KYC-1c (D-8): true only when the buyer's tax invoices will carry their GSTIN — the profile is VERIFIED and the FULL GSTIN is
+   *  held (a profile from before KYC-1c holds only a mask). The full GSTIN itself is never returned. Absent (an older server) ⇒ false. */
+  gstinOnInvoice?: boolean;
 }
 
 // --- eKYC (Aadhaar/PAN provider verification). The server returns ONLY masked values — never the raw id. ---

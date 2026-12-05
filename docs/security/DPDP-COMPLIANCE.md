@@ -31,12 +31,29 @@ data-protection sign-off is a verification — not a discovery. Endpoints are ve
   last 4, masked in every response (identity/kyc/payouts code; module unit suites; `app-config.security`). Since
   PC-56 KYC-1a (0254) an Aadhaar mask shows the **last four digits only** (`XXXXXXXX1234`); a mask that shows more
   (e.g. `1234XXXX5678`) is refused by the API and by the database.
-- **NOT true of document images (corrected 2026-12-05, PC-56 KYC-1a).** Until 0254 a member or the desk could upload an
-  **Aadhaar card image** as a KYC document; that image carries the full number and sits in S3, and DPDP erasure
-  soft-deletes the media row but does **not** delete the S3 object (no purge path yet). 0254 refuses any NEW Aadhaar
-  image (API `AADHAAR_IMAGE_REFUSED` + a database trigger); the images ALREADY stored were counted when 0254 ran and
-  are **deleted from storage in PC-56 KYC-1c**. Other KYC images (land record, PAN card, licences) are kept until
-  erasure, and their S3 deletion is the same KYC-1c gap. A retention schedule for KYC records is a **lawyer item**.
+- **Document images (corrected 2026-12-05, PC-56 KYC-1a; storage purge built in PC-56 KYC-1c, 0256).** Until 0254 a member or
+  the desk could upload an **Aadhaar card image** as a KYC document; that image carries the full number. 0254 refuses any NEW
+  Aadhaar image (API `AADHAAR_IMAGE_REFUSED` + a database trigger). KYC-1c (0256) soft-deletes the images ALREADY stored and queues
+  them for storage deletion (reason `kyc_aadhaar_image`; the count is printed when 0256 runs).
+- **Erased files are deleted from storage — WHILE THE KILL SWITCH IS ON.** DPDP erasure soft-deletes a person's media rows and
+  queues their objects (`media_assets.storage_purge_requested_at`). The worker job **`media-storage-purge`** (every 5 min) deletes
+  **every version** of each queued object and its thumbnail (the media bucket is versioned; deleting only the current version would
+  leave the bytes), through the one delete path in `packages/storage`, with the worker's **IRSA** role (a worker-only IAM policy
+  holds `s3:ListBucketVersions` + `s3:DeleteObjectVersion`; production refuses static S3 keys). Evidence: one row per object in
+  `media_storage_purge_evidence` — the SHA-256 of the key (never the key, never content), outcome `deleted` / `already_absent`,
+  versions deleted, when; UPDATE/DELETE/TRUNCATE refused by trigger. Failures retry with backoff (5 min → 24 h) and page after five
+  (`ops/alerts/privacy-alerts.yml`, runbook `ops/runbooks/media-purge-failing.md`).
+  **The flag `media_storage_purge` is OFF by default.** While it is OFF, an erasure is **INCOMPLETE for files**: they are
+  soft-deleted and never presigned again, but the objects still exist — and the job says so by name every tick
+  (`switched_off`, gauge `kv_media_purge_switched_off`). The privacy notice must not promise file deletion until it is ON.
+- **The payout provider forgets an erased person (KYC-1c, D-18).** The erasure queues each RazorpayX fund account of the person
+  (`payout_provider_erasures`) before our vault reference is destroyed; the api job `payout-provider-forget` deactivates each with
+  the documented call (`PATCH /v1/fund_accounts/:id {"active": false}`; an unknown id reads `already_gone`). The RazorpayX
+  **contact is NOT deactivated** — RazorpayX documents no such call — and that is recorded as a refusal by name
+  (`dsr_erasure_actions` class `razorpayx_contacts`, action `refused`, `contact_deactivation_undocumented`).
+- **Open (not built in KYC-1c, founder D-9):** duplicate-identity detection across organisations (the same PAN/Aadhaar mask held by
+  two people) and a **retention schedule for KYC records** (how long a verified document and its scan are kept after the
+  relationship ends) are NOT built. Both are lawyer/founder items; until they exist a KYC scan is kept until the person's erasure.
 - PII / OTP / tokens are **never logged** (proven for SMS by `sms-provider.spec.ts`; structured logs carry
   `request_id` only).
 

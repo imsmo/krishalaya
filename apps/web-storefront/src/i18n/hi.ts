@@ -1554,6 +1554,7 @@ export const hi: Messages = {
   'store4a.business.state.rejected': 'स्वीकार नहीं हुआ',
   'store4a.business.state.expired': 'अवधि समाप्त',
   'store4a.business.gstinNotOnInvoicesYet': 'आपका GSTIN अभी टैक्स इनवॉइस पर नहीं छपता, इसलिए यहाँ की खरीद पर इनपुट टैक्स क्रेडिट का दावा नहीं किया जा सकता। जब यह छपने लगेगा, हम आपको बताएँगे।',
+  'store4a.business.gstinOnInvoices': 'आपका GSTIN यहाँ आपके टैक्स इनवॉइस पर छपता है, इसलिए आप इन खरीदों पर इनपुट टैक्स क्रेडिट का दावा कर सकते हैं।',
   'store4a.seenBy': 'जिन संगठनों से आप खरीदते हैं, वे अपनी ऑर्डर सूची में आपका नाम देखते हैं। ऑर्डर पर वे आपका फ़ोन नंबर कभी नहीं देखते।',
   'store4a.shortcuts.title': 'शॉर्टकट',
   'store4a.shortcuts.addresses': 'पते ({n})',

@@ -1553,6 +1553,7 @@ export const gu: Messages = {
   'store4a.business.state.rejected': 'સ્વીકારાયું નથી',
   'store4a.business.state.expired': 'મુદત પૂરી',
   'store4a.business.gstinNotOnInvoicesYet': 'તમારો GSTIN હજી ટૅક્સ ઇન્વૉઇસ પર છપાતો નથી, તેથી અહીંની ખરીદી પર ઇનપુટ ટૅક્સ ક્રેડિટનો દાવો કરી શકાતો નથી. તે છપાવા લાગશે ત્યારે અમે તમને જણાવીશું.',
+  'store4a.business.gstinOnInvoices': 'તમારો GSTIN અહીં તમારા ટૅક્સ ઇન્વૉઇસ પર છપાય છે, તેથી તમે આ ખરીદીઓ પર ઇનપુટ ટૅક્સ ક્રેડિટનો દાવો કરી શકો છો.',
   'store4a.seenBy': 'જે સંસ્થાઓ પાસેથી તમે ખરીદો છો તે તેમની ઑર્ડર યાદીમાં તમારું નામ જુએ છે. ઑર્ડર પર તેઓ તમારો ફોન નંબર ક્યારેય જોતા નથી.',
   'store4a.shortcuts.title': 'શૉર્ટકટ',
   'store4a.shortcuts.addresses': 'સરનામાં ({n})',

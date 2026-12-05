@@ -69,7 +69,9 @@ export class TradeInvoiceRepository {
       `SELECT t.gstin AS seller_gstin,
               -- PC-56 STORE-4a · B5 (founder D5, survey F-19): ONLY a VERIFIED business-KYC profile puts the buyer's GSTIN on a tax invoice —
               -- a pending, rejected or expired profile yields NULL (the invoice then carries no buyer GSTIN, never an unverified one).
-              (SELECT b.gstin_masked FROM business_kyc_profiles b
+              -- PC-56 KYC-1c (D-8): the FULL GSTIN (checksum-validated on submit, CHECK ck_bkp_gstin_valid) when the profile holds one;
+              -- a profile submitted before 0256 holds only the mask, which travels as a mask (never filed, never printed as a GSTIN).
+              (SELECT COALESCE(b.gstin, b.gstin_masked) FROM business_kyc_profiles b
                 WHERE b.tenant_id = $1 AND b.user_id = $2 AND b.deleted_at IS NULL AND b.status = 'verified'
                 ORDER BY b.created_at DESC LIMIT 1) AS buyer_gstin,
               -- The address's STATE is its level-1 ltree ancestor (in.gj contains in.gj.junagadh.vadal), which is why

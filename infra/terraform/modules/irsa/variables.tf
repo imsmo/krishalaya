@@ -63,3 +63,10 @@ variable "eso_service_account" {
   type    = string
   default = "external-secrets"
 }
+
+# PC-56 KYC-1c (D-17): who may delete object VERSIONS in the media bucket (the erased-media purge). Worker only.
+variable "media_purge_service_accounts" {
+  type        = list(string)
+  description = "Service accounts that may list and delete media object versions (erased-media purge). Worker only."
+  default     = ["worker"]
+}

@@ -114,6 +114,38 @@ resource "aws_iam_role_policy_attachment" "media_rw" {
   policy_arn = aws_iam_policy.media_rw.arn
 }
 
+# PC-56 KYC-1c (D-17): ERASED-MEDIA PURGE — worker only. The media bucket is VERSIONED (modules/s3-cdn), so deleting
+# an erased person's file means deleting every VERSION of its key (plain DeleteObject only writes a delete marker and
+# the bytes stay for the noncurrent lifetime). That needs s3:ListBucketVersions + s3:DeleteObjectVersion, which the
+# api must NOT have — so it is a separate policy attached to the worker role alone. The job (apps/worker
+# media-storage-purge) is behind the `media_storage_purge` kill-switch flag, default OFF.
+data "aws_iam_policy_document" "media_purge" {
+  statement {
+    sid       = "MediaPurgeVersions"
+    effect    = "Allow"
+    actions   = ["s3:DeleteObjectVersion"]
+    resources = ["${var.media_bucket_arn}/*"]
+  }
+  statement {
+    sid       = "MediaPurgeListVersions"
+    effect    = "Allow"
+    actions   = ["s3:ListBucketVersions"]
+    resources = [var.media_bucket_arn]
+  }
+}
+
+resource "aws_iam_policy" "media_purge" {
+  name   = "${var.name}-irsa-media-purge"
+  policy = data.aws_iam_policy_document.media_purge.json
+  tags   = local.tags
+}
+
+resource "aws_iam_role_policy_attachment" "media_purge" {
+  for_each   = toset([for sa in var.media_purge_service_accounts : sa if contains(var.secret_reader_service_accounts, sa)])
+  role       = aws_iam_role.app[each.value].name
+  policy_arn = aws_iam_policy.media_purge.arn
+}
+
 # ---- External Secrets Operator controller role (syncs Secrets Manager -> k8s Secrets) ----
 data "aws_iam_policy_document" "eso_trust" {
   statement {

@@ -23,6 +23,7 @@ import { TranslationService } from '../../../core/i18n/translation.service';
 import { TenantService } from '../../tenancy/services/tenant.service';
 import { SettlementStatementRepository, SettlementStatementRow } from '../repositories/settlement-statement.repository';
 import { TradeInvoiceRepository } from '../repositories/trade-invoice.repository';
+import { isFullGstin } from '../domain/invoice-tax';
 
 /** Header brand line pair — tenant's own name (nullable, honest degrade) + the platform badge text
  *  (always present — a fixed platform fact, never tenant-conditional, never fabricated). */
@@ -77,11 +78,18 @@ export class DocumentPdfService {
   }
 
   /** Pure: a trade invoice → PDF bytes. brand is pre-resolved by the caller (see renderStatement). */
-  renderInvoice(inv: { invoiceNo: string; orderId: string; totalMinor: string; taxBreakup: Record<string, unknown> }, brand: DocumentBrand): Buffer {
+  renderInvoice(inv: { invoiceNo: string; orderId: string; totalMinor: string; taxBreakup: Record<string, unknown>; sellerGstin?: string | null; buyerGstin?: string | null }, brand: DocumentBrand): Buffer {
     const b = inv.taxBreakup as { cgstMinor?: string; sgstMinor?: string; gstRateBps?: number };
+    // PC-56 KYC-1c (D-8): the parties' GSTINs are PRINTED — a business buyer needs theirs on the invoice to claim input-tax credit.
+    // Only a FULL GSTIN is printed; a mask (a profile from before 0256) is not a GSTIN and is left off rather than shown as one.
+    const gstinLines = [
+      ...(isFullGstin(inv.sellerGstin) ? [`Seller GSTIN  : ${inv.sellerGstin!.trim().toUpperCase()}`] : []),
+      ...(isFullGstin(inv.buyerGstin) ? [`Buyer GSTIN   : ${inv.buyerGstin!.trim().toUpperCase()}`] : []),
+    ];
     return renderTextPdf(`Tax Invoice ${inv.invoiceNo}`, [
       ...this.brandHeaderLines(brand),
       `Order: ${inv.orderId}`,
+      ...gstinLines,
       '',
       `Taxable value : INR ${formatMinor(inv.totalMinor)}`,
       `CGST          : INR ${formatMinor(b.cgstMinor ?? '0')}`,

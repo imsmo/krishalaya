@@ -1517,6 +1517,7 @@ export const ar: Messages = {
   'store4a.business.state.rejected': 'غير مقبول',
   'store4a.business.state.expired': 'منتهي الصلاحية',
   'store4a.business.gstinNotOnInvoicesYet': 'لا يُطبع GSTIN الخاص بك على الفواتير الضريبية بعد، لذلك لا يمكن استخدام المشتريات هنا للمطالبة بائتمان ضريبة المدخلات. سنخبرك عندما يتم ذلك.',
+  'store4a.business.gstinOnInvoices': 'يُطبع GSTIN الخاص بك على فواتيرك الضريبية هنا، لذلك يمكنك المطالبة بائتمان ضريبة المدخلات على هذه المشتريات.',
   'store4a.seenBy': 'المنظمات التي تشتري منها ترى اسمك في قائمة طلباتها. ولا ترى رقم هاتفك على أي طلب أبدًا.',
   'store4a.shortcuts.title': 'اختصارات',
   'store4a.shortcuts.addresses': 'العناوين ({n})',

@@ -81,8 +81,8 @@ export const ERASURE_MATRIX: Readonly<Record<string, ErasureClass>> = Object.fre
   user_phone_changes:        { action: 'anonymised', what: 'old/new phone → sentinel' },
   kyc_documents:             { action: 'anonymised', what: 'document number, issuer, provider payload, reject reason cleared; retired; the scan is in the media purge' },
   ekyc_sessions:             { action: 'deleted',    what: 'eKYC attempts (masked id, last4, provider ref)' },
-  business_kyc_profiles:     { action: 'anonymised', what: 'legal name → tombstone; GSTIN/PAN masks and document media cleared; retired' },
-  bank_accounts:             { action: 'anonymised', what: 'vault token destroyed on our side, UPI/last4/IFSC/holder cleared, retired (payouts point at them)' },
+  business_kyc_profiles:     { action: 'anonymised', what: 'legal name → tombstone; full GSTIN (KYC-1c), GSTIN/PAN masks and document media cleared; retired' },
+  bank_accounts:             { action: 'anonymised', what: 'vault token destroyed on our side, UPI/last4/IFSC/holder cleared, retired (payouts point at them); RazorpayX fund account(s) queued for deactivation (KYC-1c — see ERASURE_PROVIDER_TAIL)' },
   // ── only about the person ──
   notification_preferences:  { action: 'deleted',    what: 'channel preferences' },
   user_quiet_hours:          { action: 'deleted',    what: 'quiet hours' },
@@ -110,7 +110,7 @@ export const ERASURE_MATRIX: Readonly<Record<string, ErasureClass>> = Object.fre
   // ── listings & media ──
   listings:                  { action: 'anonymised', what: 'archived; description, location, AI metadata cleared; title → tombstone + photos purged unless the listing is part of an order' },
   media_links:               { action: 'deleted',    what: 'links from listings to purged photos' },
-  media_assets:              { action: 'anonymised', what: 'photo, KYC scans, voice notes, chat attachments, listing photos: soft-deleted; STORAGE DELETION PENDING (no purge path yet)' },
+  media_assets:              { action: 'anonymised', what: 'photo, KYC scans, voice notes, chat attachments, listing photos: soft-deleted; storage objects QUEUED — deleted (every version) by the worker job media-storage-purge while flag media_storage_purge is ON, evidence per object in media_storage_purge_evidence (KYC-1c)' },
   vet_bookings:              { action: 'anonymised', what: 'symptom text and voice note cleared' },
   tenant_export_jobs:        { action: 'anonymised', what: 'their own DPDP export jobs retired' },
   data_export_jobs:          { action: 'anonymised', what: 'their own DPDP export jobs retired' },
@@ -197,6 +197,15 @@ export const ERASURE_REFERENCE_ONLY: readonly string[] = Object.freeze([
 ]);
 
 /** The completion summary the executor returns (and stores on the request). Parsed defensively — it is evidence, never trusted blindly. */
+/** PC-56 KYC-1c (D-18) · the evidence classes written AFTER the executor, by kv_payout_forget_close (0256) once every queued RazorpayX
+ *  fund account of the request is resolved by the api job `payout-provider-forget`. Not in ERASURE_MATRIX: the executor never writes
+ *  them, and a person without a RazorpayX fund account never gets them. The contact half is a REFUSAL BY NAME — RazorpayX documents
+ *  no contact deactivation (`contact_deactivation_undocumented`). */
+export const ERASURE_PROVIDER_TAIL: Readonly<Record<string, { action: 'deactivated' | 'refused'; what: string }>> = {
+  razorpayx_fund_accounts: { action: 'deactivated', what: 'PATCH /v1/fund_accounts/:id {"active": false} per fund account (an unknown id reads already gone); `refused` if RazorpayX refused any' },
+  razorpayx_contacts:      { action: 'refused',     what: 'contact_deactivation_undocumented — RazorpayX documents no contact deactivation; nothing is called' },
+};
+
 export interface ErasureSummary { classes: Record<string, { action: string; rows: number }>; mediaPendingStoragePurge: number; unmappedRetentionClasses: string[] }
 export function parseErasureSummary(v: unknown): ErasureSummary | null {
   if (!v || typeof v !== 'object') return null;

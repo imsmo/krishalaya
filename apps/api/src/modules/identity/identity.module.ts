@@ -31,6 +31,10 @@ import { fundAccountValidatorProvider } from './gateway/fund-account-validation.
 import { BankValidationRepository } from './repositories/bank-validation.repository';
 import { BankValidationService } from './services/bank-validation.service';
 import { BankValidationPollJob } from './jobs/bank-validation-poll.job';
+import { PayoutProviderForgetJob } from './jobs/payout-provider-forget.job';
+import { fundAccountDeactivatorProvider } from './gateway/fund-account-deactivation.provider';
+import { FUND_ACCOUNT_DEACTIVATOR, FundAccountDeactivator } from './gateway/fund-account-deactivation.port';
+import { METRICS, Metrics } from '../../core/observability/metrics';
 import { FAV_WEBHOOK_EVENTS, favWebhookDelegate } from './events/handlers/fund-account-validation.webhook';
 import { RAZORPAYX_EVENT_REGISTRY, RazorpayxEventRegistry } from '../../core/webhooks/razorpayx-event.registry';
 
@@ -131,6 +135,10 @@ import { DATASET_REGISTRY, DatasetRegistry } from '../../core/exports-plane/data
     fundAccountTokeniserProvider,
     fundAccountValidatorProvider, BankValidationRepository, BankValidationService,   // PC-56 KYC-1b (E-3)
     { provide: BankValidationPollJob, inject: [BankValidationService], useFactory: (s: BankValidationService) => new BankValidationPollJob(5 * 60_000, s) },
+    // PC-56 KYC-1c (D-18): an erased person's RazorpayX fund accounts are deactivated (documented PATCH); the contact is refused by name
+    fundAccountDeactivatorProvider,
+    { provide: PayoutProviderForgetJob, inject: [FUND_ACCOUNT_DEACTIVATOR, METRICS],
+      useFactory: (d: FundAccountDeactivator, m: Metrics) => new PayoutProviderForgetJob(5 * 60_000, d, m) },
     MemberRosterReadModel, MemberDetailReadModel, MemberPiiService,
     MemberSuspensionService, MemberSuspensionRepository,
     Farmer360Service, Farmer360ReadModel,
@@ -193,6 +201,7 @@ export class IdentityModule implements OnModuleInit {
     @Inject(DATASET_REGISTRY) private readonly datasets: DatasetRegistry,
     private readonly dpdpPersonDataset: DpdpPersonDataset,
     private readonly bankValidationPoll: BankValidationPollJob,
+    private readonly payoutProviderForget: PayoutProviderForgetJob,
     private readonly bankValidation: BankValidationService,
     @Inject(RAZORPAYX_EVENT_REGISTRY) private readonly razorpayxEvents: RazorpayxEventRegistry,
   ) {}
@@ -223,5 +232,8 @@ export class IdentityModule implements OnModuleInit {
     const delegate = favWebhookDelegate(this.bankValidation);
     for (const e of FAV_WEBHOOK_EVENTS) this.razorpayxEvents.register(e, delegate);
     this.jobRegistry.register(this.bankValidationPoll);
+    // PC-56 KYC-1c (D-18): the payout provider forgets an erased person — registered unconditionally (a statutory right has no
+    // kill-switch, the DPDP-1 precedent above). Rows exist only once an erasure ran; the sweep is bounded.
+    this.jobRegistry.register(this.payoutProviderForget);
   }
 }

@@ -1555,6 +1555,7 @@ export const en: Messages = {
   'store4a.business.state.rejected': 'Not accepted',
   'store4a.business.state.expired': 'Expired',
   'store4a.business.gstinNotOnInvoicesYet': 'Your GSTIN is not printed on tax invoices yet, so purchases here cannot be used to claim input tax credit. We will tell you when it is.',
+  'store4a.business.gstinOnInvoices': 'Your GSTIN is printed on your tax invoices here, so you can claim input tax credit on these purchases.',
   'store4a.seenBy': 'Organisations you buy from see your name on their order list. They never see your phone number on an order.',
   'store4a.shortcuts.title': 'Shortcuts',
   'store4a.shortcuts.addresses': 'Addresses ({n})',

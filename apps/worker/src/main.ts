@@ -10,12 +10,15 @@ import { tick } from './runtime/runner';
 import { tryAdvisoryLock, advisoryUnlock } from './runtime/leader-lock';
 import { JOBS } from './registry';
 import { Job } from './jobs/index';
+import { makeMediaPurger } from './storage/media-purger';
 
 async function bootstrap() {
   const cfg = new WorkerConfig();                       // throws in prod on insecure config
   const pool = makePool(cfg);
   const metrics = new WorkerMetrics();
   const server = startMetricsServer(metrics, cfg.env.METRICS_PORT);
+  // PC-56 KYC-1c (D-17): the erased-media delete path (IRSA in production); null when no media bucket is configured.
+  const mediaPurger = cfg.mediaStorage ? makeMediaPurger(cfg.mediaStorage) : undefined;
   const byName = new Map<string, Job>(JOBS.map((j) => [j.name, j]));
   const lastRun = new Map<string, number>();
   let stopping = false;
@@ -35,7 +38,7 @@ async function bootstrap() {
       }),
       run: async (name) => {
         const job = byName.get(name)!;
-        await withClient(pool, cfg.env.STATEMENT_TIMEOUT_MS, (client) => job.run({ client, metrics, secrets: { webhookKek: cfg.webhookKek } }));
+        await withClient(pool, cfg.env.STATEMENT_TIMEOUT_MS, (client) => job.run({ client, metrics, secrets: { webhookKek: cfg.webhookKek }, mediaPurger }));
       },
       record: (name, ms, ok) => { metrics.observe('worker_job', ms, { job: name, ok: String(ok) }); if (!ok) metrics.inc('worker_job_failures', { job: name }); },
       log: (level, msg, meta) => console[level === 'error' ? 'error' : 'log'](`[worker] ${msg}`, meta ? JSON.stringify(meta) : ''),

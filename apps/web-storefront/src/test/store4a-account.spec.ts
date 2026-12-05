@@ -52,7 +52,11 @@ describe('STORE-4a · the profile, business, methods and wallet views', () => {
     expect(languageKey('ta')).toBeNull();
   });
   it('business: "on every invoice" only for VERIFIED with a GSTIN; 404 = the switch off; any other failure = error', () => {
-    expect(businessView({ ok: true, value: { status: 'verified', gstinMasked: '24AA••' } }).onInvoice).toBe(true);
+    // PC-56 KYC-1c (D-8): "on invoices" now comes from the server (`gstinOnInvoice` — verified AND the full GSTIN held), not from the mask
+    expect(businessView({ ok: true, value: { status: 'verified', gstinMasked: '24AA••', gstinOnInvoice: true } }).onInvoice).toBe(true);
+    expect(businessView({ ok: true, value: { status: 'verified', gstinMasked: '24AA••', gstinOnInvoice: false } }).onInvoice).toBe(false);   // mask only
+    expect(businessView({ ok: true, value: { status: 'verified', gstinMasked: '24AA••' } }).onInvoice).toBe(false);   // never claimed on a guess
+    expect(businessView({ ok: true, value: { status: 'pending', gstinMasked: '24AA••', gstinOnInvoice: true } }).onInvoice).toBe(false);
     expect(businessView({ ok: true, value: { status: 'pending', gstinMasked: '24AA••' } }).onInvoice).toBe(false);
     expect(businessView({ ok: true, value: { status: 'verified', gstinMasked: null } }).onInvoice).toBe(false);
     expect(businessView({ ok: false, status: 404 }).state).toBe('off'); expect(businessView({ ok: false, status: 503 }).state).toBe('error');
@@ -149,7 +153,7 @@ describe('STORE-4a · the refusal registry and the catalogues', () => {
   });
   it.each(Object.entries(CATS))('%s: no digit, no currency sign, no person placeholder in a STORE-4a value; the five labels by code', (_l, cat) => {
     const keys = Object.keys(cat).filter((k) => k.startsWith('store4a.'));
-    expect(keys.length).toBe(191);   // PC-56 KYC-1a: 192 − onInvoice − notOnInvoice + gstinNotOnInvoicesYet (the false GSTIN-on-invoice sentence)
+    expect(keys.length).toBe(192);   // PC-56 KYC-1c: + gstinOnInvoices (now true, said only when the server says so) · KYC-1a: 192 − onInvoice − notOnInvoice + gstinNotOnInvoicesYet (the false GSTIN-on-invoice sentence)
     for (const k of keys) {
       const v = (cat as Record<string, string>)[k];
       expect([k, /[0-9०-९૦-૯]/.test(v.replace(/\{[a-z]+\}/gi, ''))]).toEqual([k, false]);

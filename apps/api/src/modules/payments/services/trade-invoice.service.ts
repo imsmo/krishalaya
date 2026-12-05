@@ -20,7 +20,7 @@ import { uuidv7 } from '../../../core/database/uuid.util';
 import { OBJECT_STORE, ObjectStore } from '../../../core/media/s3-presign.service';
 import { TradeInvoice } from '../domain/trade-invoice.entity';
 import {
-  buildInvoiceTax, maskGstin, splitTax, stateCodeFromGstin, supplyTypeOf, InvoiceLine,
+  buildInvoiceTax, maskGstin, isFullGstin, splitTax, stateCodeFromGstin, supplyTypeOf, InvoiceLine,
 } from '../domain/invoice-tax';
 import { TaxRuleRepository } from '../repositories/tax-rule.repository';
 import { TradeInvoiceRepository, TradeInvoiceRow } from '../repositories/trade-invoice.repository';
@@ -113,10 +113,13 @@ export class TradeInvoiceService {
     const period = `${issuedAt.getUTCFullYear()}-${String(issuedAt.getUTCMonth() + 1).padStart(2, '0')}`;
     const invoiceNo = await this.invoices.nextNumber(tx, input.tenantId, period);
     const id = uuidv7();
+    // PC-56 KYC-1c (D-8): a VERIFIED business buyer whose profile holds the full, checksum-valid GSTIN gets it ON the tax invoice
+    // (input-tax credit needs it). A mask (profiles from before 0256) stays a mask. Never logged.
+    const buyerGstin = isFullGstin(parties.buyerGstin) ? parties.buyerGstin!.trim().toUpperCase() : maskGstin(parties.buyerGstin);
     // The entity's guard stays (a split that mixes IGST with CGST/SGST, or tax exceeding the total, never persists).
     TradeInvoice.create({
       id, tenantId: input.tenantId, orderId: input.orderId, invoiceNo,
-      sellerGstin: parties.sellerGstin, buyerGstin: null,
+      sellerGstin: parties.sellerGstin, buyerGstin: isFullGstin(buyerGstin) ? buyerGstin : null,   // the entity guards a FULL GSTIN's shape; a mask is not one
       totalMinor: input.totalMinor,
       tax: { gstRateBps: serviceRule?.rateBps ?? 0, taxableMinor: tax.taxableMinor, cgstMinor: split.cgstMinor, sgstMinor: split.sgstMinor, igstMinor: split.igstMinor },
     });
@@ -124,9 +127,9 @@ export class TradeInvoiceService {
       id, tenantId: input.tenantId, orderId: input.orderId, invoiceNo,
       buyerUserId: input.buyerUserId, sellerUserId: input.sellerUserId,
       sellerGstin: parties.sellerGstin,
-      // Stored as the platform HOLDS it — 0058 keeps only a mask for a buyer, and masking again is harmless while
-      // storing something that looks full would be a lie about what can be filed (0140 DEFECT 6).
-      buyerGstin: maskGstin(parties.buyerGstin),
+      // Stored as the platform HOLDS it — full when the verified profile holds the full GSTIN (KYC-1c), else the mask (0058/0140
+      // DEFECT 6: storing something that looks full but is not would be a lie about what can be filed).
+      buyerGstin,
       totalMinor: input.totalMinor, taxBreakup,
       taxableMinor: tax.taxableMinor, exemptMinor: tax.exemptMinor, taxMinor: tax.taxMinor,
       lines: tax.lines.map(serialiseLine),

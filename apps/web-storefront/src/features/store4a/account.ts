@@ -89,14 +89,15 @@ export function profileView(me: { fullName?: string | null; displayName?: string
 export type BusinessState = 'off' | 'error' | 'none' | 'pending' | 'verified' | 'rejected' | 'expired';
 export interface BusinessView { state: BusinessState; legalName: string | null; gstinMasked: string | null; onInvoice: boolean }
 /** `GET kyc/business` → the view. A 404 is the `kyc` switch OFF (the route answers NOT_FOUND only when its flag is off); any other failure
- *  is an error (never "none"). "On every invoice automatically" is said ONLY for a VERIFIED profile with a GSTIN — the invoice takes nothing
- *  else (founder D5). */
-export function businessView(r: { ok: true; value: { status?: string | null; legalName?: string | null; gstinMasked?: string | null } } | { ok: false; status: number | null }): BusinessView {
+ *  is an error (never "none"). "On tax invoices" is said ONLY when the server says so (`gstinOnInvoice`, PC-56 KYC-1c D-8: a VERIFIED profile
+ *  that holds the FULL GSTIN — a profile with only a mask is verified but its GSTIN is not printed) — the invoice takes nothing else
+ *  (founder D5). Absent ⇒ false: never claimed on a guess. */
+export function businessView(r: { ok: true; value: { status?: string | null; legalName?: string | null; gstinMasked?: string | null; gstinOnInvoice?: boolean | null } } | { ok: false; status: number | null }): BusinessView {
   if (!r.ok) return { state: r.status === 404 ? 'off' : 'error', legalName: null, gstinMasked: null, onInvoice: false };
   const s = String(r.value.status ?? 'none');
   const state: BusinessState = (['none', 'pending', 'verified', 'rejected', 'expired'] as const).includes(s as 'none') ? (s as BusinessState) : 'none';
   const gstin = r.value.gstinMasked ?? null;
-  return { state, legalName: r.value.legalName ?? null, gstinMasked: gstin, onInvoice: state === 'verified' && !!gstin };
+  return { state, legalName: r.value.legalName ?? null, gstinMasked: gstin, onInvoice: state === 'verified' && !!gstin && r.value.gstinOnInvoice === true };
 }
 export interface MethodRow { id: string; kind: 'upi_autopay' | 'bank' | 'upi'; masked: string; detail: string | null; status: string | null }
 /** `GET wallet/instruments` → rows, masked as the server answers them (a bare value is never printed: no last-4 → the row says nothing). */

@@ -108,11 +108,19 @@ the evidence of lawful processing) — `blocked_by_law`; `orders`, `trade_invoic
 on a users-referencing table that is in neither list.
 
 **Media:** the person's photo, KYC scans, chat voice/attachments, vet voice notes and never-ordered listing photos are
-soft-deleted (never presigned again — `MediaRepository.getVisible` filters `deleted_at`) and **storage deletion is recorded as
-PENDING** (`media_assets.storage_purge_requested_at` / `storage_purge_reason`): the platform has no S3 delete path yet. Files another
-party relies on (dispute exhibits, proof-of-delivery) are excluded.
+soft-deleted (never presigned again — `MediaRepository.getVisible` filters `deleted_at`) and **queued for storage deletion**
+(`media_assets.storage_purge_requested_at` / `storage_purge_reason`). PC-56 KYC-1c (0256): the worker job `media-storage-purge` deletes
+every version of each queued object and its thumbnail (packages/storage `purgeS3Object`, IRSA), one evidence row per object in
+`media_storage_purge_evidence` — **only while the kill switch `media_storage_purge` is ON** (default OFF; OFF is reported by name, and
+until it is ON an erasure is incomplete for files). Files another party relies on (dispute exhibits, proof-of-delivery) are excluded.
 
-**Known limits (stated, not hidden):** no storage purge job; no provider-side bank-token deactivation call; free text the person
+**Bank accounts (KYC-1c, D-18):** before the vault reference is destroyed, each RazorpayX fund account (`fa_…`) is queued in
+`payout_provider_erasures`; the job `identity-payout-provider-forget` deactivates it (`PATCH /v1/fund_accounts/:id {"active": false}`,
+documented; "is not a valid id" → already gone) and, once every account of the request is final, `kv_payout_forget_close` (0256) writes
+the evidence classes `razorpayx_fund_accounts` and `razorpayx_contacts` — the contact **refused by name**
+(`contact_deactivation_undocumented`: RazorpayX documents no contact deactivation).
+
+**Known limits (stated, not hidden):** the RazorpayX contact is not deactivated (undocumented — refused by name); free text the person
 typed into OTHER people's records (e.g. a buyer's order `cancel_note`, a loan application's `purpose_text`, a submitted scheme
 application's form) is kept with the record; tenant contact fields that are not linked by user id (`tenants.owner_*`,
 `tenant_applications.contact_*`) are not reached; the posture cut-off binds within its 30 s cache.

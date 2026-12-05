@@ -15,6 +15,7 @@ import { supportEscalationsJob } from './jobs/support-escalations.job';
 import { pendingPlanChangeJob } from './jobs/pending-plan-change.job';
 import { payoutQueueMonitorJob } from './jobs/payout-queue-monitor.job';
 import { payoutGatewayReconJob } from './jobs/payout-gateway-recon.job';
+import { mediaStoragePurgeJob } from './jobs/media-storage-purge.job';
 
 export const JOBS: Job[] = [
   reconZeroSumJob,
@@ -49,4 +50,8 @@ export const JOBS: Job[] = [
   // "daily gateway" row could only be empty. Read-only over money; gauges → ops/alerts/payout-alerts.yml.
   payoutQueueMonitorJob,
   payoutGatewayReconJob,
+  // PC-56 KYC-1c (D-17): DELETES the storage objects of erased media (every version — the bucket is versioned), with one
+  // evidence row per object. Before it, erasure queued the files and nothing ever removed them. Kill switch
+  // `media_storage_purge` (default OFF); OFF is reported by name, never as success.
+  mediaStoragePurgeJob,
 ];

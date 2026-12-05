@@ -18,6 +18,7 @@ import { SupportOversightModule } from './modules/support-oversight/support-over
 import { PlatformReportsModule } from './modules/platform-reports/platform-reports.module';
 import { ProvidersOpsModule } from './modules/providers-ops/providers-ops.module';
 import { MessagingSendersOpsModule } from './modules/messaging-senders-ops/messaging-senders-ops.module';  // PC-56 NOTIFY-1c (D-12)
+import { OrgKycOpsModule } from './modules/org-kyc-ops/org-kyc-ops.module';   // PC-56 KYC-1c (D-10)
 import { AnnouncementsModule } from './modules/announcements/announcements.module';
 // PC-56 ADMIN-9: the first registry of the platform's OWN operators. Until 0118 the god-mode realm authorised every
 // request from a token alone and had no list of the people it let in, no way to deactivate one, and no way to end a
@@ -52,7 +53,7 @@ import { PartnerOpsModule } from './modules/partner-ops/partner-ops.module';   /
 import { OperatorAuthModule } from './modules/operator-auth/operator-auth.module';   // PC-56 ADMIN-AUTH-1
 
 @Module({
-  imports: [AdminCoreModule, AiModelsOpsModule, TenantOpsModule, ReconMonitorModule, ComplianceOpsModule, BillingOpsModule, FlagsOpsModule, PlansOpsModule, ImpersonationModule, SupportOversightModule, PlatformReportsModule, ProvidersOpsModule, MessagingSendersOpsModule, AnnouncementsModule, GlobalCatalogueOpsModule, SchemesRegistryOpsModule, SchemesOversightModule, ConsentOpsModule, CellsOpsModule, CatalogueDepthModule,
+  imports: [AdminCoreModule, AiModelsOpsModule, TenantOpsModule, ReconMonitorModule, ComplianceOpsModule, BillingOpsModule, FlagsOpsModule, PlansOpsModule, ImpersonationModule, SupportOversightModule, PlatformReportsModule, ProvidersOpsModule, MessagingSendersOpsModule, OrgKycOpsModule, AnnouncementsModule, GlobalCatalogueOpsModule, SchemesRegistryOpsModule, SchemesOversightModule, ConsentOpsModule, CellsOpsModule, CatalogueDepthModule,
     // PC-56 ADMIN-3b: the translations plane — the first write path this table has ever had
     TranslationsModule, TenantApplicationsOpsModule, SetupCallsOpsModule, PlatformStaffModule, SettingsOpsModule, TemplatesOpsModule, PlatformPagesModule, PlatformApiOpsModule, MarketOpsModule,
   // PC-56 ADMIN-5d: the trust & safety plane — the first code ever to reach `platform_blocklists` / `risk_rules` /

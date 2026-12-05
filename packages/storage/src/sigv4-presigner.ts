@@ -16,7 +16,7 @@
 import { createHash, createHmac } from 'node:crypto';
 
 export interface PresignInput {
-  method: 'PUT' | 'GET';
+  method: 'PUT' | 'GET' | 'DELETE';   // DELETE: PC-56 KYC-1c — the erased-media purge path (s3-purge.ts)
   region: string;
   bucket: string;
   key: string;                 // object key (path within the bucket); slashes preserved
@@ -27,6 +27,10 @@ export interface PresignInput {
   forcePathStyle?: boolean;    // MinIO/LocalStack
   expiresSec: number;
   now?: Date;
+  /** Extra sub-resource / query parameters that are part of the signed request (e.g. `versions`, `prefix`,
+   *  `versionId`). PC-56 KYC-1c: the purge path lists and deletes object VERSIONS, because the media bucket is
+   *  versioned and deleting only the current version would leave the bytes behind. Empty string ⇒ `name=`. */
+  query?: Record<string, string>;
 }
 
 const enc = (s: string) =>
@@ -73,6 +77,10 @@ export function presignS3Url(input: PresignInput): string {
     'X-Amz-SignedHeaders': signedHeaders,
   };
   if (input.sessionToken) q['X-Amz-Security-Token'] = input.sessionToken;
+  for (const [k, v] of Object.entries(input.query ?? {})) {
+    if (k.startsWith('X-Amz-')) throw new Error('presignS3Url: query may not override a signing parameter');
+    q[k] = v;
+  }
 
   const canonicalQuery = Object.keys(q).sort().map((k) => `${enc(k)}=${enc(q[k])}`).join('&');
   const canonicalRequest = [input.method, basePath, canonicalQuery, `host:${host}\n`, signedHeaders, 'UNSIGNED-PAYLOAD'].join('\n');

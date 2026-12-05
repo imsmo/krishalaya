@@ -84,6 +84,15 @@ describe('STORE-4a · W300 business details (founder D5) · methods (D6) · wall
     expect(h).not.toContain('data-kv-on-invoice'); expect(h).toContain('data-kv-not-on-invoice'); expect(text(h)).toContain(en['store4a.business.gstinNotOnInvoicesYet']);
     expect(h).toContain('data-kv-refusal="kyc_auctions"'); expect(h).toContain('data-kv-refusal="licence"');
   });
+  it('KYC-1c (D-8): VERIFIED with the full GSTIN held (server gstinOnInvoice) → said ON tax invoices, the "not yet" sentence gone', async () => {
+    C.kyc = { ...C.kyc, status: 'verified', gstinOnInvoice: true };
+    const h = await page();
+    expect(h).toContain('data-kv-on-invoice'); expect(text(h)).toContain(en['store4a.business.gstinOnInvoices']);
+    expect(h).not.toContain('data-kv-not-on-invoice');
+    C.kyc = { ...C.kyc, gstinOnInvoice: false };
+    const m = await page();
+    expect(m).not.toContain('data-kv-on-invoice'); expect(m).toContain('data-kv-not-on-invoice');
+  });
   it('PENDING → "Under review" and NOT on invoices; the switch OFF (404) → said; an error → said, never "none"', async () => {
     C.kyc = { ...C.kyc, status: 'pending' };
     let h = await page();

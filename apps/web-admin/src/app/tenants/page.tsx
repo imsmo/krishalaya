@@ -67,6 +67,8 @@ export default async function TenantsPage(
     <section>
       <h1>{t.t('tenants.title')}</h1>
       <p className="kv-muted">{t.t('tenants.lead')}</p>
+      {/* PC-56 KYC-1c (D-10): an organisation is certified on the platform's own desk (two operators), never by its own staff */}
+      <p><Link href="/org-kyc">{t.t('tenants.orgKycLink')}</Link></p>
 
       {/* Search as a GET form: the query lands in the URL, so the view is linkable, shareable and back-button-safe —
           and the pager below can carry it. A POST search would make page 2 unreachable by link. */}

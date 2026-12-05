@@ -22,10 +22,23 @@ export interface WorkerEnv {
   STATEMENT_TIMEOUT_MS: number;
 }
 
+/** PC-56 KYC-1c (D-17): where erased media is deleted from. `staticCredentials` exist for local MinIO / the test stub
+ *  ONLY — production refuses them (and a custom endpoint) at boot: the worker's S3 identity is its IRSA role. */
+export interface MediaStorageConfig {
+  bucket: string;
+  region: string;
+  endpoint: string | null;
+  forcePathStyle: boolean;
+  staticCredentials: { accessKeyId: string; secretAccessKey: string } | null;
+}
+
 export class WorkerConfig {
   readonly env: WorkerEnv;
   /** The 32-byte KEK that opens webhook signing secrets (never logged). */
   readonly webhookKek: Buffer;
+  /** PC-56 KYC-1c: null ⇒ no S3_MEDIA_BUCKET — the purge job then refuses by name (`storage_not_configured`), it never
+   *  pretends to have deleted anything. */
+  readonly mediaStorage: MediaStorageConfig | null;
   constructor(raw: Record<string, unknown> = process.env) {
     this.env = {
       NODE_ENV: (String(raw.NODE_ENV ?? 'development') as WorkerEnv['NODE_ENV']),
@@ -35,6 +48,15 @@ export class WorkerConfig {
       TICK_INTERVAL_MS: Number(raw.WORKER_TICK_INTERVAL_MS ?? 15000),
       STATEMENT_TIMEOUT_MS: Number(raw.WORKER_STATEMENT_TIMEOUT_MS ?? 120000),
     };
+    const bucket = String(raw.S3_MEDIA_BUCKET ?? '').trim();
+    const keyId = String(raw.S3_ACCESS_KEY_ID ?? ''); const secret = String(raw.S3_SECRET_ACCESS_KEY ?? '');
+    this.mediaStorage = bucket ? {
+      bucket,
+      region: String(raw.AWS_REGION ?? 'ap-south-1'),
+      endpoint: raw.S3_ENDPOINT ? String(raw.S3_ENDPOINT) : null,
+      forcePathStyle: String(raw.S3_FORCE_PATH_STYLE ?? '') === 'true',
+      staticCredentials: keyId && secret ? { accessKeyId: keyId, secretAccessKey: secret } : null,
+    } : null;
     this.assertProductionSecurity(raw);
     try { this.webhookKek = resolveKek(raw.WEBHOOK_SIGNING_KEK as string | undefined, this.isProd); }
     catch (e) { throw new Error(`FATAL: insecure worker config -> ${(e as Error).message}`); }
@@ -51,6 +73,10 @@ export class WorkerConfig {
       if (/sslmode=disable/i.test(url)) problems.push('DATABASE_URL must require TLS (sslmode=require)');
       if (!/kv_relay/.test(url)) problems.push('worker must connect as kv_relay (the BYPASSRLS relay role), not kv_app');
     }
+    // PC-56 KYC-1c (D-17): the worker deletes erased media with its IRSA role — a static key in production would be a
+    // long-lived credential able to delete object versions, and a custom endpoint would send deletes somewhere else.
+    if (raw.S3_ACCESS_KEY_ID || raw.S3_SECRET_ACCESS_KEY) problems.push('S3_ACCESS_KEY_ID / S3_SECRET_ACCESS_KEY must not be set in production (S3 uses the pod IRSA role)');
+    if (raw.S3_ENDPOINT) problems.push('S3_ENDPOINT must not be set in production (AWS S3 only)');
     // PC-56 SEC-7: any secret whose value was ever committed to this PUBLIC repository (dev passwords, examples).
     problems.push(...publicSecretProblems(stringEnv(raw)));
     if (problems.length) throw new Error(`FATAL: insecure worker config -> ${problems.join('; ')}`);

@@ -1,0 +1,51 @@
+# ops/alerts/privacy-alerts.yml · PC-56 KYC-1c (D-17, D-18) — an erasure that is not finishing pages a person.
+# DPDP erasure has three tails that run after the person's rows are erased:
+#   • storage: apps/worker `media-storage-purge` deletes the erased files (every version) — gauges kv_media_purge_*;
+#   • payout provider: apps/api `payout-provider-forget` deactivates the person's RazorpayX fund account(s) — the api
+#     metrics interface has counters only (no gauges), so this tail is watched through the COUNTER
+#     kv_payout_forget_total{outcome=deactivated|already_gone|refused|retry}.
+# Runbook: ops/runbooks/media-purge-failing.md (both tails).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata: { name: krishalaya-privacy-alerts, namespace: monitoring, labels: { release: kube-prometheus-stack } }
+spec:
+  groups:
+    - name: privacy.erasure-tails
+      rules:
+        - alert: MediaPurgeRepeatedlyFailing
+          expr: kv_media_purge_stuck{namespace="krishalaya"} > 0
+          for: 30m          # a row reaches 5 failed attempts only after ~2.5 h of backoff — this is not a blip
+          labels: { severity: page, privacy: "true" }
+          annotations:
+            summary: "{{ $value }} erased file(s) failed deletion 5+ times — an erased person's file still exists in storage"
+            runbook: ops/runbooks/media-purge-failing.md
+        - alert: MediaPurgeSwitchedOffWithQueue
+          expr: kv_media_purge_switched_off{namespace="krishalaya"} == 1 and kv_media_purge_pending{namespace="krishalaya"} > 0
+          for: 24h
+          labels: { severity: ticket, privacy: "true" }
+          annotations:
+            summary: "{{ $value }} erased file(s) queued while the media_storage_purge kill switch is OFF — erasure is incomplete for files"
+            runbook: ops/runbooks/media-purge-failing.md
+        - alert: MediaPurgeStorageNotConfigured
+          expr: kv_media_purge_storage_not_configured{namespace="krishalaya"} == 1
+          for: 15m
+          labels: { severity: page, privacy: "true" }
+          annotations:
+            summary: "media_storage_purge is ON but the worker has no S3_MEDIA_BUCKET — nothing can be deleted"
+            runbook: ops/runbooks/media-purge-failing.md
+        - alert: PayoutProviderForgetFailing
+          # retries keep failing (provider down / not configured) and nothing is getting through
+          expr: >
+            sum(increase(kv_payout_forget_total{namespace="krishalaya",outcome="retry"}[6h])) >= 5
+            unless sum(increase(kv_payout_forget_total{namespace="krishalaya",outcome=~"deactivated|already_gone"}[6h])) > 0
+          for: 30m
+          labels: { severity: ticket, privacy: "true" }
+          annotations:
+            summary: "{{ $value }} RazorpayX fund-account deactivation retries for erased people in 6 h and none succeeded"
+            runbook: ops/runbooks/media-purge-failing.md
+        - alert: PayoutProviderForgetRefused
+          expr: sum(increase(kv_payout_forget_total{namespace="krishalaya",outcome="refused"}[1h])) > 0
+          labels: { severity: ticket, privacy: "true" }
+          annotations:
+            summary: "RazorpayX refused a fund-account deactivation for an erased person — needs a human (see last_error)"
+            runbook: ops/runbooks/media-purge-failing.md
