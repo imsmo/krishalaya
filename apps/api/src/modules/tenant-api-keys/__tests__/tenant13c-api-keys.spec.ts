@@ -202,7 +202,11 @@ describe('PC-56 TENANT-13c · RULES — key material, the review, the lifecycle'
     expect(k.key).toMatch(/^kv_live_[a-z0-9]{8}_[A-Za-z0-9_-]{32}$/);
     expect(parseKey(k.key)).toEqual({ prefix: k.prefix, secret: k.secret });
     expect(secretMatches(k.secret, hashSecret(k.secret))).toBe(true);
-    expect(secretMatches(`${k.secret.slice(0, -1)}x`, hashSecret(k.secret))).toBe(false);
+    // FOLLOW-8 B-4: the tampered secret differs in its last character ALWAYS — 'x', or 'y' when the secret already ends in 'x' (it did
+    // about 1 run in 64, and then this compared the secret with itself and failed). The assertion is unchanged.
+    const tampered = `${k.secret.slice(0, -1)}${k.secret.endsWith('x') ? 'y' : 'x'}`;
+    expect(tampered).not.toBe(k.secret);
+    expect(secretMatches(tampered, hashSecret(k.secret))).toBe(false);
     expect(secretMatches(k.secret, 'not-a-hash')).toBe(false);
     expect(parseKey('kv_test_a1b2c3d4_' + 'A'.repeat(32))).toBeNull();      // no sandbox mode: only live is issued
     expect(parseKey('kv_live_A1B2C3D4_' + 'A'.repeat(32))).toBeNull();

@@ -6678,6 +6678,7 @@ export const gu: Messages = {
   'bc.failure.no_template': "મોકલતાં પહેલાં નિષ્ફળ: જાહેરાતનું માળખું દરેક જરૂરી ભાષામાં ઉપલબ્ધ નથી.",
   'bc.failure.no_recipients': "નિષ્ફળ: મોકલતી વખતે પ્રેક્ષકો ખાલી હતા.",
   'bc.failure.role_retired': "નિષ્ફળ: મોકલતાં પહેલાં પ્રેક્ષક ભૂમિકા દૂર કરાઈ.",
+  'bc.failure.missed_schedule': "નિષ્ફળ: તે તેના નક્કી સમયે ચૂકી ગયું અને મોડું મોકલાયું નથી. તેને ફરી શેડ્યૂલ કરો.",
   'bc.failure.unrecorded': "નિષ્ફળ — કારણ નોંધાયું નથી.",
   'bc.channel.inapp': "ઍપમાં",
   'bc.channel.push': "પુશ",

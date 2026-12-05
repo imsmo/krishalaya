@@ -30,7 +30,9 @@ Gated by the `communication` feature flag (default **OFF**).
   `channel` is `inapp` and 0179's CHECK admits `whatsapp` only while a provider row exists. Born a DRAFT (the form chain,
   `domain/broadcast-review.ts`), sent or cancelled by the mutate chain (`domain/broadcast-acts.ts`) on
   `notification.broadcast.send` (tenant_admin only), keyed by the form; the state machine is `domain/broadcast.state.ts`
-  and 0179's guard. `scheduled_at` is honoured by `jobs/broadcast-schedule.cadence-job.ts` (registered). The fan-out
+  and 0179's guard. `scheduled_at` is honoured by `jobs/broadcast-schedule.cadence-job.ts` (registered, on the kv_relay
+  runner; FOLLOW-8: it writes only 0179's kv_relay columns, and a broadcast it first meets more than 1 hour past its time
+  is failed `missed_schedule` instead of sent late — `BROADCAST_MISSED_AFTER_MS` in the state file). The fan-out
   writes one recipients row per member with its delivery-instance key and never takes the routine rule's SMS fallback;
   every count on a receipt is the delivery log's (`domain/broadcast-counts.ts`) — nothing writes a sent count. The
   review prints the audience, the frame's templates (en · hi · gu) and the quiet-hours estimate (`domain/broadcast-audience.ts`).

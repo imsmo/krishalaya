@@ -156,6 +156,21 @@ run('PC-56 FOLLOW-6 N-5 · every kv_relay job statement is EXPLAINable as kv_rel
     });
   }
 
+  // PC-56 FOLLOW-8 B-1 · S-1 IS UN-SKIPPED BECAUSE THE STATEMENT CHANGED, NOT BECAUSE A GRANT WIDENED. The broadcast schedule job's write
+  // was BroadcastRepository.updateState, which SETs columns kv_relay is not granted (FOLLOW-7 S-1, pinned it.skip and asserted still
+  // 42501 here). The job now writes through BroadcastRepository.updateScheduleState — status, queued_at, failed_at, failure_reason,
+  // updated_at only — which the per-file case above EXPLAINs as kv_relay like any other callee statement. S-1's "still refused" pin goes
+  // away only with the statement it pinned. What it guarded (no grant slipping in) is kept by this case: kv_relay's UPDATE on
+  // tenant_broadcasts is still exactly 0179's seven columns, so the old full-row write would still be refused.
+  it('FOLLOW-8 · S-1 was resolved in code: kv_relay still holds UPDATE on exactly 0179\'s seven tenant_broadcasts columns, and nothing table-wide', async () => {
+    const r = (await relay.query(
+      `SELECT has_table_privilege('tenant_broadcasts', 'UPDATE') AS whole,
+              (SELECT array_agg(a.attname::text ORDER BY a.attname) FROM pg_attribute a
+                WHERE a.attrelid = 'tenant_broadcasts'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+                  AND has_column_privilege('tenant_broadcasts', a.attnum, 'UPDATE')) AS cols`)).rows[0];
+    expect(r).toEqual({ whole: false, cols: ['failed_at', 'failure_reason', 'fanned_out_at', 'queued_at', 'status', 'updated_at', 'updated_by'] });
+  });
+
   // FOLLOW-7 STOP items: callee statements REFUSED as kv_relay, STOPPED for the founder (nothing granted). Each is pinned here with its
   // reason, expecting the state a grant (or a code change) would bring; the per-file case above asserts each is STILL refused today.
   for (const [key, node] of Object.entries(CALLEES)) {
@@ -211,9 +226,9 @@ run('PC-56 FOLLOW-6 N-5 · every kv_relay job statement is EXPLAINable as kv_rel
     expect(tally.handoff).toBe(24);
     // FOLLOW-7 H-1: every callee function reachable from a hand-off was visited, and its statements EXPLAINed as kv_relay
     expect(tally.calleeNodes).toBe(Object.keys(CALLEES).length);
-    expect(tally.calleeExplained).toBeGreaterThanOrEqual(52);   // 54 of the 58 callee statements at FOLLOW-7; the other 4 are STOPPED
+    expect(tally.calleeExplained).toBeGreaterThanOrEqual(55);   // 55 of the 58 callee statements at FOLLOW-8 (54 at FOLLOW-7 + S-1's replacement); the other 3 are STOPPED
     expect(tally.unfollowed).toBe(1);                           // the outbox dispatcher's registered handlers (HOTFIX-2's gate)
     expect(tally.calleeRefused).toBe(0);
-    expect(tally.calleeStopped).toBe(4);                        // FOLLOW-7 S-1..S-4, STOPPED for the founder (callees.js)
+    expect(tally.calleeStopped).toBe(3);                        // FOLLOW-7 S-2..S-4, STOPPED for the founder (callees.js); S-1 resolved in code by FOLLOW-8
   });
 });

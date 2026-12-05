@@ -6560,6 +6560,7 @@ export const ar: Messages = {
   'bc.failure.no_template': 'فشل قبل الإرسال: إطار الإعلان لا يعمل بكل لغة مطلوبة.',
   'bc.failure.no_recipients': 'فشل: كان الجمهور فارغًا عند الإرسال.',
   'bc.failure.role_retired': 'فشل: أُوقف دور الجمهور قبل الإرسال.',
+  'bc.failure.missed_schedule': 'فشل: فاته موعده المحدد ولم يُرسل متأخرًا. جدوِله مرة أخرى.',
   'bc.failure.unrecorded': 'فشل — لم يُسجَّل السبب.',
   'bc.channel.inapp': 'داخل التطبيق',
   'bc.channel.push': 'إشعار فوري',

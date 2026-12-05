@@ -14,6 +14,10 @@
 //   5. F-17 · replaying the same Idempotency-Key (concurrently, and again) sends ONCE;
 //   6. F-2  · a frame that stops serving refuses the send AT ENQUEUE (the verdict, and 0179 as kv_app);
 //   7. F-21 · a scheduled broadcast is queued by the registered job at its time; a cancelled one is not;
+//      (PC-56 FOLLOW-8: the job's ticks run on a pool that LOGS IN AS kv_relay, as the ScheduledJobsRunner does in production —
+//      they ran on the owner pool until FOLLOW-8, which hid FOLLOW-7 S-1: the job's state write was refused 42501 on every tick.)
+//   7b. FOLLOW-8 B-2 · the backlog rule: more than 1 hour past its time → failed `missed_schedule`, nothing fanned out; within
+//      the hour → queued as normal;
 //   8. another tenant sees none of it;
 //   9. W2839/W2840 · the export job produces the CSV and its receipt says no WhatsApp dataset exists;
 //  10. W430 · the opt-in policy: saved by the verb's holder, audited, `not_collected` — and the column cannot claim more.
@@ -80,7 +84,7 @@ const NOON = new Date('2026-09-30T06:30:00Z');     // 12:00 IST — outside the 
 const ZONE = 'Asia/Kolkata';
 
 run('TENANT-8e · the broadcast plane (integration, real Postgres + RLS as kv_app)', () => {
-  let pools: PgPoolProvider; let admin: Pool; let app: Pool; let uow: PgUnitOfWork;
+  let pools: PgPoolProvider; let admin: Pool; let app: Pool; let uow: PgUnitOfWork; let relay: Pool;
   let svc: BroadcastService; let wa: WhatsAppService; let handler: BroadcastRequestedHandler; let job: BroadcastScheduleCadenceJob;
   let exportsPlane: ExportPlaneService; let worker: ExportWorker; let store: MemoryStore; let push: CapturingPush;
   const tenantA = randomUUID(); const tenantB = randomUUID();
@@ -110,6 +114,14 @@ run('TENANT-8e · the broadcast plane (integration, real Postgres + RLS as kv_ap
   beforeAll(async () => {
     admin = new Pool({ connectionString: ADMIN_URL ?? APP_URL });
     app = new Pool({ connectionString: APP_URL });
+    // FOLLOW-8: the schedule job's pool LOGS IN as kv_relay (the runner's role; locally its password is 'dev', as notify1b sets it)
+    let relayUrl = process.env.RELAY_TEST_DATABASE_URL;
+    if (!relayUrl) {
+      await admin.query(`ALTER ROLE kv_relay WITH LOGIN PASSWORD 'dev'`);
+      const u = new URL(APP_URL as string); u.username = 'kv_relay'; u.password = 'dev'; relayUrl = u.toString();
+    }
+    relay = new Pool({ connectionString: relayUrl, max: 2, application_name: 't8e-broadcast-schedule' });
+    expect((await relay.query(`SELECT current_user AS u`)).rows[0].u).toBe('kv_relay');
     await makeTenant(admin, tenantA, 'Anand FPO'); await makeTenant(admin, tenantB, 'B');
     for (const u of [adminUser, agentUser, withDevice, noDevice, pushOff, ownQuiet, memberB]) { await makeUser(admin, u); await admin.query(`UPDATE users SET language_code='gu' WHERE id=$1`, [u]); }
     const role = async (u: string, code: string, t = tenantA) => admin.query(
@@ -153,7 +165,7 @@ run('TENANT-8e · the broadcast plane (integration, real Postgres + RLS as kv_ap
     exportsPlane = new ExportPlaneService(uow, outbox, idem, metrics, registry, store as unknown as ObjectStore, audit, flags, jobs, new ExportDownloadRepository(replica as never), config);
     worker = new ExportWorker(uow, outbox, replica as never, metrics, registry, store as unknown as ObjectStore, jobs);
   }, 120000);
-  afterAll(async () => { await pools?.onModuleDestroy(); await app?.end(); await admin?.end(); });
+  afterAll(async () => { await pools?.onModuleDestroy(); await app?.end(); await relay?.end(); await admin?.end(); });
 
   it('F-19 · notification.broadcast.send is a real seed row on tenant_admin only; the support agent reads and can neither draft nor send', async () => {
     const holders = (await admin.query(`SELECT r.code FROM role_permissions rp JOIN roles r ON r.id = rp.role_id WHERE rp.permission_code = 'notification.broadcast.send' ORDER BY 1`)).rows.map((r) => r.code);
@@ -295,11 +307,12 @@ run('TENANT-8e · the broadcast plane (integration, real Postgres + RLS as kv_ap
     expect((await svc.view(tenantA, asAdmin(), s.broadcast.id)).broadcast.status).toBe('scheduled');
     expect(await countOf(`SELECT count(*) n FROM outbox_events WHERE aggregate_id=$1 AND event_type=$2`, [s.broadcast.id, BROADCAST_REQUESTED])).toBe(0);
     await svc.act(tenantA, asAdmin(), x.broadcast.id, 'cancel', `k-${randomUUID()}`, 'not needed', meta);
-    const early = await job.tick(admin, new Date(at.getTime() - 60_000));
+    const early = await job.tick(relay, new Date(at.getTime() - 60_000));   // FOLLOW-8: as kv_relay, the runner's role
     expect((await svc.view(tenantA, asAdmin(), s.broadcast.id)).broadcast.status).toBe('scheduled');
     expect(early.queued).toBe(0);
-    await job.tick(admin, new Date(at.getTime() + 60_000));
-    await job.tick(admin, new Date(at.getTime() + 120_000));               // idempotent
+    const due = await job.tick(relay, new Date(at.getTime() + 60_000));
+    expect(due.errors).toBe(0);                                             // FOLLOW-7 S-1 was an error on every tick
+    await job.tick(relay, new Date(at.getTime() + 120_000));               // idempotent
     expect((await svc.view(tenantA, asAdmin(), s.broadcast.id)).broadcast.status).toBe('queued');
     expect((await svc.view(tenantA, asAdmin(), x.broadcast.id)).broadcast.status).toBe('cancelled');
     expect(await countOf(`SELECT count(*) n FROM outbox_events WHERE aggregate_id=$1 AND event_type=$2`, [s.broadcast.id, BROADCAST_REQUESTED])).toBe(1);
@@ -309,6 +322,53 @@ run('TENANT-8e · the broadcast plane (integration, real Postgres + RLS as kv_ap
     expect([v.broadcast.status, v.counts!.recipients, v.counts!.inapp]).toEqual(['sent', 1, 1]);   // the one worker
     // once queued, a cancel is the fan-out's business, not a person's
     expect((await errCode(svc.act(tenantA, asAdmin(), s.broadcast.id, 'cancel', `k-${randomUUID()}`, 'too late', meta))).details.refusals).toEqual(['ILLEGAL_FROM_STATE']);
+  });
+
+  it('FOLLOW-8 B-2 · as kv_relay: more than 1 hour late → failed missed_schedule and nothing fanned out; within the hour → queued; not yet due, and cancelled → untouched', async () => {
+    const base = new Date(Date.now() + 5 * 3_600_000);
+    const draft = async (title: string, when: Date) => {
+      const d = await svc.saveDraft(tenantA, asAdmin(), `k-${randomUUID()}`, { title, body: 'Backlog rule', scheduledAt: toLocalWall(when, ZONE) }, meta);
+      await svc.act(tenantA, asAdmin(), d.broadcast.id, 'send', `k-${randomUUID()}`, 'scheduled notice', meta);
+      const v = (await svc.view(tenantA, asAdmin(), d.broadcast.id)).broadcast;
+      expect(v.status).toBe('scheduled');
+      return { id: d.broadcast.id, at: new Date(v.scheduledAt as Date) };
+    };
+    const late = await draft('Late one', base);                                       // 61 min past its time at the tick
+    const onTime = await draft('Within the hour', new Date(base.getTime() + 30 * 60_000));   // 31 min past its time at the tick
+    const notYet = await draft('Not yet due', new Date(base.getTime() + 3 * 3_600_000));
+    const cancelled = await draft('Cancelled', new Date(base.getTime() - 30 * 60_000));
+    await svc.act(tenantA, asAdmin(), cancelled.id, 'cancel', `k-${randomUUID()}`, 'not needed', meta);
+    const tick = new Date(late.at.getTime() + 61 * 60_000);
+    const t = await job.tick(relay, tick);
+    expect(t.errors).toBe(0);
+    const row = async (id: string) => (await admin.query(
+      `SELECT status, failure_reason, failed_at, queued_at, fanned_out_at, eligible_count, send_requested_by, cancelled_by FROM tenant_broadcasts WHERE id=$1`, [id])).rows[0];
+    const requested = (id: string) => countOf(`SELECT count(*) n FROM outbox_events WHERE aggregate_id=$1 AND event_type=$2`, [id, BROADCAST_REQUESTED]);
+    // more than 1h late: failed with the reason, by the state machine's scheduled → failed; NOTHING fanned out, nothing requested
+    const l = await row(late.id);
+    expect([l.status, l.failure_reason, new Date(l.failed_at).getTime(), l.queued_at, l.fanned_out_at]).toEqual(['failed', 'missed_schedule', tick.getTime(), null, null]);
+    expect(await requested(late.id)).toBe(0);
+    expect(await countOf(`SELECT count(*) n FROM tenant_broadcast_recipients WHERE broadcast_id=$1`, [late.id])).toBe(0);
+    expect(await countOf(`SELECT count(*) n FROM outbox_events WHERE aggregate_id=$1 AND event_type='communication.broadcast_failed' AND payload->>'reason'='missed_schedule'`, [late.id])).toBe(1);
+    expect(await countOf(`SELECT count(*) n FROM audit_log WHERE entity_id=$1 AND action='communication.broadcast_failed' AND reason='missed_schedule'`, [late.id])).toBe(1);
+    expect((await svc.view(tenantA, asAdmin(), late.id)).broadcast.failureReason).toBe('missed_schedule');
+    // within the hour: queued as normal, one request on the outbox — and the send act's own columns are as the person left them
+    const o = await row(onTime.id);
+    expect([o.status, new Date(o.queued_at).getTime(), o.failure_reason, o.send_requested_by]).toEqual(['queued', tick.getTime(), null, adminUser]);
+    expect(await requested(onTime.id)).toBe(1);
+    // not yet due, and cancelled: untouched
+    expect((await row(notYet.id)).status).toBe('scheduled');
+    expect(await requested(notYet.id)).toBe(0);
+    const c = await row(cancelled.id);
+    expect([c.status, c.cancelled_by, c.failure_reason]).toEqual(['cancelled', adminUser, null]);
+    expect(await requested(cancelled.id)).toBe(0);
+    // a second tick changes nothing (the failed one is final; the queued one is the fan-out's)
+    const again = await job.tick(relay, tick);
+    expect([again.queued, again.failed, again.errors]).toEqual([0, 0, 0]);
+    expect([(await row(late.id)).status, (await row(onTime.id)).status]).toEqual(['failed', 'queued']);
+    // the queued one fans out as the F-21 one did (handler on its own transaction)
+    await deliver(onTime.id);
+    expect((await svc.view(tenantA, asAdmin(), onTime.id)).broadcast.status).toBe('sent');
   });
 
   it('another tenant sees none of it — the service, and kv_app across the wall', async () => {

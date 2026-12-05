@@ -347,8 +347,8 @@ module.exports = [
     reason: 'Tests arrange and inspect state as the database owner / a named role on purpose (that is how RLS itself is proven); they are not request paths.',
     uncounted: 'Tests are not request paths and query raw on nearly every line of setup (4,815 hits in 215 spec files of api and worker at FOLLOW-5); new specs and fixture edits land every wave, so an exact count would only track churn, never a tenant bypass.',
     // PC-56 FOLLOW-7 H-2: a CEILING on the whole glob, checked by tools/scripts/check-tenant-guard-ceiling.js (CI), not by the rule.
-    max: 5117,
-    maxReason: 'The total with allowances off across every linted spec of apps/api and apps/worker src (217 files) at HEAD aa2a395a, measured by FOLLOW-7 (the FOLLOW-6 build notes record 5,082 in 215 files, from an earlier tree). A wave that adds raw test queries raises this number in review, and says why.',
+    max: 5121,
+    maxReason: 'The total with allowances off across every linted spec of apps/api and apps/worker src (217 files) at HEAD aa2a395a, measured by FOLLOW-7 (the FOLLOW-6 build notes record 5,082 in 215 files, from an earlier tree), was 5117. FOLLOW-8 raised it by 4, all kv_relay proof: tenant8e now ticks the broadcast schedule job on a kv_relay login (ALTER ROLE kv_relay LOGIN + the current_user check, as tenant8b does) and reads each backlog-rule row back (one SELECT helper); the N-5 gate pins kv_relay\'s UPDATE columns on tenant_broadcasts (one SELECT). A wave that adds raw test queries raises this number in review, and says why.',
   },
   {
     files: ['db/**', 'scripts/**', 'tools/**'],

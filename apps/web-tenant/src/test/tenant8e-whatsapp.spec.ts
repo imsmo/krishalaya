@@ -80,6 +80,7 @@ describe('what a broadcast says', () => {
     expect(statusKey('sent')).toBe('bc.status.sent'); expect(statusKey('bounced')).toBe('bc.status.other');
     expect(['sent', 'failed', 'queued', 'sending', 'scheduled', 'draft', 'cancelled'].map(statusTone)).toEqual(['success', 'danger', 'info', 'info', 'info', 'muted', 'muted']);
     expect(failureKey('no_template')).toBe('bc.failure.no_template'); expect(failureKey(null)).toBe('bc.failure.unrecorded'); expect(failureKey('x')).toBe('bc.failure.unrecorded');
+    expect(failureKey('missed_schedule')).toBe('bc.failure.missed_schedule');   // FOLLOW-8 B-2: its own words, never 'not recorded'
     expect(channelKey('whatsapp')).toBe('bc.channel.whatsapp'); expect(channelKey('fax')).toBe('bc.channel.other');
     expect(failedByKey('no_device')).toBe('bc.failedBy.no_device'); expect(failedByKey('zzz')).toBe('bc.failedBy.other');
     expect(suppressedByKey('opted_out')).toBe('bc.suppressedBy.opted_out'); expect(suppressedByKey('zzz')).toBe('bc.suppressedBy.other');

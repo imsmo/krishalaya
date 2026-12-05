@@ -7,7 +7,7 @@
 //   • the counts — the delivery log's groups, never a copy;
 //   • the opt-in policy review (W430) and the refused-by-name register; the export's rows and notes (W2839/W2840).
 import {
-  BROADCAST_ACTS, BROADCAST_FAILURE_REASONS, BROADCAST_STATUSES, BroadcastStatus, IllegalBroadcastTransitionError, actAllowedFrom, assertTransition, canTransition,
+  BROADCAST_ACTS, BROADCAST_FAILURE_REASONS, BROADCAST_MISSED_AFTER_MS, missedSchedule, BROADCAST_STATUSES, BroadcastStatus, IllegalBroadcastTransitionError, actAllowedFrom, assertTransition, canTransition,
   hasFannedOut, isBroadcastStatus, isEditable, isTerminal,
 } from '../domain/broadcast.state';
 import { Broadcast } from '../domain/broadcast.entity';
@@ -49,7 +49,17 @@ describe('the state machine (Law 5)', () => {
     expect(BROADCAST_ACTS).toEqual(['send', 'cancel']);
     expect(BROADCAST_STATUSES.filter((s) => actAllowedFrom('send', s))).toEqual(['draft']);
     expect(BROADCAST_STATUSES.filter((s) => actAllowedFrom('cancel', s))).toEqual(['draft', 'scheduled']);
-    expect(BROADCAST_FAILURE_REASONS).toEqual(['no_template', 'no_recipients', 'role_retired', 'unrecorded']);
+    expect(BROADCAST_FAILURE_REASONS).toEqual(['no_template', 'no_recipients', 'role_retired', 'unrecorded', 'missed_schedule']);   // FOLLOW-8 (0266) adds missed_schedule
+  });
+  it('FOLLOW-8 B-2 · the backlog rule: more than 1 hour past its time is missed (never sent late); within the hour it is sent', () => {
+    expect(BROADCAST_MISSED_AFTER_MS).toBe(3_600_000);
+    const at = new Date('2026-12-06T03:00:00Z');
+    expect(missedSchedule(at, new Date(at.getTime() - 60_000))).toBe(false);                 // not yet due
+    expect(missedSchedule(at, at)).toBe(false);
+    expect(missedSchedule(at, new Date(at.getTime() + 3_600_000))).toBe(false);              // exactly 1 hour late: still sent
+    expect(missedSchedule(at, new Date(at.getTime() + 3_600_001))).toBe(true);
+    expect(missedSchedule(at, new Date(at.getTime() + 30 * 86_400_000))).toBe(true);
+    expect(canTransition('scheduled', 'failed')).toBe(true);                                 // the move it makes is the machine's own
   });
 });
 

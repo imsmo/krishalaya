@@ -152,7 +152,11 @@ describe('PC-56 FOLLOW-7 H-1 · every hand-off is followed into its callees, and
     expect(Object.entries(counts).filter(([at, n]) => n === 0 && !at.startsWith('apps/api/src/core/outbox/')).map(([at]) => at)).toEqual([]);
   });
 
-  it('the callee refusals are named: FOLLOW-7 S-1..S-4, STOPPED for the founder — and nothing else is excused', () => {
+  it('the callee refusals are named: FOLLOW-7 S-2..S-4, STOPPED for the founder — and nothing else is excused', () => {
+    // FOLLOW-8 B-1 resolved S-1 by CHANGING THE STATEMENT, not by a grant: the schedule job now writes through
+    // BroadcastRepository.updateScheduleState (0179's kv_relay columns only), so updateState is no longer reachable from a hand-off and
+    // its STOP entry left callees.js with it. The gate EXPLAINs the new statement as kv_relay, and pins that kv_relay's UPDATE columns
+    // on tenant_broadcasts are still exactly 0179's seven.
     const stopped: string[] = [];
     for (const [k, node] of Object.entries(CALLEES)) {
       for (const e of node.statements) {
@@ -163,7 +167,6 @@ describe('PC-56 FOLLOW-7 H-1 · every hand-off is followed into its callees, and
     }
     expect(stopped.sort()).toEqual([
       'apps/api/src/modules/catalogue/repositories/product-batch.repository.ts#ProductBatchRepository.findExpiringSoon(tx) STOPPED for the founder (FOLLOW-7 S-2)',
-      'apps/api/src/modules/communication/repositories/broadcast.repository.ts#BroadcastRepository.updateState(tx) STOPPED for the founder (FOLLOW-7 S-1)',
       'apps/api/src/modules/equipment/repositories/equipment-booking.repository.ts#EquipmentBookingRepository.findDueToTimeout(tx) STOPPED for the founder (FOLLOW-7 S-3)',
       'apps/api/src/modules/memberships/repositories/user-membership.repository.ts#UserMembershipRepository.findDueToExpire(tx) STOPPED for the founder (FOLLOW-7 S-4)',
     ]);

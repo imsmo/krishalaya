@@ -82,6 +82,19 @@ export class BroadcastRepository {
         WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL`,
       [p.id, p.tenantId, p.status, fanOut, p.failedAt, p.failureReason]);
   }
+  /** PC-56 FOLLOW-8 B-1 · the SCHEDULE JOB's state write (BroadcastScheduleCadenceJob, on the runner's kv_relay pool). It used
+   *  `updateState` above, which SETs every lifecycle column — and 0179 grants kv_relay UPDATE on exactly (status, queued_at,
+   *  fanned_out_at, failed_at, failure_reason, updated_at, updated_by), so Postgres refused the statement 42501 on every tick and no
+   *  scheduled broadcast was ever queued or failed (FOLLOW-7 S-1). The job's two moves change only these: `scheduled → queued`
+   *  stamps queued_at (eligible_count and send_requested_* were written by the person's SEND act, on kv_app, and do not change);
+   *  `scheduled → failed` stamps failed_at and failure_reason. So this writes only those, inside 0179's column grant — no grant. */
+  async updateScheduleState(tx: TxContext, b: Broadcast): Promise<void> {
+    const p = b.toProps();
+    await tx.query(
+      `UPDATE tenant_broadcasts SET status=$3, queued_at=$4, failed_at=$5, failure_reason=$6, updated_at=now()
+        WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL`,
+      [p.id, p.tenantId, p.status, p.queuedAt, p.failedAt, p.failureReason]);
+  }
   async get(tenantId: string, id: string, tx?: SqlExecutor): Promise<Broadcast | null> {
     const r = await this.x(tenantId, tx).query(`SELECT ${COLS} FROM tenant_broadcasts WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL`, [id, tenantId]);
     return r.rows[0] ? toDomain(r.rows[0]) : null;

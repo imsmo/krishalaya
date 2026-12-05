@@ -80,7 +80,7 @@ export function statusTone(s: string): 'muted' | 'info' | 'success' | 'danger' {
   if (s === 'queued' || s === 'sending' || s === 'scheduled') return 'info';
   return 'muted';
 }
-export const failureKey = (code: string | null | undefined) => `bc.failure.${['no_template', 'no_recipients', 'role_retired'].includes(code ?? '') ? code : 'unrecorded'}`;
+export const failureKey = (code: string | null | undefined) => `bc.failure.${['no_template', 'no_recipients', 'role_retired', 'missed_schedule'].includes(code ?? '') ? code : 'unrecorded'}`;
 export const channelKey = (c: string) => `bc.channel.${['inapp', 'push', 'sms', 'whatsapp', 'email', 'ivr'].includes(c) ? c : 'other'}`;
 
 /** The receipt's result line, in the canon's order ("1,384 delivered · 3 failed"), only the parts the log has. Unknown ≠ 0:

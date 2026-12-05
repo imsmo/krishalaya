@@ -6684,6 +6684,7 @@ export const en: Messages = {
   'bc.failure.no_template': "Failed before sending: the announcement frame does not serve in every required language.",
   'bc.failure.no_recipients': "Failed: the audience was empty when it was sent.",
   'bc.failure.role_retired': "Failed: the audience role was retired before it was sent.",
+  'bc.failure.missed_schedule': "Failed: missed its scheduled time; schedule it again.",
   'bc.failure.unrecorded': "Failed — the reason was not recorded.",
   'bc.channel.inapp': "In-app",
   'bc.channel.push': "Push",

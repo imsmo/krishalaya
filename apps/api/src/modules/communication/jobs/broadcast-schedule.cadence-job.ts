@@ -13,6 +13,11 @@
 // 0179's guard refuses `cancelled → queued`); the row is the truth; idempotent (a second tick finds it `queued`);
 // bounded (at most CLAIM_LIMIT a tick, oldest first).
 //
+// PC-56 FOLLOW-8: the job runs on the ScheduledJobsRunner's kv_relay pool, and until FOLLOW-8 its state write SET columns kv_relay is
+// not granted (FOLLOW-7 S-1) — refused 42501 on every tick, so no scheduled broadcast ever left `scheduled`. It now writes through
+// `BroadcastRepository.updateScheduleState` (0179's kv_relay columns only), and a broadcast it first meets more than an hour late is
+// failed `missed_schedule` rather than sent late (B-2). tenant8e drives this job on a kv_relay login.
+//
 // Quiet hours are NOT this job's business: it queues at the time the person chose, and the fan-out holds each member's
 // push inside THEIR window (8b) — which is what the review's estimate printed before the send.
 import { Inject, Injectable, Logger } from '@nestjs/common';
@@ -24,6 +29,7 @@ import { OUTBOX_WRITER, OutboxWriter } from '../../../core/outbox/outbox.writer'
 import { AUDIT_WRITER, AuditWriter } from '../../../core/audit/audit.writer';
 import { BroadcastRepository } from '../repositories/broadcast.repository';
 import { BROADCAST_REQUESTED, BroadcastEvents } from '../services/broadcast.service';
+import { missedSchedule } from '../domain/broadcast.state';
 
 export const BROADCAST_CLAIM_LIMIT = 50;
 export const BROADCAST_SCHEDULE_TICK_MS = 60_000;
@@ -55,14 +61,17 @@ export class BroadcastScheduleCadenceJob implements ScheduledJob {
         const tx: TxContext = { query: (sql, params) => client.query(sql, params as unknown[]) as never, tenantId: d.tenantId, userId: 'system' };
         const b = await this.repo.claimDue(tx, d.tenantId, d.id, now);
         if (!b) { t.skipped += 1; await client.query('ROLLBACK'); continue; }   // cancelled, claimed by another pod, or no longer due
+        // FOLLOW-8 B-2 · THE BACKLOG RULE (broadcast.state.ts BROADCAST_MISSED_AFTER_MS): more than an hour past its time when this
+        // job sees it, it is never sent late — it FAILS with `missed_schedule` ("missed its scheduled time; schedule it again").
+        const late = missedSchedule(b.toProps().scheduledAt as Date, now);
         // Re-asked at the due instant: a frame that stopped serving, or a role retired while it waited, FAILS the broadcast
         // with its code — once, on the broadcast — rather than queuing a send 0179 would refuse every tick for ever.
-        const gaps = await this.repo.templateGaps(d.tenantId, tx);
+        const gaps = late ? [] : await this.repo.templateGaps(d.tenantId, tx);
         const role = b.toProps().audienceRoleCode;
-        const reason = gaps.length > 0 ? 'no_template' as const : role !== null && !(await this.repo.roleKnown(d.tenantId, role, tx)) ? 'role_retired' as const : null;
+        const reason = late ? 'missed_schedule' as const : gaps.length > 0 ? 'no_template' as const : role !== null && !(await this.repo.roleKnown(d.tenantId, role, tx)) ? 'role_retired' as const : null;
         if (reason) {
-          b.markFailed(reason, now);
-          await this.repo.updateState(tx, b, null);
+          b.markFailed(reason, now);                                       // the state machine's scheduled → failed (broadcast.state.ts)
+          await this.repo.updateScheduleState(tx, b);                      // FOLLOW-8 B-1: only the columns 0179 grants kv_relay
           await this.audit.write(tx, { tenantId: d.tenantId, actorUserId: null, action: BroadcastEvents.Failed, entityType: 'tenant_broadcast', entityId: b.id, reason,
             oldValue: { status: 'scheduled' }, newValue: { status: 'failed', failureReason: reason, gaps } });
           await this.outbox.write(tx, { tenantId: d.tenantId, aggregateType: 'tenant_broadcast', aggregateId: b.id, eventType: BroadcastEvents.Failed, payload: { v: 1, broadcastId: b.id, reason } });
@@ -71,7 +80,7 @@ export class BroadcastScheduleCadenceJob implements ScheduledJob {
           continue;
         }
         b.queueScheduled(now);
-        await this.repo.updateState(tx, b, null);
+        await this.repo.updateScheduleState(tx, b);
         await this.audit.write(tx, { tenantId: d.tenantId, actorUserId: null, action: BroadcastEvents.Queued, entityType: 'tenant_broadcast', entityId: b.id,
           oldValue: { status: 'scheduled' }, newValue: { status: 'queued', by: 'schedule' } });
         await this.outbox.write(tx, { tenantId: d.tenantId, aggregateType: 'tenant_broadcast', aggregateId: b.id, eventType: BROADCAST_REQUESTED, payload: { v: 1, broadcastId: b.id } });

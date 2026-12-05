@@ -6678,6 +6678,7 @@ export const hi: Messages = {
   'bc.failure.no_template': "भेजने से पहले विफल: सूचना का ढाँचा हर ज़रूरी भाषा में उपलब्ध नहीं है।",
   'bc.failure.no_recipients': "विफल: भेजते समय दर्शक खाली थे।",
   'bc.failure.role_retired': "विफल: भेजने से पहले दर्शक भूमिका हटा दी गई।",
+  'bc.failure.missed_schedule': "विफल: यह अपने तय समय से चूक गया और देर से नहीं भेजा गया। इसे फिर से शेड्यूल करें।",
   'bc.failure.unrecorded': "विफल — कारण दर्ज नहीं हुआ।",
   'bc.channel.inapp': "ऐप में",
   'bc.channel.push': "पुश",

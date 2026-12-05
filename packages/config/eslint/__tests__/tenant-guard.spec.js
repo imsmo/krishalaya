@@ -216,7 +216,7 @@ describe('tenant-guard allow-list', () => {
     }
     const tests = ALLOW.find((e) => e.files.includes('**/__tests__/**'));
     // the total across the linted specs at HEAD aa2a395a (check-tenant-guard-ceiling.js): raising it is a reviewed edit
-    assert.equal(tests.max, 5117);
+    assert.equal(tests.max, 5121);   // 5117 at FOLLOW-7; +4 kv_relay proofs at FOLLOW-8 (maxReason)
     assert.deepEqual(ALLOW.filter((e) => e.max !== undefined).map((e) => e.files[0]), ['**/__tests__/**']);
   });
   it('FOLLOW-6: no entry claims kv_relay holds "its own grants" — its privileges are per table, checked by the N-5 gate', () => {

@@ -228,7 +228,7 @@ module.exports = {
       "apps/api/src/modules/communication/repositories/broadcast.repository.ts#BroadcastRepository.claimDue(tx)",
       "apps/api/src/modules/communication/repositories/broadcast.repository.ts#BroadcastRepository.templateGaps(tx)",
       "apps/api/src/modules/communication/repositories/broadcast.repository.ts#BroadcastRepository.roleKnown(tx)",
-      "apps/api/src/modules/communication/repositories/broadcast.repository.ts#BroadcastRepository.updateState(tx)",
+      "apps/api/src/modules/communication/repositories/broadcast.repository.ts#BroadcastRepository.updateScheduleState(tx)",
       "apps/api/src/core/audit/audit.writer.ts#AuditWriter.write(tx)",
       "apps/api/src/core/outbox/outbox.writer.pg.ts#PgOutboxWriter.write(tx)",
     ],
@@ -251,9 +251,9 @@ module.exports = {
     ],
     calls: [],
   },
-  "apps/api/src/modules/communication/repositories/broadcast.repository.ts#BroadcastRepository.updateState(tx)": {
+  "apps/api/src/modules/communication/repositories/broadcast.repository.ts#BroadcastRepository.updateScheduleState(tx)": {
     statements: [
-      { src: "`UPDATE tenant_broadcasts SET status=$3, eligible_count=$4, send_requested_by=$5, send_requested_at=$6, queued_at=$7, fanned_out_at = CASE WHEN $8::boolean THEN now() ELSE fanned_out_at END, failed_at=$9, failure_reason=$10, cancelled_by=$11, cancelled_at=$12, cancel_reason=$13, updated_by=COALESCE($14, updated_by) WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL`", stopped: "STOPPED for the founder (FOLLOW-7 S-1): UPDATE of tenant_broadcasts columns kv_relay is not granted (0179 grants UPDATE on status, queued_at, fanned_out_at, failed_at, failure_reason, updated_at, updated_by only; this statement also SETs eligible_count, send_requested_by, send_requested_at, cancelled_by, cancelled_at, cancel_reason). The registered BroadcastScheduleCadenceJob runs on the kv_relay runner, so a scheduled broadcast is never queued (nor failed): it stays scheduled and every tick logs a warning. Not money." },
+      "`UPDATE tenant_broadcasts SET status=$3, queued_at=$4, failed_at=$5, failure_reason=$6, updated_at=now() WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL`",
     ],
     calls: [],
   },
