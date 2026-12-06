@@ -156,6 +156,10 @@ The money-OUT pipeline now has its batching, async-confirmation, and reconciliat
   whose payouts have ALL settled (`success|failed|reversed|cancelled`) `approved → executing → executed` and emits
   `payments.payout_batch_executed` — bookkeeping only. `runBatch` (an unapproved cross-tenant sweep that would have
   stranded reserved money) and `runApproved` (a second executor nothing called) are DELETED (founder D-3/D-4).
+  **PC-56 FOLLOW-16 (0273):** a loan-disbursement / co-op RUN batch submitted by a member (`RunBatchService.submit`, FOLLOW-15,
+  `run_batch_approval` OFF) gets the SAME clock as a prepared batch — the submit body names `executeAt` and the cut-off comes
+  from `payouts.batch_cut_off_minutes` through `payoutBatchWindow` (the prepare path's function), written once; so an approved
+  run batch is never "due at once".
 - **The ₹1 gate on every payout (PC-56 FOLLOW-1a, 0257).** `requestPayout` refuses `BANK_ACCOUNT_NOT_VERIFIED` (409)
   before the debit unless the destination passes 0255's `kv_bank_account_verified()` and is still active; `execute`
   re-checks under the row lock (claimed → `failed` + the existing reversal); the claim skips such payouts; the trigger

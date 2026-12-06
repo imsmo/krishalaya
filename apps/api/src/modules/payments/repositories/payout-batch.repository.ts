@@ -187,13 +187,14 @@ export class PayoutBatchRepository {
     return r.rows[0]?.ok === true;
   }
 
-  /** THE SUBMIT: open → pending_approval with the maker named, in ONE persist (0272's only shape for this edge). The WHERE re-states
-   *  the precondition so a concurrent submit finds nothing to update. */
-  async submitRunBatch(tx: TxContext, tenantId: string, id: string, makerUserId: string): Promise<boolean> {
+  /** THE SUBMIT: open → pending_approval with the maker named AND the payout clock set (PC-56 FOLLOW-16 F15-1: cut_off_at / execute_at,
+   *  from payoutBatchWindow — the prepare path's own), in ONE persist (0272 / 0273's only shape for this edge). The WHERE re-states the
+   *  precondition so a concurrent submit finds nothing to update. */
+  async submitRunBatch(tx: TxContext, tenantId: string, id: string, makerUserId: string, win: { cutOffAt: Date; executeAt: Date }): Promise<boolean> {
     const r = await tx.query(
-      `UPDATE payout_batches SET status='pending_approval', prepared_by=$3, prepared_at=now(), updated_at=now()
+      `UPDATE payout_batches SET status='pending_approval', prepared_by=$3, prepared_at=now(), cut_off_at=$4, execute_at=$5, updated_at=now()
         WHERE id=$1 AND tenant_id=$2 AND status='open' AND prepared_by IS NULL`,
-      [id, tenantId, makerUserId]);
+      [id, tenantId, makerUserId, win.cutOffAt.toISOString(), win.executeAt.toISOString()]);
     return (r.rowCount ?? 0) > 0;
   }
 

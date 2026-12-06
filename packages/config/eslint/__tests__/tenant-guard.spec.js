@@ -224,7 +224,9 @@ describe('tenant-guard allow-list', () => {
     // probes — HARDEN-2 raised `max` to 5216 without moving this pin, so the spec failed at HEAD; FOLLOW-11 found it); +29 at FOLLOW-11, the
     // founder's three rules proven OFF and ON; +19 at FOLLOW-13, the nightly statement clock proven OFF and ON and the stricter kv_admin
     // grant probes (maxReason)
-    assert.equal(tests.max, 5281);   // FOLLOW-14: +17, the follow14-dark-jobs-speak integration spec
+    // FOLLOW-14: +17, the follow14-dark-jobs-speak integration spec (5281); FOLLOW-16: +66 — FOLLOW-15's follow15-owner-signs spec (+41, landed
+    // without raising `max`, so the ceiling check was red at HEAD cd149139) and the follow16-same-clock spec (+25) (maxReason)
+    assert.equal(tests.max, 5347);
     assert.deepEqual(ALLOW.filter((e) => e.max !== undefined).map((e) => e.files[0]), ['**/__tests__/**']);
   });
   it('FOLLOW-6: no entry claims kv_relay holds "its own grants" — its privileges are per table, checked by the N-5 gate', () => {

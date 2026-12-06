@@ -16,7 +16,9 @@ import { PayoutApprovalService } from '../../services/payout-approval.service';
 import { RunBatchService } from '../../services/run-batch.service';
 import { PayoutConsoleReadModel } from '../../read-models/payout-console.read-model';
 import { CreatePayoutSchema, CreatePayoutDto } from '../../dto/create-payout.dto';
-import { PreparePayoutBatchSchema, PreparePayoutBatchDto, DecidePayoutBatchSchema, DecidePayoutBatchDto } from '../../dto/payout-approval.dto';
+import {
+  PreparePayoutBatchSchema, PreparePayoutBatchDto, DecidePayoutBatchSchema, DecidePayoutBatchDto, SubmitRunBatchSchema, SubmitRunBatchDto,
+} from '../../dto/payout-approval.dto';
 import { canModeratePayment } from '../../policies/payments.policies';
 
 const decodeCursor = (c?: string) => { if (!c) return undefined; const [cc, id] = Buffer.from(c, 'base64').toString().split('|'); return cc && id ? { c: cc, id } : undefined; };
@@ -84,11 +86,16 @@ export class PayoutsController {
   /** PC-56 FOLLOW-15 R-1 · the run-batch submit. A loan-disbursement or co-op run batch (born `open`, no maker) is submitted by a
    *  member of the organisation that owns its money, who becomes its maker (open → pending_approval); a DIFFERENT member then decides it
    *  at POST batches/:id/decision below. Needs `payout.prepare` and an Idempotency-Key. Behind `run_batch_approval` (OFF ⇒ 409
-   *  RUN_BATCH_APPROVAL_OFF, nothing changes). Moves no money. */
+   *  RUN_BATCH_APPROVAL_OFF, nothing changes). Moves no money.
+   *  PC-56 FOLLOW-16 F15-1: the body names `executeAt` (the prepare body's own field); the cut-off comes from the tenant's setting, so
+   *  the run batch keeps the same payout clock as every other batch and an approval never means "pay now". */
   @Post('batches/:id/submit') @RequirePermissions('payout.prepare')
-  submitRunBatch(@CurrentContext() ctx: RequestContext, @Param('id', ParseUUIDPipe) id: string, @Headers('idempotency-key') key: string, @Req() req: Request) {
+  submitRunBatch(
+    @CurrentContext() ctx: RequestContext, @Param('id', ParseUUIDPipe) id: string, @Headers('idempotency-key') key: string, @Req() req: Request,
+    @ZodBody(SubmitRunBatchSchema) dto: SubmitRunBatchDto,
+  ) {
     if (!key) throw new BadRequestError('Idempotency-Key header required');
-    return this.runs.submit(ctx.tenantId, ctx.userId, id, key, req.ip || null).then((data) => ({ data }));
+    return this.runs.submit(ctx.tenantId, ctx.userId, id, key, req.ip || null, { executeAt: new Date(dto.executeAt) }).then((data) => ({ data }));
   }
 
   /** W146's checker step: "Approve — execute at 18:00" / "Reject with reason (maker notified)". */

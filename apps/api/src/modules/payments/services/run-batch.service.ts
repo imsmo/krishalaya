@@ -10,6 +10,10 @@
 // Behind `run_batch_approval` (0272, OFF), read FIRST: OFF ⇒ RUN_BATCH_APPROVAL_OFF and nothing is read or written. Idempotent on the
 // caller's Idempotency-Key (Law 3). Audited in the same transaction. NO MONEY MOVES HERE: no wallet call, no ledger row, no payout
 // status — the batch's queued payouts stay queued, and how an approved batch executes is untouched.
+// PC-56 FOLLOW-16 F15-1 (migration 0273): the submit also sets the batch's PAYOUT CLOCK exactly as a maker's prepared batch gets it —
+// the maker's execution instant and the cut-off from the tenant's `payouts.batch_cut_off_minutes`, through the SAME function
+// (payoutBatchWindow → domain batchWindow). Written once, in this move only (0273's trigger), so an approval never means "pay now":
+// the claim still waits for execute_at, and after the cut-off the batch locks like any other.
 import { Inject, Injectable } from '@nestjs/common';
 import { UNIT_OF_WORK, UnitOfWork } from '../../../core/database/unit-of-work';
 import { IDEMPOTENCY_SERVICE, IdempotencyService } from '../../../core/idempotency/idempotency.service';
@@ -17,7 +21,7 @@ import { AuditWriter } from '../../../core/audit/audit.writer';
 import { FlagsService } from '../../../core/feature-flags/flags.service';
 import { PayoutBatchRepository } from '../repositories/payout-batch.repository';
 import { assertMaySubmitRunBatch } from '../domain/payout-batch.state';
-import { PayoutBatchError } from './payout-approval.service';
+import { PayoutBatchError, payoutBatchWindow } from './payout-approval.service';
 
 /** PC-56 FOLLOW-15 R-1: the per-tenant switch (0272, OFF). */
 export const RUN_BATCH_APPROVAL_FLAG = 'run_batch_approval';
@@ -25,7 +29,12 @@ export const RUN_BATCH_APPROVAL_FLAG = 'run_batch_approval';
 export interface SubmitRunBatchResult {
   batchId: string; batchType: string; status: 'pending_approval'; preparedBy: string;
   itemsTotalMinor: string; count: number; needsChecker: true;
+  /** FOLLOW-16 F15-1: the batch's payout clock, as prepare returns it. */
+  cutOffAt: string; executeAt: string;
 }
+
+/** FOLLOW-16 F15-1: what the maker names at submit — the execution instant (the prepare DTO's `executeAt`). */
+export interface SubmitRunBatchInput { executeAt: Date }
 
 @Injectable()
 export class RunBatchService {
@@ -37,7 +46,10 @@ export class RunBatchService {
     private readonly audit: AuditWriter,
   ) {}
 
-  async submit(tenantId: string, actorUserId: string, batchId: string, idempotencyKey: string, ip: string | null): Promise<SubmitRunBatchResult> {
+  async submit(
+    tenantId: string, actorUserId: string, batchId: string, idempotencyKey: string, ip: string | null,
+    input: SubmitRunBatchInput, now = new Date(),
+  ): Promise<SubmitRunBatchResult> {
     // THE FLAG FIRST: while it is OFF for this tenant nothing is read, claimed or written (not even the idempotency key).
     if (!(await this.flags.isEnabled(RUN_BATCH_APPROVAL_FLAG, { tenantId }))) {
       throw new PayoutBatchError('RUN_BATCH_APPROVAL_OFF', 'run-batch approval is switched off for this organisation; nothing was changed', 409);
@@ -52,9 +64,12 @@ export class RunBatchService {
         if (!(await this.repo.isLiveMember(tx, tenantId, actorUserId))) {
           throw new PayoutBatchError('RUN_BATCH_MAKER_NOT_MEMBER', 'only a member of the organisation that owns this money can submit it', 403, { batchId });
         }
+        // FOLLOW-16 F15-1 · THE SAME CLOCK as a prepared batch: the same function, the same tenant setting (PAYOUT_BATCH_WINDOW_TOO_SOON
+        // when the cut-off would already have passed). 0273's trigger refuses a submit that leaves either column NULL.
+        const win = await payoutBatchWindow(this.repo, tx, tenantId, input.executeAt, now);
         let moved: boolean;
         try {
-          moved = await this.repo.submitRunBatch(tx, tenantId, batchId, actorUserId);
+          moved = await this.repo.submitRunBatch(tx, tenantId, batchId, actorUserId, win);
         } catch (e) {
           // 0143's uq_payout_batch_pending: one batch per (tenant, type) may await or hold a signature.
           if (String((e as { code?: string }).code) === '23505') {
@@ -69,12 +84,14 @@ export class RunBatchService {
         await this.audit.write(tx, {
           tenantId, actorUserId, action: 'payout.run_batch_submitted', entityType: 'payout_batch', entityId: batchId,
           oldValue: { status: 'open', preparedBy: null },
-          newValue: { status: 'pending_approval', preparedBy: actorUserId, batchType: b.batchType, itemsTotalMinor: sum.sumMinor.toString(), count: sum.count },
+          newValue: { status: 'pending_approval', preparedBy: actorUserId, batchType: b.batchType, itemsTotalMinor: sum.sumMinor.toString(), count: sum.count,
+            cutOffAt: win.cutOffAt.toISOString(), executeAt: win.executeAt.toISOString() },
           reason: 'run batch submitted by a member of its organisation; a different member decides it', ip,
         });
         return {
           batchId, batchType: b.batchType, status: 'pending_approval' as const, preparedBy: actorUserId,
           itemsTotalMinor: sum.sumMinor.toString(), count: sum.count, needsChecker: true as const,
+          cutOffAt: win.cutOffAt.toISOString(), executeAt: win.executeAt.toISOString(),
         };
       }, { userId: actorUserId }));
   }

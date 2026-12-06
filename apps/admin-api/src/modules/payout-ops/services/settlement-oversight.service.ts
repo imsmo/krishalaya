@@ -8,7 +8,7 @@ import { AdminPool } from '../../../core/database/admin-pool';
 import { AdminAuditWriter } from '../../../core/audit/admin-audit.writer';
 import { PayoutOpsRepository } from '../repositories/payout-ops.repository';
 import {
-  awaitingPayoutTile, componentTile, cycleTile, formatMinor, parseCycleDate,
+  awaitingFromSummary, componentTile, cycleTile, formatMinor, parseCycleDate,
   pdfState, runOutcome, statementBalance, statementEquation,
 } from '../domain/settlement-cycle';
 import { InvalidPayoutOpsError, InvalidPayoutQueryError } from '../domain/payout-ops.errors';
@@ -22,6 +22,26 @@ export class SettlementOversightService {
     private readonly audit: AdminAuditWriter,
   ) {}
 
+  /** PC-56 FOLLOW-16 F15-3 · the "Awaiting payout" tile: Σ held over platform_payout_batch_summary() (0272; aggregates per tenant and
+   *  currency, no payee / bank / person), and ONE admin-read audit row per read — `payout.batch_summary_read`, R-2's action, with
+   *  `view: 'settlement.awaiting_payout'` — naming the operator, the IP and what was shown. */
+  async awaitingPayout(actor: AdminActor) {
+    const rows = await this.repo.batchSummary();
+    const tile = awaitingFromSummary(rows);
+    const tenants = new Map(rows.map((r) => [r.tenantId, r]));
+    await this.audit.log({
+      actorUserId: actor.adminId, action: 'payout.batch_summary_read', entityType: 'payout_batch_summary', entityId: null,
+      newValue: {
+        view: 'settlement.awaiting_payout', tenants: tenants.size,
+        pendingApproval: [...tenants.values()].reduce((n, t) => n + t.pendingApproval, 0),
+        notYetSubmitted: [...tenants.values()].reduce((n, t) => n + t.open, 0),
+        tile: tile.known ? { minor: tile.minor.toString(), batches: tile.note ?? null } : { unknown: tile.reason },
+      },
+      ip: actor.ip,
+    });
+    return tile;
+  }
+
   /** W062. The board, the tiles, and the statements for a cycle.
    *
    *  THE TILES CARRY THEIR OWN KNOWN/UNKNOWN and the console renders the unknown case as words rather than as ₹0. "No
@@ -29,7 +49,7 @@ export class SettlementOversightService {
    *  the first is a broken scheduler on the money path and the second is a quiet Tuesday. 0113 found exactly this
    *  collapse on the recon board; it is the same mistake one table over.
    */
-  async board(q: { cycle?: string; tenantId?: string; cursor?: string; limit: number }) {
+  async board(actor: AdminActor, q: { cycle?: string; tenantId?: string; cursor?: string; limit: number }) {
     const cycle = parseCycleDate(q.cycle, 'cycle');
     const run = await this.repo.latestRun(cycle);
 
@@ -46,7 +66,9 @@ export class SettlementOversightService {
     });
     const last = statements[statements.length - 1];
 
-    const held = await this.repo.awaitingApprovalTotal();
+    // PC-56 FOLLOW-16 F15-3: the awaiting-payout tile reads 0272's aggregate definer (aggregates only, kv_admin EXECUTE), audited per
+    // read like R-2's strip — never the raw payout tables, which FORCE RLS shows kv_admin as empty.
+    const awaiting = await this.awaitingPayout(actor);
 
     return {
       cycle,
@@ -71,7 +93,7 @@ export class SettlementOversightService {
         tax: serialiseTile(period ? { known: true as const, minor: period.taxMinor } : componentTile(run, 'tax')),
         // Awaiting payout is NOT a settlement figure — it is the Σ held behind unapproved batches, a number that only
         // began to exist when 0114 made a batch a gate. Before the gate, nothing waited: payouts left on a timer.
-        awaitingPayout: serialiseTile(awaitingPayoutTile(held)),
+        awaitingPayout: serialiseTile(awaiting),
       },
       statementCount: period ? period.statements : run?.generatedCount ?? null,
       items: statements.map((s) => {

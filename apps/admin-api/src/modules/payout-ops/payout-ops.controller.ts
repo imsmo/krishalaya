@@ -107,8 +107,9 @@ export class PayoutOpsController {
   /* ======================= W062 · the settlement cycle ======================= */
 
   @Get('settlement') @RequireOwnerPermission(OwnerPermissions.SettlementRead)
-  settlementBoard(@ZodQuery(QuerySettlementSchema) q: QuerySettlementDto) {
-    return this.settlement.board(q).then((r) => ({
+  settlementBoard(@Req() req: unknown, @ZodQuery(QuerySettlementSchema) q: QuerySettlementDto) {
+    // PC-56 FOLLOW-16 F15-3: the actor is passed so the awaiting-payout tile's aggregate read is audited (payout.batch_summary_read)
+    return this.settlement.board(actorOf(req), q).then((r) => ({
       data: r.items,
       meta: {
         nextCursor: r.nextCursor, cycle: r.cycle, basis: r.basis, run: r.run, tiles: r.tiles,

@@ -45,10 +45,15 @@ run('PC-56 FOLLOW-15 · the money\'s owner signs; the platform only counts; the 
   const P: string[] = [];
 
   const tok = (who: string, tenant = T1) => authHeaders(mintToken(app, { userId: U[who], tenantId: tenant, perms: PERMS, roles: ['tenant_admin'] }), tenant);
+  // PC-56 FOLLOW-16 F15-1: the submit names its execution instant, like a prepared batch (cut-off = the tenant setting, default 30 min)
+  const EXEC = new Date(Date.now() + 3 * 3600_000).toISOString();
+  const CUT = new Date(Date.parse(EXEC) - 30 * 60_000).toISOString();
   const submit = (who: string, batch: string, key: string | null = randomUUID(), tenant = T1) => {
     const r = request(app.getHttpServer()).post(`/v1/payouts/batches/${batch}/submit`).set(tok(who, tenant));
-    return key === null ? r.send({}) : r.set('Idempotency-Key', key).send({});
+    return key === null ? r.send({ executeAt: EXEC }) : r.set('Idempotency-Key', key).send({ executeAt: EXEC });
   };
+  /** FOLLOW-16 (0273): the clock a direct submit must also write, so each probe below is refused for ITS reason only. */
+  const CLOCK = `cut_off_at = now() + interval '1 hour', execute_at = now() + interval '2 hours'`;
   const decide = (who: string, batch: string, decision: 'approved' | 'rejected', note?: string) =>
     request(app.getHttpServer()).post(`/v1/payouts/batches/${batch}/decision`).set(tok(who)).send(note ? { decision, note } : { decision });
   const batchRow = async (id: string) => (await admin.query(
@@ -174,7 +179,8 @@ run('PC-56 FOLLOW-15 · the money\'s owner signs; the platform only counts; the 
       const key = randomUUID();
       const r = await submit('A', B.coop, key);
       expect(r.status).toBe(201);
-      expect(r.body.data).toEqual({ batchId: B.coop, batchType: 'coop_dividend', status: 'pending_approval', preparedBy: U.A, itemsTotalMinor: '10000', count: 2, needsChecker: true });
+      expect(r.body.data).toEqual({ batchId: B.coop, batchType: 'coop_dividend', status: 'pending_approval', preparedBy: U.A, itemsTotalMinor: '10000', count: 2, needsChecker: true,
+        cutOffAt: CUT, executeAt: EXEC });
       expect(await batchRow(B.coop)).toEqual({ status: 'pending_approval', prepared_by: U.A, prepared: true, decided_by: null, items: '10000' });
       const again = await submit('A', B.coop, key);
       expect([again.status, again.body.data]).toEqual([201, r.body.data]);
@@ -239,18 +245,18 @@ run('PC-56 FOLLOW-15 · the money\'s owner signs; the platform only counts; the 
     it('kv_app, straight at the table: a bare move, a stranger maker, a non-run batch → PAYOUT_BATCH_ILLEGAL_TRANSITION (0272); a member submit passes', async () => {
       const bare = await asRole('kv_app', T1, `UPDATE payout_batches SET status = 'pending_approval' WHERE id = $1`, [B.probe]);
       expect([bare.code, bare.message]).toEqual(['23514', expect.stringContaining('PAYOUT_BATCH_ILLEGAL_TRANSITION (0272)')]);
-      const stranger = await asRole('kv_app', T1, `UPDATE payout_batches SET status = 'pending_approval', prepared_by = $2, prepared_at = now() WHERE id = $1`, [B.probe, U.stranger]);
+      const stranger = await asRole('kv_app', T1, `UPDATE payout_batches SET status = 'pending_approval', prepared_by = $2, prepared_at = now(), ${CLOCK} WHERE id = $1`, [B.probe, U.stranger]);
       expect(stranger.message).toContain('PAYOUT_BATCH_ILLEGAL_TRANSITION (0272)');
-      const lender = await asRole('kv_app', T1, `UPDATE payout_batches SET status = 'pending_approval', prepared_by = $2, prepared_at = now() WHERE id = $1`, [B.probe, U.lender]);
+      const lender = await asRole('kv_app', T1, `UPDATE payout_batches SET status = 'pending_approval', prepared_by = $2, prepared_at = now(), ${CLOCK} WHERE id = $1`, [B.probe, U.lender]);
       expect(lender.message).toContain('PAYOUT_BATCH_ILLEGAL_TRANSITION (0272)');
-      const notRun = await asRole('kv_app', T1, `UPDATE payout_batches SET status = 'pending_approval', prepared_by = $2, prepared_at = now() WHERE id = $1`, [B.settlement, U.A]);
+      const notRun = await asRole('kv_app', T1, `UPDATE payout_batches SET status = 'pending_approval', prepared_by = $2, prepared_at = now(), ${CLOCK} WHERE id = $1`, [B.settlement, U.A]);
       expect(notRun.message).toContain('PAYOUT_BATCH_ILLEGAL_TRANSITION (0272)');
       const onlyMaker = await asRole('kv_app', T1, `UPDATE payout_batches SET prepared_by = $2, prepared_at = now() WHERE id = $1`, [B.probe, U.A]);
       expect(onlyMaker.message).toContain('PAYOUT_BATCH_FROZEN_FIELD');
       // lead (Law 9): an app session names ITSELF as the maker — B's session naming A is refused
-      const impostor = await asRole('kv_app', T1, `UPDATE payout_batches SET status = 'pending_approval', prepared_by = $2, prepared_at = now(), updated_at = now() WHERE id = $1`, [B.probe, U.A], U.B);
+      const impostor = await asRole('kv_app', T1, `UPDATE payout_batches SET status = 'pending_approval', prepared_by = $2, prepared_at = now(), ${CLOCK}, updated_at = now() WHERE id = $1`, [B.probe, U.A], U.B);
       expect([impostor.code, impostor.message]).toEqual(['23514', expect.stringContaining('PAYOUT_BATCH_ILLEGAL_TRANSITION (0272)')]);
-      const ok = await asRole('kv_app', T1, `UPDATE payout_batches SET status = 'pending_approval', prepared_by = $2, prepared_at = now(), updated_at = now() WHERE id = $1 RETURNING status`, [B.probe, U.A], U.A);
+      const ok = await asRole('kv_app', T1, `UPDATE payout_batches SET status = 'pending_approval', prepared_by = $2, prepared_at = now(), ${CLOCK}, updated_at = now() WHERE id = $1 RETURNING status`, [B.probe, U.A], U.A);
       expect([ok.code, ok.rows]).toEqual([null, [{ status: 'pending_approval' }]]);   // rolled back
       expect((await batchRow(B.probe)).status).toBe('open');
     });
@@ -261,7 +267,7 @@ run('PC-56 FOLLOW-15 · the money\'s owner signs; the platform only counts; the 
         await c.query('BEGIN'); await c.query('SET LOCAL ROLE kv_app');
         await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [T1]);
         await c.query(`SELECT set_config('app.user_id', $1, true)`, [U.A]);
-        await c.query(`UPDATE payout_batches SET status = 'pending_approval', prepared_by = $2, prepared_at = now() WHERE id = $1`, [B.probe, U.A]);
+        await c.query(`UPDATE payout_batches SET status = 'pending_approval', prepared_by = $2, prepared_at = now(), ${CLOCK} WHERE id = $1`, [B.probe, U.A]);
         await c.query(`SELECT set_config('app.user_id', $1, true)`, [U.lender]);
         await c.query('SAVEPOINT s');
         const err = await c.query(`UPDATE payout_batches SET status = 'approved', decided_by = $2, decided_at = now() WHERE id = $1`, [B.probe, U.lender]).then(() => null, (e: { message: string }) => e.message);

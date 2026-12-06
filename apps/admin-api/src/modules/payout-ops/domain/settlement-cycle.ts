@@ -60,7 +60,7 @@ export interface SettlementRunRow {
  */
 export type Tile =
   | { known: true; minor: bigint; note?: string }
-  | { known: false; reason: 'no_run_today' | 'not_recorded' };
+  | { known: false; reason: 'no_run_today' | 'not_recorded' | 'mixed_currency' };
 
 export function cycleTile(run: SettlementRunRow | null): Tile {
   if (!run) return { known: false, reason: 'no_run_today' };
@@ -84,6 +84,26 @@ export function componentTile(run: SettlementRunRow | null, pick: 'commission' |
 export function awaitingPayoutTile(v: { count: number; totalMinor: bigint } | null): Tile {
   if (!v) return { known: false, reason: 'not_recorded' };
   return { known: true, minor: v.totalMinor, note: `${v.count}` };
+}
+
+/** One row of 0272's aggregate definer, platform_payout_batch_summary() — per (tenant, currency); the counts repeat per currency row. */
+export interface HeldSummaryRow { tenantId: string; open: number; pendingApproval: number; heldMinor: bigint; currencyCode: string | null }
+
+/** PC-56 FOLLOW-16 F15-3 · W062's "Awaiting payout" from the AGGREGATE, never from the raw tables. The old read summed payouts ⋈
+ *  payout_batches across tenants as kv_admin — FORCE RLS shows kv_admin no row without a tenant, so the tile said a confident ₹0 while
+ *  money waited. Now: Σ held_minor (queued payouts inside open / pending_approval batches) over every tenant, and the note is the number
+ *  of batches holding it (open + pending_approval, counted once per tenant). Money of two currencies is never added together: the tile
+ *  then says so (`mixed_currency`) rather than printing a sum that means nothing. */
+export function awaitingFromSummary(rows: readonly HeldSummaryRow[]): Tile {
+  const byCurrency = new Map<string, bigint>();
+  const batches = new Map<string, number>();
+  for (const r of rows) {
+    batches.set(r.tenantId, r.open + r.pendingApproval);
+    if (r.currencyCode && r.heldMinor !== 0n) byCurrency.set(r.currencyCode, (byCurrency.get(r.currencyCode) ?? 0n) + r.heldMinor);
+  }
+  if (byCurrency.size > 1) return { known: false, reason: 'mixed_currency' };
+  const count = [...batches.values()].reduce((n, x) => n + x, 0);
+  return awaitingPayoutTile({ count, totalMinor: [...byCurrency.values()][0] ?? 0n });
 }
 
 /* ------------------------------------------------------------------------------------------------ */

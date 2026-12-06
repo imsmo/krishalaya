@@ -269,18 +269,9 @@ export class PayoutOpsRepository {
       [id, JSON.stringify(preflight)]);
   }
 
-  /** How much money is held behind unapproved batches. The gate in apps/api is silent by design (it skips rather than
-   *  raising), and 0113's lesson was that a silent guard needs a number published somewhere or it is indistinguishable
-   *  from a stalled queue. */
-  async awaitingApprovalTotal(): Promise<{ count: number; totalMinor: bigint } | null> {
-    const r = await this.db.query(
-      `SELECT count(*)::text AS n, COALESCE(SUM(p.amount_minor), 0)::text AS total
-         FROM payouts p JOIN payout_batches b ON b.id = p.batch_id
-        WHERE p.status = 'queued' AND b.status NOT IN ('approved','executing')`);
-    const row = r.rows[0];
-    if (!row) return null;
-    return { count: Number(row.n), totalMinor: parseMinor(row.total, 'awaiting total') };
-  }
+  /* PC-56 FOLLOW-16 F15-3: `awaitingApprovalTotal()` — a cross-tenant SUM over payouts ⋈ payout_batches as kv_admin, which FORCE RLS
+   *  answered with 0 rows (the tile said ₹0 while money waited) — is DELETED. The settlement board's awaiting-payout tile reads
+   *  `batchSummary()` above (0272's aggregate definer) through SettlementOversightService.awaitingPayout, audited per read. */
 
   /* ---------------------------------------------------------------------- */
   /* SETTLEMENT — W062, W063, W442                                          */

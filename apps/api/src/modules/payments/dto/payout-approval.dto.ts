@@ -13,6 +13,13 @@ export const PreparePayoutBatchSchema = z.object({
 }).strict();
 export type PreparePayoutBatchDto = z.infer<typeof PreparePayoutBatchSchema>;
 
+/** PC-56 FOLLOW-16 F15-1 · the run-batch submit names the EXECUTION INSTANT exactly as a prepared batch does (the same field, the same
+ *  ISO-with-offset rule); the cut-off is derived server-side from the same tenant setting, through the same function. */
+export const SubmitRunBatchSchema = z.object({
+  executeAt: PreparePayoutBatchSchema.shape.executeAt,
+}).strict();
+export type SubmitRunBatchDto = z.infer<typeof SubmitRunBatchSchema>;
+
 /** A rejection MUST carry its reason at the same 20-character floor as every other note in this programme
  *  (0139 refunds, 0141 charges) — and 0143's CHECK repeats it in the schema, asserting NOT NULL first,
  *  because a CHECK that evaluates to NULL passes. */

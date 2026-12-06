@@ -18,7 +18,7 @@ import { mapProviderFailureCode } from '../domain/payout-failure-reason.map';
 import {
   DEFAULT_CHECKER_THRESHOLD_MINOR, DEFAULT_CUT_OFF_MINUTES, NOTE_FLOOR,
   approvalRefusal, batchWindow, needsChecker, preflight, rejectionRefusal, retryPlan,
-  type PreflightVerdict,
+  type BatchWindow, type PreflightVerdict,
 } from '../domain/payout-approval';
 
 const THRESHOLD_KEY = 'payouts.batch_checker_threshold_minor';
@@ -26,6 +26,32 @@ const CUT_OFF_KEY = 'payouts.batch_cut_off_minutes';
 const MAX_BATCH_ITEMS = 1_000;
 
 export class PayoutBatchError extends DomainError {}
+
+/** A tenant integer setting, raw → bigint. An unreadable or negative value falls back to the domain's default (the stricter
+ *  reading — failing open on a money control is a hole, not a degradation). */
+export async function readIntSetting(
+  repo: Pick<PayoutBatchRepository, 'settingValue'>, tx: TxContext, tenantId: string, key: string, fallback: number | bigint,
+): Promise<bigint> {
+  try {
+    const raw = await repo.settingValue(tx, tenantId, key);
+    const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : null;
+    if (n === null || !Number.isFinite(n) || n < 0) return BigInt(fallback);
+    return BigInt(Math.trunc(n));
+  } catch {
+    return BigInt(fallback);
+  }
+}
+
+/** THE PAYOUT CLOCK of a batch (W146: "cut-off 17:30 · executes 18:00"): the maker's execution instant, and the cut-off derived from
+ *  the tenant's `payouts.batch_cut_off_minutes` through the domain's batchWindow (PAYOUT_BATCH_WINDOW_TOO_SOON when the cut-off would
+ *  already have passed). ONE function for every batch that is signed on the tenant plane: a maker's prepared batch (prepare, below)
+ *  AND a run batch's submit (RunBatchService.submit, PC-56 FOLLOW-16 F15-1) — so an approval never means "pay now". */
+export async function payoutBatchWindow(
+  repo: Pick<PayoutBatchRepository, 'settingValue'>, tx: TxContext, tenantId: string, executeAt: Date, now: Date,
+): Promise<BatchWindow> {
+  const cutMins = Number(await readIntSetting(repo, tx, tenantId, CUT_OFF_KEY, DEFAULT_CUT_OFF_MINUTES));
+  return batchWindow(executeAt, cutMins, now);
+}
 
 export interface PrepareInput { batchType: string; executeAt: Date; maxPriority?: number | null; limit?: number }
 export interface PrepareResult { batchId: string; claimed: number; itemsTotalMinor: string; cutOffAt: string; executeAt: string; checkerThresholdMinor: string; needsChecker: boolean }
@@ -45,14 +71,7 @@ export class PayoutApprovalService {
   /** THE THRESHOLD IN FORCE. An unreadable setting falls back to the domain's default, which is the
    *  STRICTER of the two readings — failing open on a money control is a hole, not a degradation. */
   private async intSetting(tx: TxContext, tenantId: string, key: string, fallback: number | bigint): Promise<bigint> {
-    try {
-      const raw = await this.repo.settingValue(tx, tenantId, key);
-      const n = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : null;
-      if (n === null || !Number.isFinite(n) || n < 0) return BigInt(fallback);
-      return BigInt(Math.trunc(n));
-    } catch {
-      return BigInt(fallback);
-    }
+    return readIntSetting(this.repo, tx, tenantId, key, fallback);
   }
 
   /** W146's batch, prepared. Claims this tenant's queued payouts into a `pending_approval` batch and
@@ -63,8 +82,7 @@ export class PayoutApprovalService {
 
     return this.uow.run(tenantId, async (tx) => {
       const threshold = await this.intSetting(tx, tenantId, THRESHOLD_KEY, DEFAULT_CHECKER_THRESHOLD_MINOR);
-      const cutMins = Number(await this.intSetting(tx, tenantId, CUT_OFF_KEY, DEFAULT_CUT_OFF_MINUTES));
-      const win = batchWindow(input.executeAt, cutMins, now);
+      const win = await payoutBatchWindow(this.repo, tx, tenantId, input.executeAt, now);
       try {
         await this.repo.insertPending(tx, {
           id: batchId, tenantId, batchType: input.batchType, preparedBy: makerUserId,

@@ -268,9 +268,18 @@ run('PC-56 HARDEN-2 · 0268 · the payout gate trusts no one, again (integration
       expect(await payout(p)).toMatchObject({ s: 'queued', batch_id: null });
     });
 
-    it('execute_at pulled EARLIER → kv_app 42501 (no grant), the owner 23514 PAYOUT_BATCH_EXECUTE_AT_EARLIER; to NULL too; never later either (frozen)', async () => {
+    it('execute_at pulled EARLIER → kv_app and the owner 23514 PAYOUT_BATCH_EXECUTE_AT_EARLIER (kv_relay / kv_admin 42501); to NULL too; never later either (frozen)', async () => {
       const b = await approvedBatch();
-      expect((await as('kv_app', `UPDATE payout_batches SET execute_at = now() WHERE id=$1`, [b], { tenant: tenantA })).code).toBe('42501');
+      // PC-56 FOLLOW-16 (0273): kv_app now holds UPDATE (cut_off_at, execute_at) for the run-batch submit's clock, so its refusal moved one
+      // layer later — the trigger, by name (it was 42501, no grant). The pull is refused either way; the trigger binds the owner too.
+      const asApp = await as('kv_app', `UPDATE payout_batches SET execute_at = now() WHERE id=$1`, [b], { tenant: tenantA });
+      expect([asApp.code, asApp.message]).toEqual(['23514', expect.stringContaining('PAYOUT_BATCH_EXECUTE_AT_EARLIER')]);
+      for (const v of [`now() - interval '1 hour'`, 'NULL']) {
+        const r = await as('kv_app', `UPDATE payout_batches SET execute_at = ${v} WHERE id=$1`, [b], { tenant: tenantA });
+        expect([v, r.code, r.message]).toEqual([v, '23514', expect.stringContaining('PAYOUT_BATCH_EXECUTE_AT_EARLIER')]);
+      }
+      const appLater = await as('kv_app', `UPDATE payout_batches SET execute_at = execute_at + interval '1 day', cut_off_at = cut_off_at + interval '1 day' WHERE id=$1`, [b], { tenant: tenantA });
+      expect([appLater.code, appLater.message]).toEqual(['23514', expect.stringContaining('PAYOUT_BATCH_FROZEN_FIELD')]);
       expect((await as('kv_relay', `UPDATE payout_batches SET execute_at = now() WHERE id=$1`, [b])).code).toBe('42501');
       expect((await as('kv_admin', `UPDATE payout_batches SET execute_at = now() WHERE id=$1`, [b])).code).toBe('42501');
       for (const v of [`now() - interval '1 hour'`, 'NULL']) {
@@ -706,7 +715,8 @@ run('PC-56 HARDEN-2 · 0268 · the payout gate trusts no one, again (integration
         payout_batches: {
           kv_app: { INSERT: 'batch_type,checker_threshold_minor,count,cut_off_at,execute_at,id,items_total_minor,prepared_at,prepared_by,status,tenant_id,total_minor',
                     // PC-56 FOLLOW-15 (0272): + prepared_by, prepared_at — the run-batch submit names its maker once (the trigger refuses any other write)
-                    UPDATE: 'count,decided_at,decided_by,decision_note,items_total_minor,preflight,prepared_at,prepared_by,status,updated_at' },
+                    // PC-56 FOLLOW-16 (0273): + cut_off_at, execute_at — the run-batch submit sets its payout clock once (the trigger refuses any other write)
+                    UPDATE: 'count,cut_off_at,decided_at,decided_by,decision_note,execute_at,items_total_minor,preflight,prepared_at,prepared_by,status,updated_at' },
           kv_relay: { INSERT: '', UPDATE: 'count,executed_at,status,total_minor,updated_at' },
           kv_admin: { INSERT: '', UPDATE: 'preflight,preflight_at,updated_at' },   // FOLLOW-13 (0270, F12-2): approve / return columns revoked
           kv_wallet: { INSERT: '', UPDATE: '' }, kv_readonly: { INSERT: '', UPDATE: '' },

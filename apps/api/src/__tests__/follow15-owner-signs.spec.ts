@@ -138,6 +138,9 @@ describe('PC-56 FOLLOW-15 · (4) the submit: the state file, the service, the ch
   });
 
   const BATCH = { id: 'b1', tenantId: 't1', batchType: 'coop_dividend', status: 'open', preparedBy: null, itemsTotalMinor: 0n };
+  // PC-56 FOLLOW-16 F15-1: the submit names its execution instant (the cut-off comes from the tenant setting; unset → the default)
+  const NOW = new Date('2026-12-06T10:00:00Z');
+  const SUBMIT_IN = { executeAt: new Date('2026-12-06T18:00:00Z') };
   function harness(o: { flag?: boolean; member?: boolean; batch?: unknown } = {}) {
     const tx = { query: jest.fn() };
     const repo = {
@@ -146,6 +149,7 @@ describe('PC-56 FOLLOW-15 · (4) the submit: the state file, the service, the ch
       submitRunBatch: jest.fn(async () => true),
       sumClaimed: jest.fn(async () => ({ sumMinor: 7000n, count: 2 })),
       setItemsTotal: jest.fn(async () => undefined),
+      settingValue: jest.fn(async () => null),
     };
     const uow = { run: jest.fn(async (_t: string, fn: (tx: unknown) => unknown) => fn(tx)) };
     const idem = { remember: jest.fn(async (_k: string, _u: string, _e: string, fn: () => unknown) => fn()) };
@@ -157,17 +161,18 @@ describe('PC-56 FOLLOW-15 · (4) the submit: the state file, the service, the ch
 
   it('flag OFF: RUN_BATCH_APPROVAL_OFF (409), asked per tenant, and NOTHING else — no idempotency claim, no transaction, no read', async () => {
     const h = harness({ flag: false });
-    await expect(h.svc.submit('t1', 'u1', 'b1', 'k1', null)).rejects.toMatchObject({ code: 'RUN_BATCH_APPROVAL_OFF', httpStatus: 409 });
+    await expect(h.svc.submit('t1', 'u1', 'b1', 'k1', null, SUBMIT_IN, NOW)).rejects.toMatchObject({ code: 'RUN_BATCH_APPROVAL_OFF', httpStatus: 409 });
     expect(h.flags.isEnabled.mock.calls).toEqual([['run_batch_approval', { tenantId: 't1' }]]);
     expect([h.idem.remember.mock.calls.length, h.uow.run.mock.calls.length, h.repo.getForSubmit.mock.calls.length, h.audit.write.mock.calls.length]).toEqual([0, 0, 0, 0]);
   });
 
   it('flag ON, a member: open → pending_approval through the repository, items frozen, ONE audit row naming the maker; idempotent on the key', async () => {
     const h = harness();
-    const r = await h.svc.submit('t1', 'u1', 'b1', 'k1', '10.0.0.9');
-    expect(r).toEqual({ batchId: 'b1', batchType: 'coop_dividend', status: 'pending_approval', preparedBy: 'u1', itemsTotalMinor: '7000', count: 2, needsChecker: true });
+    const r = await h.svc.submit('t1', 'u1', 'b1', 'k1', '10.0.0.9', SUBMIT_IN, NOW);
+    expect(r).toEqual({ batchId: 'b1', batchType: 'coop_dividend', status: 'pending_approval', preparedBy: 'u1', itemsTotalMinor: '7000', count: 2, needsChecker: true,
+      cutOffAt: '2026-12-06T17:30:00.000Z', executeAt: '2026-12-06T18:00:00.000Z' });
     expect(h.idem.remember.mock.calls[0].slice(0, 3)).toEqual(['k1', 'u1', 'payouts.batch.submit']);
-    expect(h.repo.submitRunBatch.mock.calls[0].slice(1)).toEqual(['t1', 'b1', 'u1']);
+    expect(h.repo.submitRunBatch.mock.calls[0].slice(1)).toEqual(['t1', 'b1', 'u1', { cutOffAt: new Date('2026-12-06T17:30:00Z'), executeAt: new Date('2026-12-06T18:00:00Z') }]);
     expect(h.repo.setItemsTotal.mock.calls[0].slice(1)).toEqual(['t1', 'b1', 7000n, 2]);
     expect(h.audit.write).toHaveBeenCalledTimes(1);
     expect((h.audit.write.mock.calls[0] as unknown[])[1]).toMatchObject({ tenantId: 't1', actorUserId: 'u1', action: 'payout.run_batch_submitted', entityId: 'b1',
@@ -176,17 +181,17 @@ describe('PC-56 FOLLOW-15 · (4) the submit: the state file, the service, the ch
 
   it('a non-member (a token is not membership) → RUN_BATCH_MAKER_NOT_MEMBER (403); nothing moves, nothing is audited', async () => {
     const h = harness({ member: false });
-    await expect(h.svc.submit('t1', 'stranger', 'b1', 'k1', null)).rejects.toMatchObject({ code: 'RUN_BATCH_MAKER_NOT_MEMBER', httpStatus: 403 });
+    await expect(h.svc.submit('t1', 'stranger', 'b1', 'k1', null, SUBMIT_IN, NOW)).rejects.toMatchObject({ code: 'RUN_BATCH_MAKER_NOT_MEMBER', httpStatus: 403 });
     expect([h.repo.submitRunBatch.mock.calls.length, h.audit.write.mock.calls.length]).toEqual([0, 0]);
   });
 
   it('another tenant\'s (or no) batch → PAYOUT_BATCH_NOT_FOUND (404); a pending one → RUN_BATCH_NOT_OPEN; a uq race → PAYOUT_BATCH_ALREADY_PENDING', async () => {
-    await expect(harness({ batch: null }).svc.submit('t1', 'u1', 'b1', 'k', null)).rejects.toMatchObject({ code: 'PAYOUT_BATCH_NOT_FOUND', httpStatus: 404 });
-    await expect(harness({ batch: { ...BATCH, status: 'pending_approval', preparedBy: 'u0' } }).svc.submit('t1', 'u1', 'b1', 'k', null))
+    await expect(harness({ batch: null }).svc.submit('t1', 'u1', 'b1', 'k', null, SUBMIT_IN, NOW)).rejects.toMatchObject({ code: 'PAYOUT_BATCH_NOT_FOUND', httpStatus: 404 });
+    await expect(harness({ batch: { ...BATCH, status: 'pending_approval', preparedBy: 'u0' } }).svc.submit('t1', 'u1', 'b1', 'k', null, SUBMIT_IN, NOW))
       .rejects.toMatchObject({ code: 'RUN_BATCH_NOT_OPEN' });
     const h = harness();
     h.repo.submitRunBatch.mockRejectedValueOnce(Object.assign(new Error('dup'), { code: '23505' }));
-    await expect(h.svc.submit('t1', 'u1', 'b1', 'k', null)).rejects.toMatchObject({ code: 'PAYOUT_BATCH_ALREADY_PENDING', httpStatus: 409 });
+    await expect(h.svc.submit('t1', 'u1', 'b1', 'k', null, SUBMIT_IN, NOW)).rejects.toMatchObject({ code: 'PAYOUT_BATCH_ALREADY_PENDING', httpStatus: 409 });
   });
 
   it('the checker path is unchanged: the maker of a submitted run batch is refused SAME_PERSON on approve and on reject; another member passes the gate', () => {
