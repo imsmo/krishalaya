@@ -15,6 +15,7 @@ import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
 import { TxContext } from '../../../core/database/unit-of-work';
 import { PayoutBatch } from '../domain/payout-batch.entity';
 import { PayoutBatchStatus } from '../domain/payout-batch.state';
+import { memberSuspendedSql } from '../../../shared/sql/member-suspension.sql';
 
 const COLS = `id, tenant_id, batch_type, total_minor, count, status, executed_at, created_at,
   prepared_by, prepared_at, decided_by, decided_at, decision_note, cut_off_at, execute_at,
@@ -165,6 +166,34 @@ export class PayoutBatchRepository {
           SET status=$3, decided_by=$4, decided_at=now(), decision_note=$5, preflight=$6::jsonb, updated_at=now()
         WHERE id=$1 AND tenant_id=$2 AND status='pending_approval'`,
       [id, tenantId, d.status, d.decidedBy, d.note, JSON.stringify(d.preflight ?? null)]);
+    return (r.rowCount ?? 0) > 0;
+  }
+
+  /* ---------------- the run-batch submit (PC-56 FOLLOW-15 R-1, migration 0272) ---------------- */
+
+  /** The batch the submit is asked about, read UNDER LOCK inside the caller's tenant-scoped tx (RLS: another tenant's id is null). */
+  async getForSubmit(tx: TxContext, tenantId: string, id: string): Promise<PayoutBatchApprovalRow | null> {
+    const r = await tx.query(`SELECT ${COLS} FROM payout_batches WHERE id=$1 AND tenant_id=$2 FOR UPDATE`, [id, tenantId]);
+    return r.rows[0] ? toApprovalRow(r.rows[0]) : null;
+  }
+
+  /** Is this person a LIVE member of the tenant that owns the money — an active, undeleted role in it and no open suspension? The
+   *  same membership 0272's trigger demands of prepared_by, asked first so the refusal is named (RUN_BATCH_MAKER_NOT_MEMBER). */
+  async isLiveMember(tx: TxContext, tenantId: string, userId: string): Promise<boolean> {
+    const r = await tx.query<{ ok: boolean }>(
+      `SELECT EXISTS (SELECT 1 FROM user_tenant_roles utr
+                       WHERE utr.tenant_id=$1 AND utr.user_id=$2 AND utr.is_active AND utr.deleted_at IS NULL)
+              AND NOT ${memberSuspendedSql('$1', '$2')} AS ok`, [tenantId, userId]);
+    return r.rows[0]?.ok === true;
+  }
+
+  /** THE SUBMIT: open → pending_approval with the maker named, in ONE persist (0272's only shape for this edge). The WHERE re-states
+   *  the precondition so a concurrent submit finds nothing to update. */
+  async submitRunBatch(tx: TxContext, tenantId: string, id: string, makerUserId: string): Promise<boolean> {
+    const r = await tx.query(
+      `UPDATE payout_batches SET status='pending_approval', prepared_by=$3, prepared_at=now(), updated_at=now()
+        WHERE id=$1 AND tenant_id=$2 AND status='open' AND prepared_by IS NULL`,
+      [id, tenantId, makerUserId]);
     return (r.rowCount ?? 0) > 0;
   }
 

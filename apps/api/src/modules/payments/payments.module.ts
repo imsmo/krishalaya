@@ -77,6 +77,7 @@ import { AuditorLedgerReadModel } from './read-models/auditor-ledger.read-model'
 import { OrgWalletExportService } from './services/org-wallet-export.service';
 // PC-56 TENANT-4b: W145/W146 — the payout queue and the maker-checker gate over a run.
 import { PayoutApprovalService } from './services/payout-approval.service';
+import { RunBatchService } from './services/run-batch.service';
 import { PayoutConsoleReadModel } from './read-models/payout-console.read-model';
 // PC-56 TENANT-4c: W147/W148 — the settlement cycle that did not exist, and the statements it produces.
 import { SettlementCyclesController } from './controllers/v1/settlement-cycles.controller';
@@ -149,6 +150,7 @@ import { AutopayController } from './controllers/v1/autopay.controller';
     AuditorLedgerReadModel,
     OrgWalletExportService,
     PayoutApprovalService,
+    RunBatchService,
     PayoutConsoleReadModel,
     SettlementCycleRepository,
     SettlementCycleService,

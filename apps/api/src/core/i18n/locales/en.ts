@@ -48,6 +48,12 @@ const en = {
   'error.BANK_ACCOUNT_NEEDS_TOKENISE': 'Add a bank account with its account number and IFSC code.',
   'error.BANK_UPI_ID_INVALID': 'Enter a valid UPI ID.',
   'error.BUSINESS_KYC_REVIEW_REFUSED': 'You cannot review a business profile that is your own or that you submitted.',
+  // PC-56 FOLLOW-15 R-1 · the run-batch submit, refused by name
+  'error.RUN_BATCH_APPROVAL_OFF': 'Submitting payout runs for approval is switched off for your organisation. Nothing was changed.',
+  'error.RUN_BATCH_NOT_OPEN': 'This payout run has already been submitted, or is no longer open. Nothing was changed.',
+  'error.RUN_BATCH_NOT_A_RUN': 'Only a loan disbursement or co-op payout run can be submitted this way. Nothing was changed.',
+  'error.RUN_BATCH_MAKER_NOT_MEMBER': 'Only a member of the organisation that owns this money can submit it. Nothing was changed.',
+  'error.RUN_BATCH_CHECKER_NOT_MEMBER': 'Only a member of the organisation that owns this money can approve or reject it. Nothing was changed.',
   // DEV-27 (Q23, G0-4 founder ruling 2026-07-22): billing-document header badge — TS-002 §a "Documents"
   // row + DOC-000 §a/§b. Rendered alongside the tenant's own brand name, never in place of it.
   'doc.poweredByKrishalaya': 'Powered by Krishalaya',

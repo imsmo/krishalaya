@@ -55,8 +55,8 @@ export class PayoutOpsController {
    *  should be able to see every batch without being able to authorise one, and the canon separated those two before
    *  either permission existed. */
   @Get('batches') @RequireOwnerPermission(OwnerPermissions.LedgerRead)
-  listBatches(@ZodQuery(QueryBatchesSchema) q: QueryBatchesDto) {
-    return this.batches.list(q).then((r) => ({
+  listBatches(@Req() req: unknown, @ZodQuery(QueryBatchesSchema) q: QueryBatchesDto) {
+    return this.batches.list(actorOf(req), q).then((r) => ({
       data: r.items,
       meta: { nextCursor: r.nextCursor, tenantRequired: r.tenantRequired, awaitingChecker: r.awaitingChecker, held: r.held },
     }));

@@ -68,3 +68,33 @@ export function isTerminal(s: PayoutBatchStatus): boolean { return PAYOUT_BATCH_
 export function isApprovalPlane(s: PayoutBatchStatus): boolean {
   return s === 'pending_approval' || s === 'approved' || s === 'rejected' || s === 'expired';
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * PC-56 FOLLOW-15 R-1 · THE RUN-BATCH SUBMIT — the money's owner names its maker (migration 0272)
+ * ---------------------------------------------------------------------------------------------- */
+
+/** The batch types born `open` with no maker: LoanDisbursementRepository.insertBatch ('loan_disbursement') and
+ *  CoopPayoutRepository.insertBatch ('coop_<purpose>'). Their money is the tenant's (build_follow15_notes.md §1). */
+export function isRunBatchType(batchType: string): boolean {
+  return batchType === 'loan_disbursement' || batchType.startsWith('coop_');
+}
+
+/** THE ONE CONDITIONED EDGE. It is NOT in PAYOUT_BATCH_TRANSITIONS on purpose: a bare open → pending_approval is still illegal for
+ *  every role. It exists only as the submit — a run batch, its maker (a live member of the batch's tenant) and the time written once,
+ *  in the same persist — and 0272's trg_payout_batch_moves admits exactly that shape (follow15-owner-signs.spec.ts compares the two). */
+export const RUN_BATCH_SUBMIT_EDGE: readonly [PayoutBatchStatus, PayoutBatchStatus] = Object.freeze(['open', 'pending_approval'] as const);
+
+export class RunBatchNotSubmittableError extends DomainError {
+  constructor(code: 'RUN_BATCH_NOT_OPEN' | 'RUN_BATCH_NOT_A_RUN', from: PayoutBatchStatus, batchType: string) {
+    super(code, code === 'RUN_BATCH_NOT_OPEN'
+      ? `Only an open run batch with no maker can be submitted (this one is ${from})`
+      : `Only a loan-disbursement or co-op run batch can be submitted (this one is ${batchType})`, 409, { from, batchType });
+  }
+}
+
+/** May this batch take the submit edge? Law 5: the service asks here and never sets the status itself. A batch that already names a
+ *  maker is not open in this sense: the submit names the maker once. */
+export function assertMaySubmitRunBatch(from: PayoutBatchStatus, batchType: string, preparedBy: string | null): void {
+  if (from !== RUN_BATCH_SUBMIT_EDGE[0] || preparedBy !== null) throw new RunBatchNotSubmittableError('RUN_BATCH_NOT_OPEN', from, batchType);
+  if (!isRunBatchType(batchType)) throw new RunBatchNotSubmittableError('RUN_BATCH_NOT_A_RUN', from, batchType);
+}

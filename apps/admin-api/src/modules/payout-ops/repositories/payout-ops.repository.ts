@@ -27,6 +27,12 @@ const STMT_COLS = `id, tenant_id, seller_user_id, statement_no, period_start, pe
   gross_minor::text AS gross_minor, commission_minor::text AS commission_minor, tax_minor::text AS tax_minor,
   net_minor::text AS net_minor, pdf_media_id, pdf_sha256, pdf_hashed_at, run_id, created_at`;
 
+/** One row of platform_payout_batch_summary() (0272): a tenant's batch counts by status and its held money in one currency. */
+export interface BatchSummaryRow {
+  tenantId: string; open: number; pendingApproval: number; approved: number; executing: number;
+  heldMinor: bigint; currencyCode: string | null; oldestPendingSeconds: number | null;
+}
+
 function toBatch(r: Record<string, unknown>): BatchRow {
   return {
     id: String(r.id), tenantId: (r.tenant_id as string | null) ?? null, batchType: String(r.batch_type),
@@ -127,26 +133,24 @@ export class PayoutOpsRepository {
     return r.rows[0] ? toBatch(r.rows[0]) : null;
   }
 
-  /** W067's alert strip: "PB-0713-02 awaits checker — ₹4,82,120 to 214 farmers. Maker: Priya S."
-   *
-   *  Read across EVERY open batch rather than the current page, for the same reason ADMIN-5f read the safety count
-   *  across every open report: a desk that is only told about what happens to be on screen is a desk that misses things
-   *  when the list is long. `idx_payout_batches_awaiting` is the partial index for it. */
-  async awaitingChecker(limit = 5): Promise<Array<{ id: string; batchType: string; totalMinor: bigint; count: number; openedByAdminId: string | null; createdAt: string }>> {
+  /** W067's alert strip — PC-56 FOLLOW-15 R-2 (0272): AGGREGATES ONLY, per (tenant, currency), from the one SECURITY DEFINER the platform
+   *  may run (`platform_payout_batch_summary()`, EXECUTE to kv_admin alone). Until this wave the strip read `payout_batches` with no
+   *  tenant, so under FORCE RLS it always showed nothing (FOLLOW-12 F12-3), and it selected `status='open'` — a batch nobody has
+   *  submitted, not one awaiting a checker. The function returns counts by status, the held total with its currency and the oldest
+   *  pending age; never a payee, bank, user or note. kv_admin still reads no batch ROW without `app.tenant_id` (no new policy). */
+  async batchSummary(): Promise<BatchSummaryRow[]> {
     const r = await this.db.query(
-      `SELECT b.id, b.batch_type, b.count, b.opened_by_admin_id, b.created_at,
-              COALESCE((SELECT SUM(p.amount_minor) FROM payouts p WHERE p.batch_id = b.id AND p.status = 'queued'), 0)::text AS requested_minor
-         FROM payout_batches b
-        WHERE b.status = 'open'
-        ORDER BY b.created_at ASC
-        LIMIT $1`, [limit]);
+      `SELECT tenant_id::text AS tenant_id, open_count::text AS open_count, pending_approval_count::text AS pending_approval_count,
+              approved_count::text AS approved_count, executing_count::text AS executing_count, held_minor::text AS held_minor,
+              currency_code, oldest_pending_seconds::text AS oldest_pending_seconds
+         FROM platform_payout_batch_summary()`);
     return r.rows.map((x) => ({
-      id: String(x.id), batchType: String(x.batch_type), count: Number(x.count),
-      // The Σ of the payouts INSIDE it, not `total_minor` — which is 0 on an open batch because it only accumulates as
-      // disbursements succeed. Showing `total_minor` on an awaiting-checker strip would read "₹0 awaiting approval".
-      totalMinor: parseMinor(x.requested_minor, 'requested'),
-      openedByAdminId: (x.opened_by_admin_id as string | null) ?? null,
-      createdAt: String(x.created_at),
+      tenantId: String(x.tenant_id),
+      open: Number(x.open_count), pendingApproval: Number(x.pending_approval_count),
+      approved: Number(x.approved_count), executing: Number(x.executing_count),
+      heldMinor: parseMinor(x.held_minor, 'held'),
+      currencyCode: x.currency_code == null ? null : String(x.currency_code).trim(),
+      oldestPendingSeconds: x.oldest_pending_seconds == null ? null : Number(x.oldest_pending_seconds),
     }));
   }
 

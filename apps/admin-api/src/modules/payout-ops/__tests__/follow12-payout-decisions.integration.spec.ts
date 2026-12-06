@@ -116,7 +116,7 @@ run('FOLLOW-12 · the god-mode console obeys the batch state machine (integratio
     expect(await refusal(svc.returnToMaker(actor(operator), tenantA, pendingB, REASON))).toEqual(['PAYOUT_BATCH_NOT_FOUND', 404]);
     expect(await refusal(svc.runPreflight(actor(operator), tenantA, pendingB))).toEqual(['PAYOUT_BATCH_NOT_FOUND', 404]);
     expect(await svc.detail(actor(operator), tenantA, pendingB, { limit: 25 })).toBeNull();
-    const list = await svc.list({ tenantId: tenantA, limit: 100 });
+    const list = await svc.list(actor(operator), { tenantId: tenantA, limit: 100 });
     expect(list.items.map((b) => b.id)).not.toContain(pendingB);
     expect(list.items.every((b) => b.tenantId === tenantA)).toBe(true);
     expect(await row(pendingB)).toEqual(before);
@@ -132,9 +132,9 @@ run('FOLLOW-12 · the god-mode console obeys the batch state machine (integratio
     expect((await svc.detail(actor(maker), tenantA, pendingA, { limit: 25 }))?.approval).toEqual({ kind: 'needs_other_operator' });
     expect((await svc.detail(actor(operator), tenantA, openA, { limit: 25 }))).toMatchObject({
       phase: 'unsigned_run', approval: { kind: 'not_pending', status: 'open' } });
-    const ids = (await svc.list({ tenantId: tenantA, limit: 100 })).items.map((b) => b.id);
+    const ids = (await svc.list(actor(operator), { tenantId: tenantA, limit: 100 })).items.map((b) => b.id);
     expect(ids).toEqual(expect.arrayContaining([pendingA, openA]));
-    const none = await svc.list({ limit: 100 });
+    const none = await svc.list(actor(operator), { limit: 100 });
     expect([none.tenantRequired, none.items.length]).toEqual([true, 0]);
   });
 

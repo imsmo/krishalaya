@@ -40,7 +40,7 @@ export class PayoutBatchesService {
   /* READS                                                                  */
   /* ---------------------------------------------------------------------- */
 
-  async list(q: { status?: string; batchType?: string; tenantId?: string; cursor?: string; limit: number }) {
+  async list(actor: AdminActor, q: { status?: string; batchType?: string; tenantId?: string; cursor?: string; limit: number }) {
     const cursor = decodeCursor(q.cursor);
     // PC-56 FOLLOW-12: payout_batches is FORCE RLS and kv_admin holds no BYPASSRLS, so a list is a list OF ONE TENANT — read with
     // that tenant set transaction-locally. With no tenant the database shows kv_admin nothing, and the response says so
@@ -77,19 +77,38 @@ export class PayoutBatchesService {
       })),
       nextCursor: rows.length === q.limit && last
         ? Buffer.from(`${last.createdAt}|${last.id}`).toString('base64') : null,
-      // W067's alert strip and the held figure read platform-wide. Under FORCE RLS they see nothing for kv_admin — FOLLOW-12
-      // finding F12-3 (a platform-wide read needs an admin-realm SELECT policy: a read power, the lead's call). Unchanged here.
-      awaitingChecker: (await this.repo.awaitingChecker()).map((a) => ({
-        id: a.id, batchType: a.batchType, count: a.count,
-        requestedMinor: a.totalMinor.toString(), openedByAdminId: a.openedByAdminId, createdAt: a.createdAt,
-      })),
-      held: await this.heldSummary(),
+      // W067's alert strip and the held figure — PC-56 FOLLOW-15 R-2: aggregates per tenant from 0272's definer, each read audited.
+      ...(await this.summary(actor)),
     };
   }
 
-  private async heldSummary() {
-    const h = await this.repo.awaitingApprovalTotal();
-    return h ? { count: h.count, totalMinor: h.totalMinor.toString() } : null;
+  /** PC-56 FOLLOW-15 R-2 · THE PLATFORM COUNTS, IT DOES NOT READ. `awaitingChecker` is one row per tenant with a batch in flight:
+   *  pending_approval (awaiting a checker IN THAT ORGANISATION), open (a run nobody has submitted yet — "not yet submitted"), approved,
+   *  executing, the held money and the oldest pending age. `held` is the platform total per currency. Every read writes an admin-read
+   *  audit row (`payout.batch_summary_read`, the house AdminAuditWriter.log pattern) naming the operator and the counts it was shown. */
+  async summary(actor: AdminActor) {
+    const rows = await this.repo.batchSummary();
+    const byTenant = new Map<string, { tenantId: string; pendingApproval: number; notYetSubmitted: number; approved: number; executing: number;
+      oldestPendingSeconds: number | null; held: Array<{ currencyCode: string; heldMinor: string }> }>();
+    const heldByCurrency = new Map<string, bigint>();
+    for (const r of rows) {
+      const t = byTenant.get(r.tenantId) ?? { tenantId: r.tenantId, pendingApproval: r.pendingApproval, notYetSubmitted: r.open, approved: r.approved,
+        executing: r.executing, oldestPendingSeconds: r.oldestPendingSeconds, held: [] };
+      if (r.currencyCode && r.heldMinor > 0n) {
+        t.held.push({ currencyCode: r.currencyCode, heldMinor: r.heldMinor.toString() });
+        heldByCurrency.set(r.currencyCode, (heldByCurrency.get(r.currencyCode) ?? 0n) + r.heldMinor);
+      }
+      byTenant.set(r.tenantId, t);
+    }
+    const awaitingChecker = [...byTenant.values()];
+    const held = [...heldByCurrency.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([currencyCode, m]) => ({ currencyCode, totalMinor: m.toString() }));
+    await this.audit.log({
+      actorUserId: actor.adminId, action: 'payout.batch_summary_read', entityType: 'payout_batch_summary', entityId: null,
+      newValue: { tenants: awaitingChecker.length, pendingApproval: awaitingChecker.reduce((n, t) => n + t.pendingApproval, 0),
+        notYetSubmitted: awaitingChecker.reduce((n, t) => n + t.notYetSubmitted, 0) },
+      ip: actor.ip,
+    });
+    return { awaitingChecker, held };
   }
 
   /** W067. Returns the batch, its payouts, and a FRESH preflight beside the recorded one — all read inside ONE transaction with

@@ -48,6 +48,12 @@ const hi: Record<string, string> = {
   'error.BANK_ACCOUNT_NEEDS_TOKENISE': 'बैंक खाता उसके खाता नंबर और IFSC कोड के साथ जोड़ें।',
   'error.BANK_UPI_ID_INVALID': 'मान्य UPI ID दर्ज करें।',
   'error.BUSINESS_KYC_REVIEW_REFUSED': 'आप ऐसी व्यावसायिक प्रोफ़ाइल की समीक्षा नहीं कर सकते जो आपकी अपनी है या जिसे आपने जमा किया है।',
+  // PC-56 FOLLOW-15 R-1 · the run-batch submit, refused by name
+  'error.RUN_BATCH_APPROVAL_OFF': 'आपकी संस्था के लिए भुगतान रन को स्वीकृति हेतु भेजना बंद है। कुछ नहीं बदला गया।',
+  'error.RUN_BATCH_NOT_OPEN': 'यह भुगतान रन पहले ही भेजा जा चुका है या अब खुला नहीं है। कुछ नहीं बदला गया।',
+  'error.RUN_BATCH_NOT_A_RUN': 'इस तरह केवल ऋण वितरण या सहकारी भुगतान रन ही भेजा जा सकता है। कुछ नहीं बदला गया।',
+  'error.RUN_BATCH_MAKER_NOT_MEMBER': 'इसे केवल उसी संस्था का सदस्य भेज सकता है जिसका यह पैसा है। कुछ नहीं बदला गया।',
+  'error.RUN_BATCH_CHECKER_NOT_MEMBER': 'इसे केवल उसी संस्था का सदस्य स्वीकृत या अस्वीकृत कर सकता है जिसका यह पैसा है। कुछ नहीं बदला गया।',
   // DEV-27 (Q23) billing-document header badge — brand name kept in Latin script, per sms.otp's own convention above.
   'doc.poweredByKrishalaya': 'Krishalaya द्वारा संचालित',
 };

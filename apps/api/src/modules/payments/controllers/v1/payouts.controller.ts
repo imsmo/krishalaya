@@ -1,7 +1,8 @@
 // modules/payments/controllers/v1/payouts.controller.ts · withdrawals (money OUT).
 // A user requests a payout from THEIR wallet to THEIR bank account (ownership enforced in the
 // service). Gated by online_payments. Idempotency-Key required (it moves money).
-import { Controller, Get, Headers, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Headers, Param, ParseUUIDPipe, Post, Query, Req, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
 import { AuthGuard } from '../../../../core/auth/auth.guard';
 import { PermissionsGuard, RequirePermissions } from '../../../../core/auth/permissions.guard';
 import { FeatureFlag, FeatureFlagGuard } from '../../../../core/feature-flags/flags.guard';
@@ -12,6 +13,7 @@ import { BadRequestError } from '../../../../shared/errors/app-error';
 import { PayoutBatchService } from '../../services/payout-batch.service';
 import { PayoutService } from '../../services/payout.service';
 import { PayoutApprovalService } from '../../services/payout-approval.service';
+import { RunBatchService } from '../../services/run-batch.service';
 import { PayoutConsoleReadModel } from '../../read-models/payout-console.read-model';
 import { CreatePayoutSchema, CreatePayoutDto } from '../../dto/create-payout.dto';
 import { PreparePayoutBatchSchema, PreparePayoutBatchDto, DecidePayoutBatchSchema, DecidePayoutBatchDto } from '../../dto/payout-approval.dto';
@@ -28,6 +30,7 @@ export class PayoutsController {
     private readonly batches: PayoutBatchService,
     private readonly approvals: PayoutApprovalService,
     private readonly console: PayoutConsoleReadModel,
+    private readonly runs: RunBatchService,
   ) {}
   private actor(ctx: RequestContext) { return { userId: ctx.userId, canModerate: canModeratePayment(ctx) }; }
 
@@ -76,6 +79,16 @@ export class PayoutsController {
     if (!key) throw new BadRequestError('Idempotency-Key header required');
     return this.approvals.prepare(ctx.tenantId, ctx.userId, { batchType: dto.batchType, executeAt: new Date(dto.executeAt), maxPriority: dto.maxPriority ?? null })
       .then((data) => ({ data }));
+  }
+
+  /** PC-56 FOLLOW-15 R-1 · the run-batch submit. A loan-disbursement or co-op run batch (born `open`, no maker) is submitted by a
+   *  member of the organisation that owns its money, who becomes its maker (open → pending_approval); a DIFFERENT member then decides it
+   *  at POST batches/:id/decision below. Needs `payout.prepare` and an Idempotency-Key. Behind `run_batch_approval` (OFF ⇒ 409
+   *  RUN_BATCH_APPROVAL_OFF, nothing changes). Moves no money. */
+  @Post('batches/:id/submit') @RequirePermissions('payout.prepare')
+  submitRunBatch(@CurrentContext() ctx: RequestContext, @Param('id', ParseUUIDPipe) id: string, @Headers('idempotency-key') key: string, @Req() req: Request) {
+    if (!key) throw new BadRequestError('Idempotency-Key header required');
+    return this.runs.submit(ctx.tenantId, ctx.userId, id, key, req.ip || null).then((data) => ({ data }));
   }
 
   /** W146's checker step: "Approve — execute at 18:00" / "Reject with reason (maker notified)". */

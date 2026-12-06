@@ -33,8 +33,12 @@ interface BatchRow {
 interface Meta {
   nextCursor: string | null;
   tenantRequired?: boolean;
-  awaitingChecker: { id: string; batchType: string; count: number; requestedMinor: string; openedByAdminId: string | null; createdAt: string }[];
-  held: { count: number; totalMinor: string } | null;
+  /** PC-56 FOLLOW-15 R-2: aggregates per tenant (0272's platform_payout_batch_summary) — counts, held money and age; never a payee. */
+  awaitingChecker: {
+    tenantId: string; pendingApproval: number; notYetSubmitted: number; approved: number; executing: number;
+    oldestPendingSeconds: number | null; held: { currencyCode: string; heldMinor: string }[];
+  }[];
+  held: { currencyCode: string; totalMinor: string }[];
 }
 
 // PC-56 FOLLOW-12: the machine's states (+ legacy `returned`), from the feature module — the old six missed pending_approval,
@@ -95,24 +99,25 @@ export default async function PayoutBatchesPage(
 
       {/* THE GATE'S OWN NUMBER. A gate that holds money silently is indistinguishable from a stalled queue — 0113's
           lesson, where the recon staleness alarm could never fire because its gauge was a hardcoded 0. */}
-      {meta?.held && meta.held.count > 0 ? (
+      {meta?.held?.length ? (
         <Callout tone="warning" live="polite">
-          {t.t('po.held', { count: String(meta.held.count), amount: formatMinor(meta.held.totalMinor) })}
+          {meta.held.map((h) => t.t('po.held', { amount: formatMinor(h.totalMinor, h.currencyCode) })).join(' ')}
         </Callout>
       ) : null}
 
-      {/* W066's alert strip, read across EVERY open batch rather than this page. */}
+      {/* W066's alert strip — PC-56 FOLLOW-15 R-2: one row per ORGANISATION, aggregates only (counts, held money, the oldest wait),
+          from 0272's definer. The platform counts; it never signs — the checker is a member of that organisation. "Not yet submitted"
+          is an open run batch nobody in the organisation has put up for approval yet. */}
       {meta?.awaitingChecker?.length ? (
         <section className="kv-panel is-warn" aria-labelledby="po-awaiting">
           <h2 id="po-awaiting" className="kv-panel__title">{t.t('po.awaiting.title')}</h2>
           <ul className="kv-stat-row">
             {meta.awaitingChecker.map((a) => (
-              <li key={a.id}>
-                <Link href={`/recon/payouts/${encodeURIComponent(a.id)}${tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : ''}`}>{a.id.slice(0, 8)}</Link>{' '}
-                {formatMinor(a.requestedMinor)} · {t.t('po.awaiting.count', { n: String(a.count) })}
-                {/* The maker is shown by id, not by name. admin-api has no `users` row to join to — the realm-identity
-                    finding for the fifth time — and inventing a display name would be inventing an identity. */}
-                {a.openedByAdminId ? ` · ${t.t('po.maker')} ${a.openedByAdminId.slice(0, 8)}` : ` · ${t.t('po.maker.unknown')}`}
+              <li key={a.tenantId}>
+                <Link href={`/recon/payouts?tenantId=${encodeURIComponent(a.tenantId)}&status=pending_approval`}>{t.t('po.awaiting.tenant', { id: a.tenantId.slice(0, 8) })}</Link>{' '}
+                {t.t('po.awaiting.pending', { n: String(a.pendingApproval) })} · {t.t('po.awaiting.notSubmitted', { n: String(a.notYetSubmitted) })}
+                {a.held.map((h) => ` · ${formatMinor(h.heldMinor, h.currencyCode)}`).join('')}
+                {a.oldestPendingSeconds !== null ? ` · ${t.t('po.awaiting.oldest', { hours: String(Math.floor(a.oldestPendingSeconds / 3600)) })}` : ''}
               </li>
             ))}
           </ul>

@@ -5,13 +5,15 @@
 // riding that plane, 0141 charge changes) and the first one where the thing being signed is a LIST rather
 // than an amount: the checker is approving 42 destinations, not one figure, so the pre-flight evidence is
 // stored WITH the decision and the items are frozen into the batch before anybody is asked to sign.
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { AuditWriter } from '../../../core/audit/audit.writer';
 import { UNIT_OF_WORK, UnitOfWork, type TxContext } from '../../../core/database/unit-of-work';
 import { uuidv7 } from '../../../core/database/uuid.util';
 import { DomainError } from '../../../shared/errors/app-error';
 import { PayoutBatchRepository, type PayoutBatchApprovalRow } from '../repositories/payout-batch.repository';
 import { OrgWalletReadModel } from '../read-models/org-wallet.read-model';
 import { kycVerdictFor } from '../domain/payout-kyc';
+import { isRunBatchType } from '../domain/payout-batch.state';
 import { mapProviderFailureCode } from '../domain/payout-failure-reason.map';
 import {
   DEFAULT_CHECKER_THRESHOLD_MINOR, DEFAULT_CUT_OFF_MINUTES, NOTE_FLOOR,
@@ -35,6 +37,9 @@ export class PayoutApprovalService {
     @Inject(UNIT_OF_WORK) private readonly uow: UnitOfWork,
     private readonly repo: PayoutBatchRepository,
     private readonly wallet: OrgWalletReadModel,
+    // PC-56 FOLLOW-15 R-1: the decision is audited in its own transaction (the run-batch submit is too). Optional only so the specs
+    // that build this service by hand keep their shape; the app's DI always supplies it (AuditWriter is a core provider).
+    @Optional() private readonly audit?: AuditWriter,
   ) {}
 
   /** THE THRESHOLD IN FORCE. An unreadable setting falls back to the domain's default, which is the
@@ -160,6 +165,11 @@ export class PayoutApprovalService {
           ? new PayoutBatchError(refusal, 'You prepared this batch — a different person must decide it', 403, { code: refusal, batchId })
           : new PayoutBatchError(refusal, refusal, 409, { batchId, noteFloor: NOTE_FLOOR });
       }
+      // PC-56 FOLLOW-15 R-1 · THE LENDER RULE, the checker's half: a loan-disbursement or co-op run batch is decided only by a live member of
+      // the organisation whose money it is (a token's permissions are not membership). 0272's trigger refuses the same write by name.
+      if (isRunBatchType(b.batchType) && !(await this.repo.isLiveMember(tx, tenantId, actorUserId))) {
+        throw new PayoutBatchError('RUN_BATCH_CHECKER_NOT_MEMBER', 'only a member of the organisation that owns this money can decide it', 403, { batchId });
+      }
 
       const ok = await this.repo.recordDecision(tx, tenantId, batchId, {
         status: input.decision, decidedBy: actorUserId,
@@ -167,6 +177,12 @@ export class PayoutApprovalService {
         preflight: pre,
       });
       if (!ok) throw new PayoutBatchError('PAYOUT_BATCH_NOT_PENDING', 'this batch was already decided', 409, { batchId });
+      await this.audit?.write(tx, {
+        tenantId, actorUserId, action: 'payout.batch_decided', entityType: 'payout_batch', entityId: batchId,
+        oldValue: { status: 'pending_approval', preparedBy: b.preparedBy },
+        newValue: { status: input.decision, decidedBy: actorUserId, batchType: b.batchType, itemsTotalMinor: b.itemsTotalMinor.toString(), preflightPassed: pre.passed },
+        reason: note.length >= NOTE_FLOOR ? note : null, ip: null,
+      });
 
       // A rejected run must not keep a farmer's money pinned to it: the claims go back to the free queue
       // so the next prepared batch can carry them.

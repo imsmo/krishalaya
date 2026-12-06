@@ -696,7 +696,7 @@ run('PC-56 HARDEN-2 · 0268 · the payout gate trusts no one, again (integration
   });
 
   // ── the grant table ───────────────────────────────────────────────────────────────────────────────────────────────────────────
-  describe('THE GRANT TABLE after 0268 (and 0270: kv_admin keeps the preflight record only)', () => {
+  describe('THE GRANT TABLE after 0268 (and 0270: kv_admin keeps the preflight record only; 0272: kv_app names a run batch\'s maker)', () => {
     it('payout_batches / subscriptions / sms_spend_daily / payouts: per role, per privilege, exactly these columns (and no table-wide write)', async () => {
       const cols = async (rel: string, role: string, priv: string) => (await admin.query(
         `SELECT COALESCE(string_agg(a.attname, ',' ORDER BY a.attname), '') c FROM pg_attribute a
@@ -705,7 +705,8 @@ run('PC-56 HARDEN-2 · 0268 · the payout gate trusts no one, again (integration
       const WANT: Record<string, Record<string, Record<string, string>>> = {
         payout_batches: {
           kv_app: { INSERT: 'batch_type,checker_threshold_minor,count,cut_off_at,execute_at,id,items_total_minor,prepared_at,prepared_by,status,tenant_id,total_minor',
-                    UPDATE: 'count,decided_at,decided_by,decision_note,items_total_minor,preflight,status,updated_at' },
+                    // PC-56 FOLLOW-15 (0272): + prepared_by, prepared_at — the run-batch submit names its maker once (the trigger refuses any other write)
+                    UPDATE: 'count,decided_at,decided_by,decision_note,items_total_minor,preflight,prepared_at,prepared_by,status,updated_at' },
           kv_relay: { INSERT: '', UPDATE: 'count,executed_at,status,total_minor,updated_at' },
           kv_admin: { INSERT: '', UPDATE: 'preflight,preflight_at,updated_at' },   // FOLLOW-13 (0270, F12-2): approve / return columns revoked
           kv_wallet: { INSERT: '', UPDATE: '' }, kv_readonly: { INSERT: '', UPDATE: '' },
