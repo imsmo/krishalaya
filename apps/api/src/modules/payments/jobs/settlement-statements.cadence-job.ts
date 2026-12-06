@@ -25,10 +25,15 @@
 //     flag, read without a tenant: only an untargeted 100 % rollout turns it on.
 //   • NEVER BOTH (FOLLOW-11) still holds with the flag ON: a tenant whose `settlement_cycles` is ON is skipped — per tenant, the cycle
 //     close and this nightly job are alternatives. Pre-check before ON: db/scripts/report-settlement-statements-nightly.js (read-only).
+//
+// PC-56 FOLLOW-14 F13-1 · THE SETTLEMENT DAY IS THE INDIA CALENDAR DAY (MONEY-ADJACENT, documents only; Law 9 by the lead). "Yesterday"
+//   is yesterday's IST day (`previousIstDayWindow`), and its edges are midnight IST in SQL (`AT TIME ZONE 'Asia/Kolkata'`, basis
+//   `ist_day`) — until FOLLOW-14 they were midnight in the DATABASE SESSION's TimeZone (FOLLOW-13 finding F13-1), so the same night
+//   meant a different day on a UTC server and an IST one. A line at 18:29Z belongs to that IST day; one at 18:30Z to the next.
 import { Injectable, Logger } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { ScheduledJob } from '../../../core/jobs/scheduled-job';
-import { previousUtcDayWindow } from '../../../core/jobs/date-window';
+import { previousIstDayWindow } from '../../../core/jobs/date-window';
 import { SettlementLineRepository } from '../repositories/settlement-line.repository';
 import { SettlementStatementService } from '../services/settlement-statement.service';
 import { SettlementStatementsJob } from './settlement-statements.job';
@@ -54,13 +59,13 @@ export class SettlementStatementsCadenceJob implements ScheduledJob {
     private readonly flags: FlagsService,
   ) {}
 
-  /** Generates yesterday's (UTC) settlement statements for every tenant/seller with un-statemented
+  /** Generates yesterday's (IST, FOLLOW-14) settlement statements for every tenant/seller with un-statemented
    *  lines. `pool` is the runner's shared kv_relay (BYPASSRLS) pool — the same role
    *  `SettlementStatementsJob`'s `systemPool` parameter expects, so this is unchanged from how
    *  apps/worker would have driven it, just triggered from apps/api's own timer instead.
    *  `tick` is the testable seam (the live spec passes a kv_relay pool and a chosen day). */
   async tick(pool: Pool, now: Date = new Date()): Promise<SettlementStatementsNightlyResult> {
-    const { from, to } = previousUtcDayWindow(now);
+    const { from, to } = previousIstDayWindow(now);
     if (!(await this.flags.isEnabled(SETTLEMENT_STATEMENTS_NIGHTLY_FLAG))) return { switchedOff: true, from, to, generated: 0, skipped: 0, failed: 0 };
     const job = new SettlementStatementsJob(pool, this.lines, this.statements,
       (tenantId) => this.flags.isEnabled(SETTLEMENT_CYCLES_FLAG, { tenantId }));

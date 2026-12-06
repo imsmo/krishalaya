@@ -66,7 +66,7 @@ describe('PC-56 FOLLOW-13 · (2) T-1 · the nightly statement clock: dark and ho
       key === 'settlement_statements_nightly' || (key === 'settlement_cycles' && ctx?.tenantId === 'tOn')) };
     const r = await new SettlementStatementsCadenceJob(1, lines as never, statements as never, flags as never).tick(p as never, new Date('2026-07-10T03:00:00Z'));
     expect(r).toEqual({ switchedOff: false, from: '2026-07-09', to: '2026-07-10', generated: 1, skipped: 1, failed: 0 });
-    expect(statements.generate.mock.calls).toEqual([['tOff', 's2', '2026-07-09', '2026-07-10', 'system', null]]);
+    expect(statements.generate.mock.calls).toEqual([['tOff', 's2', '2026-07-09', '2026-07-10', 'system', null, 'ist_day']]);
     expect(SYSTEM_ACTOR).toBe('system');
   });
 
@@ -137,6 +137,8 @@ describe('PC-56 FOLLOW-13 · (4) T-3 · every code the three dark clocks emit re
     { job: 'equipment-booking-confirm-timeout (FOLLOW-10b)', outboxType: 'equipment.booking_cancelled' },
     { job: 'membership-lapse (FOLLOW-11)', outboxType: 'memberships.past_due' },
     { job: 'membership-lapse (FOLLOW-11)', outboxType: 'memberships.expired' },
+    // PC-56 FOLLOW-14 F13-3: the plan_downgrade_apply worker clock's notice (FOLLOW-13 finding F13-3) is held to the same rule
+    { job: 'pending-plan-change (FOLLOW-10b, worker)', outboxType: 'tenancy.plan_change_applied' },
   ];
   const backfill = SEED_NOTICES.indexOf('-- NOTE (TENANT-6d-1): the block above sits BEFORE this backfill on purpose.');
   /** `code/channel/lang` for every active platform template row in seed core/0007 ABOVE its version backfill. */
@@ -172,22 +174,24 @@ describe('PC-56 FOLLOW-13 · (4) T-3 · every code the three dark clocks emit re
     b.cancel('confirm_timeout');
     const ev = b.pullEvents()[0];
     expect(ev.type).toBe('equipment.booking_cancelled');
-    expect(ev.payload).toEqual({ bookingId: 'bk1', from: 'quoted', to: 'cancelled', reason: 'confirm_timeout', bookingNo: 'EQ-0713-02', renterUserId: 'renter', ownerUserId: 'owner' });
+    // FOLLOW-14 F13-4 adds who cancelled (the timeout: the system, nobody's own act)
+    expect(ev.payload).toEqual({ bookingId: 'bk1', from: 'quoted', to: 'cancelled', reason: 'confirm_timeout', bookingNo: 'EQ-0713-02', renterUserId: 'renter', ownerUserId: 'owner',
+      cancelledByRole: 'system', cancelledByUserId: null });
 
     // catalogue: the reminder names the store owner and carries batchNo + expiresOn (DD/MM/YYYY)
     const writes: Array<{ eventType: string; payload: Record<string, unknown> }> = [];
     const batch = ProductBatch.rehydrate({ id: 'pb1', tenantId: 't', productId: 'p1', sellerUserId: 'owner1', batchNo: 'BT-7', mfgDate: null, expiryDate: '2026-12-20',
       mrpMinor: null, currencyCode: 'INR', qtyReceived: 5, qtyRemaining: 5, unitCode: 'kg', isRecalled: false, recallReason: null });
-    const repo = { getInTx: jest.fn(async () => batch) };
+    const repo = { getInTx: jest.fn(async () => batch), recordReminder: jest.fn(async () => true) };
     const svc = new ProductBatchService({ run: async (_t: string, fn: (tx: unknown) => unknown) => fn({}) } as never,
       { write: async (_tx: unknown, e: { eventType: string; payload: Record<string, unknown> }) => { writes.push(e); } } as never,
       null as never, null as never, null as never, repo as never, null as never);
-    await svc.flagExpiring('t', 'pb1', 'p1', '2026-12-20');
+    await svc.flagExpiring('t', 'pb1', 'p1', '2026-12-20', 7);
     expect(writes).toEqual([{ tenantId: 't', aggregateType: 'product_batch', aggregateId: 'pb1', eventType: 'catalogue.batch_expiring',
-      payload: { v: 1, batchId: 'pb1', productId: 'p1', expiryDate: '2026-12-20', sellerUserId: 'owner1', batchNo: 'BT-7', expiresOn: '20/12/2026' } }]);
+      payload: { v: 1, batchId: 'pb1', productId: 'p1', expiryDate: '2026-12-20', sellerUserId: 'owner1', batchNo: 'BT-7', expiresOn: '20/12/2026', daysBefore: 7 } }]);
     // a batch deleted since the claim writes nothing
     repo.getInTx.mockResolvedValueOnce(null as never);
-    await svc.flagExpiring('t', 'pb1', 'p1', '2026-12-20');
+    await svc.flagExpiring('t', 'pb1', 'p1', '2026-12-20', 7);
     expect(writes).toHaveLength(1);
 
     // the map's recipient keys are exactly those payload keys

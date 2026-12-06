@@ -192,7 +192,10 @@ export class SettlementCycleRepository {
 
   /* ---------------- W147's per-seller table, W148's list ---------------- */
 
-  /** Sellers with UN-statemented lines inside the cycle's days: the rows W147 shows, and the count the
+  /** PC-56 FOLLOW-14 F13-1: a cycle's days are INDIA calendar days — both reads below take midnight IST in SQL (`AT TIME ZONE
+   *  'Asia/Kolkata'`), never the session TimeZone (they used `$2::timestamptz` on a bare date), and generatePass generates with basis
+   *  `ist_day` over the same days, so the count the close freezes and the lines a statement links are the same lines.
+   *  Sellers with UN-statemented lines inside the cycle's days: the rows W147 shows, and the count the
    *  close freezes as `sellers_expected`. gross − commission − tax is carried per seller so the console can
    *  CHECK the arithmetic rather than trusting it.
    *  FOLLOW-11 R-3: through the tenancy context (FOLLOW-4 T-1 had STOPPED it on the raw pool — it is the second gate of
@@ -209,7 +212,7 @@ export class SettlementCycleRepository {
          FROM settlement_lines l
          LEFT JOIN users u ON u.id = l.seller_user_id
         WHERE l.tenant_id = $1 AND l.statement_id IS NULL
-              AND l.created_at >= $2::timestamptz AND l.created_at < ($3::date + 1)::timestamptz
+              AND l.created_at >= ($2::date::timestamp AT TIME ZONE 'Asia/Kolkata') AND l.created_at < (($3::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')
         GROUP BY l.seller_user_id, u.full_name
         ORDER BY SUM(l.gross_minor) DESC, l.seller_user_id
         LIMIT ${Math.min(Math.max(limit, 1), 500)}`,
@@ -225,7 +228,7 @@ export class SettlementCycleRepository {
       `SELECT count(DISTINCT seller_user_id)::text n, COALESCE(SUM(gross_minor),0)::text g
          FROM settlement_lines
         WHERE tenant_id=$1 AND statement_id IS NULL
-              AND created_at >= $2::timestamptz AND created_at < ($3::date + 1)::timestamptz`,
+              AND created_at >= ($2::date::timestamp AT TIME ZONE 'Asia/Kolkata') AND created_at < (($3::date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata')`,
       [tenantId, period.startIso, period.endIso]);
     return { sellers: Number(r.rows[0]?.n ?? 0), grossMinor: BigInt(r.rows[0]?.g ?? '0') };
   }

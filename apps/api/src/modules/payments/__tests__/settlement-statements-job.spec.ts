@@ -31,7 +31,7 @@ describe('SettlementStatementsJob.run', () => {
 
     expect(result).toEqual({ generated: 3, skipped: 0, failed: 0 });
     expect(statements.generate).toHaveBeenCalledTimes(3);
-    expect(statements.generate).toHaveBeenNthCalledWith(1, 't1', 's1', '2026-07-09', '2026-07-10', 'system', null);
+    expect(statements.generate).toHaveBeenNthCalledWith(1, 't1', 's1', '2026-07-09', '2026-07-10', 'system', null, 'ist_day');   // FOLLOW-14 F13-1: India calendar days
     expect(client.query).toHaveBeenCalledWith('BEGIN');
     expect(client.query).toHaveBeenCalledWith('COMMIT');
     expect(client.release).toHaveBeenCalledTimes(1);

@@ -24,6 +24,16 @@
 // which is strictly quieter than the hourly refusal it replaces. HOW a downgrade applies is unchanged — that is the founder's call.
 // Before switching it ON: run `node db/scripts/report-pending-plan-changes.js` (read-only) and review the backlog it lists; credits for
 // past over-charges are a separate founder decision (docs/production-backlog/LAUNCH-FLAGS.md).
+//
+// PC-56 FOLLOW-14 F13-3 · THE NOTICE REACHES THE TENANT'S OWNERS. `tenancy.plan_change_applied` named no person, so it reached nobody.
+// Additively, inside the same transaction as the move, the payload now carries:
+//   • `recipientUserIds` — the tenant's owners: its active, unsuspended `tenant_admin` holders (the setting-governance definition, 0192),
+//     read on this kv_relay client through the SELECT it already holds on user_tenant_roles / roles / tenant_member_suspensions (0149);
+//   • `fromPlanName`, `toPlanName` — plans.default_name for the plan left and the plan taken (0271 grants kv_relay SELECT on exactly
+//     plans (id, default_name): the worker holds no other role, so the names could not be read without it; never a price column);
+//   • `fromPlanId`, `effectiveOn` (DD/MM/YYYY, the copy's date).
+// The notification map routes it to `tenant.plan_change_applied` (catalogue 0271, push + in-app × en / hi / gu in seed core/0007). The
+// copy names the old plan, the new plan and the date; it never shows a price. Still dark: nothing runs while the flag is OFF.
 import { Job, JobCtx } from './index';
 
 /** Subscriptions per tick. Bounded so a backlog cannot hold the leader lock. */
@@ -66,8 +76,8 @@ async function applyDue({ client, metrics }: JobCtx): Promise<PendingPlanChangeR
 
   // The partial index 0126 created is exactly this predicate, so the scan costs nothing on the 99.9% of subscriptions
   // with nothing scheduled.
-  const due = await client.query<{ id: string; tenant_id: string; pending_plan_id: string; price: string; eff: string }>(
-    `SELECT id, tenant_id, pending_plan_id, pending_price_minor::text AS price,
+  const due = await client.query<{ id: string; tenant_id: string; plan_id: string; pending_plan_id: string; price: string; eff: string }>(
+    `SELECT id, tenant_id, plan_id, pending_plan_id, pending_price_minor::text AS price,
             pending_effective_date::text AS eff
        FROM subscriptions
       WHERE pending_plan_id IS NOT NULL
@@ -119,7 +129,15 @@ async function applyDue({ client, metrics }: JobCtx): Promise<PendingPlanChangeR
 
       // **THE TENANT IS TOLD.** A plan whose capabilities change overnight is how an FPO discovers on Monday morning that
       // auctions are gone. The event is the notification plane's input; this job sends nothing itself and claims nothing
-      // about delivery.
+      // about delivery. FOLLOW-14 F13-3: it names its readers (the tenant's owners) and both plans, additively.
+      const owners = await client.query<{ user_id: string }>(
+        `SELECT DISTINCT utr.user_id::text AS user_id FROM user_tenant_roles utr JOIN roles ro ON ro.id = utr.role_id
+          WHERE utr.tenant_id = $1 AND ro.code = 'tenant_admin' AND utr.is_active AND utr.deleted_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM tenant_member_suspensions s WHERE s.tenant_id = utr.tenant_id AND s.user_id = utr.user_id AND s.lifted_at IS NULL AND s.deleted_at IS NULL)
+          ORDER BY 1`, [d.tenant_id]);
+      const names = await client.query<{ id: string; default_name: string }>(
+        `SELECT id::text AS id, default_name FROM plans WHERE id = ANY($1::uuid[])`, [[d.plan_id, d.pending_plan_id]]);
+      const nameOf = (id: string) => names.rows.find((p) => p.id === id)?.default_name ?? null;
       await client.query(
         `INSERT INTO outbox_events (tenant_id, aggregate_type, aggregate_id, event_type, payload)
          VALUES ($1,'subscription',$2,'tenancy.plan_change_applied',$3::jsonb)`,
@@ -127,6 +145,9 @@ async function applyDue({ client, metrics }: JobCtx): Promise<PendingPlanChangeR
           v: 1, subscriptionId: d.id, tenantId: d.tenant_id, planId: d.pending_plan_id,
           priceMinor: d.price, effectiveDate: d.eff,
           dedupeKey: `plan_change_applied:${d.id}:${d.eff}`,
+          fromPlanId: d.plan_id, fromPlanName: nameOf(d.plan_id), toPlanName: nameOf(d.pending_plan_id),
+          effectiveOn: d.eff.split('-').reverse().join('/'),
+          recipientUserIds: owners.rows.map((o) => o.user_id),
         })]);
 
       await client.query('COMMIT');

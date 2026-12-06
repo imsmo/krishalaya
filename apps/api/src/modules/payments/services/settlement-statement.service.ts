@@ -9,7 +9,7 @@ import { UNIT_OF_WORK, UnitOfWork } from '../../../core/database/unit-of-work';
 import { METRICS, Metrics, timed } from '../../../core/observability/metrics';
 import { AuditWriter } from '../../../core/audit/audit.writer';
 import { uuidv7 } from '../../../core/database/uuid.util';
-import { SettlementLineRepository } from '../repositories/settlement-line.repository';
+import { SettlementLineRepository, SettlementWindowBasis } from '../repositories/settlement-line.repository';
 import { SettlementStatementRepository, SettlementStatementRow } from '../repositories/settlement-statement.repository';
 import { NoSettlementLinesError, StatementNotFoundError } from '../domain/billing.errors';
 import { DocumentPdfService } from './document-pdf.service';
@@ -29,20 +29,22 @@ export class SettlementStatementService {
 
   /** Generate (or return the existing) statement for a seller + [from, to) cycle. Finance action.
    *  After the statement commits, attach a PDF (flag-gated, best-effort — a PDF failure never fails
-   *  statement generation; it can be regenerated). */
-  async generate(tenantId: string, sellerUserId: string, from: string, to: string, actorUserId: string, ip: string | null): Promise<SettlementStatementRow> {
+   *  statement generation; it can be regenerated).
+   *  PC-56 FOLLOW-14 F13-1: `basis` says how [from, to) is read (SettlementWindowBasis). The nightly clock and the settlement cycles pass
+   *  `ist_day` (India calendar days, stated in SQL); the on-demand endpoint keeps the default `instant`, unchanged. */
+  async generate(tenantId: string, sellerUserId: string, from: string, to: string, actorUserId: string, ip: string | null, basis: SettlementWindowBasis = 'instant'): Promise<SettlementStatementRow> {
     const row = await timed(this.metrics, 'payments.generate_statement', { tenant: tenantId }, async () =>
       this.uow.run(tenantId, async (tx) => {
         const existing = await this.statements.findForPeriod(tx, tenantId, sellerUserId, from, to);
         if (existing) return existing;                          // idempotent
 
-        const agg = await this.lines.aggregateOpenForUpdate(tx, tenantId, sellerUserId, from, to);
+        const agg = await this.lines.aggregateOpenForUpdate(tx, tenantId, sellerUserId, from, to, basis);
         if (agg.lineCount === 0) throw new NoSettlementLinesError({ sellerUserId, from, to });
 
         const id = uuidv7();
         const statementNo = await this.statements.nextNumber(tx, tenantId, from.slice(0, 7));   // 'YYYY-MM'
         await this.statements.insert(tx, { id, tenantId, sellerUserId, statementNo, from, to, grossMinor: agg.grossMinor, commissionMinor: agg.commissionMinor, taxMinor: agg.taxMinor, netMinor: agg.netMinor });
-        await this.lines.linkToStatement(tx, tenantId, sellerUserId, from, to, id);
+        await this.lines.linkToStatement(tx, tenantId, sellerUserId, from, to, id, basis);
         await this.audit.write(tx, { tenantId, actorUserId, action: 'settlement.statement_generated', entityType: 'settlement_statement', entityId: id, newValue: { sellerUserId, statementNo, netMinor: agg.netMinor.toString(), lines: agg.lineCount }, ip });
         return { id, statementNo, sellerUserId, periodStart: from, periodEnd: to, grossMinor: agg.grossMinor.toString(), commissionMinor: agg.commissionMinor.toString(), taxMinor: agg.taxMinor.toString(), netMinor: agg.netMinor.toString(), pdfMediaId: null, createdAt: new Date() };
       }, { userId: actorUserId }));

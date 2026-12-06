@@ -208,7 +208,7 @@ module.exports = {
   },
   "apps/api/src/modules/catalogue/repositories/product-batch.repository.ts#ProductBatchRepository.findExpiringSoon(tx)": {
     statements: [
-      "`SELECT id, tenant_id, product_id, expiry_date FROM product_batches WHERE deleted_at IS NULL AND is_recalled = false AND qty_remaining > 0 AND expiry_date IS NOT NULL AND expiry_date <= ($1::date + ($2 || ' days')::interval) ORDER BY expiry_date ASC LIMIT $3`",
+      "`SELECT id, tenant_id, product_id, expiry_date FROM product_batches WHERE deleted_at IS NULL AND is_recalled = false AND qty_remaining > 0 AND expiry_date = ANY($1::date[]) ORDER BY expiry_date ASC, id ASC LIMIT $2`",
     ],
     calls: [],
   },
@@ -523,7 +523,7 @@ module.exports = {
   },
   "apps/api/src/modules/payments/repositories/settlement-line.repository.ts#SettlementLineRepository.findSellersWithOpenLines(tx)": {
     statements: [
-      "`SELECT DISTINCT tenant_id, seller_user_id FROM settlement_lines WHERE statement_id IS NULL AND created_at >= $1::timestamptz AND created_at < $2::timestamptz ORDER BY tenant_id, seller_user_id LIMIT $3`",
+      "`SELECT DISTINCT tenant_id, seller_user_id FROM settlement_lines WHERE statement_id IS NULL AND created_at >= ($1::date::timestamp AT TIME ZONE 'Asia/Kolkata') AND created_at < ($2::date::timestamp AT TIME ZONE 'Asia/Kolkata') ORDER BY tenant_id, seller_user_id LIMIT $3`",
     ],
     calls: [],
   },

@@ -5,7 +5,8 @@
 // (0267), and grants kv_relay SELECT on exactly the columns each claim reads. This spec ticks each clock on a pool that LOGS IN AS
 // kv_relay (production's role for the ScheduledJobsRunner) over the database the harness builds from the real chain:
 //   (1) the flags as seeded (OFF): the tick never connects to the kv_relay pool — no query at all — and nothing changes;
-//   (2) batch_expiry_alerts ON (this test database only, switched back OFF after): ONE `catalogue.batch_expiring` reminder per due batch,
+//   (2) batch_expiry_alerts ON (this test database only, switched back OFF after): ONE `catalogue.batch_expiring` reminder per due batch
+//       (FOLLOW-14: due = on a 7 / 1 / 0-day milestone),
 //       through the outbox (Law 4), and none for a batch that is not due (far expiry, recalled, sold out, deleted);
 //   (3) equipment_booking_timeout ON (likewise): a hire still `requested` | `quoted` past its time is cancelled (`confirm_timeout`,
 //       through the state machine, Law 5) with its `equipment.booking_cancelled` event; a future, a confirmed (escrow held) and an
@@ -31,6 +32,7 @@ import { ProductBatchRepository } from '../modules/catalogue/repositories/produc
 import { ProductRepository } from '../modules/catalogue/repositories/product.repository';
 import { ProductBatchService } from '../modules/catalogue/services/product-batch.service';
 import { BatchExpiryAlertsClock, BATCH_EXPIRY_ALERTS_FLAG } from '../modules/catalogue/jobs/batch-expiry-alerts.job';
+import { istCalendarDay } from '../core/jobs/date-window';
 import { EquipmentAssetRepository } from '../modules/equipment/repositories/equipment-asset.repository';
 import { EquipmentRateRepository } from '../modules/equipment/repositories/equipment-rate.repository';
 import { EquipmentBookingRepository } from '../modules/equipment/repositories/equipment-booking.repository';
@@ -97,11 +99,15 @@ run('PC-56 FOLLOW-10b · two idle jobs, built and dark: OFF runs no query; ON do
     const batch = async (name: string, expiryOffsetDays: number, extra: { qty?: number; recalled?: boolean; deleted?: boolean } = {}) => {
       B[name] = (await admin.query(
         `INSERT INTO product_batches (tenant_id, product_id, seller_user_id, batch_no, expiry_date, qty_received, qty_remaining, unit_code, is_recalled, deleted_at)
-         VALUES ($1, $2, $3, $4, current_date + $5::int, 10, $6, 'kg', $7, CASE WHEN $8 THEN now() END) RETURNING id`,
-        [tenant, product, owner, `F10B-${name}-${randomUUID().slice(0, 6)}`, expiryOffsetDays, extra.qty ?? 5, extra.recalled ?? false, extra.deleted ?? false])).rows[0].id;
+         VALUES ($1, $2, $3, $4, $9::date + $5::int, 10, $6, 'kg', $7, CASE WHEN $8 THEN now() END) RETURNING id`,
+        [tenant, product, owner, `F10B-${name}-${randomUUID().slice(0, 6)}`, expiryOffsetDays, extra.qty ?? 5, extra.recalled ?? false, extra.deleted ?? false,
+          istCalendarDay(now)])).rows[0].id;
     };
-    await batch('soon', 10); await batch('expired', -3); await batch('far', 400);
-    await batch('recalled', 5, { recalled: true }); await batch('soldOut', 5, { qty: 0 }); await batch('deleted', 5, { deleted: true });
+    // PC-56 FOLLOW-14 F13-5: reminders are MILESTONES (7 / 1 / 0 days before expiry, IST days), so the due batch sits on the 7-day
+    // milestone (it was 10 days out under the old 30-day drip), and so do the recalled / sold-out / deleted ones — each is still refused
+    // by its own filter, not merely by being off a milestone. An already-expired batch is no longer reminded (it was, daily).
+    await batch('soon', 7); await batch('expired', -3); await batch('far', 400);
+    await batch('recalled', 7, { recalled: true }); await batch('soldOut', 7, { qty: 0 }); await batch('deleted', 7, { deleted: true });
 
     const asset = (await admin.query(`INSERT INTO equipment_assets (tenant_id, owner_user_id, category_id, reg_no) VALUES ($1, $2, $3, 'GJ01F10B') RETURNING id`, [tenant, owner, category])).rows[0].id;
     const booking = async (name: string, status: string, hoursFromNow: number, advance = 0) => {
@@ -147,9 +153,9 @@ run('PC-56 FOLLOW-10b · two idle jobs, built and dark: OFF runs no query; ON do
       const r = await batchClock.tick(countingRelay(), now);
       expect(r.switchedOff).toBe(false);
       expect(r.failed).toBe(0);
-      expect(await events(Object.values(B), 'catalogue.batch_expiring')).toEqual({ [B.soon]: 1, [B.expired]: 1 });
+      expect(await events(Object.values(B), 'catalogue.batch_expiring')).toEqual({ [B.soon]: 1 });   // FOLLOW-14: the expired one is past its milestones
       const ev = (await admin.query(`SELECT tenant_id::text AS t, aggregate_type AS a, payload FROM outbox_events WHERE aggregate_id = $1 AND event_type = 'catalogue.batch_expiring'`, [B.soon])).rows[0];
-      expect(ev).toMatchObject({ t: tenant, a: 'product_batch', payload: { v: 1, batchId: B.soon } });
+      expect(ev).toMatchObject({ t: tenant, a: 'product_batch', payload: { v: 1, batchId: B.soon, daysBefore: 7 } });
       // the job changes no batch
       expect((await admin.query(`SELECT count(*)::int AS n FROM product_batches WHERE id = ANY($1::uuid[]) AND updated_at > created_at`, [Object.values(B)])).rows[0].n).toBe(0);
     } finally { await setFlag(BATCH_EXPIRY_ALERTS_FLAG, false); }

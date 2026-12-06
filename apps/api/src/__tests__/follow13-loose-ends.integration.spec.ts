@@ -190,14 +190,15 @@ run('PC-56 FOLLOW-13 · loose ends, dark: OFF does nothing; ON is honest (integr
 
   describe('T-3 · the three dark clocks\' notices are servable in en / hi / gu', () => {
     it('catalogue.batch_expiring, equipment.booking_cancelled, membership.past_due, membership.lapsed: push + in-app × en / hi / gu, each with an approved serving version', async () => {
-      const codes = ['catalogue.batch_expiring', 'equipment.booking_cancelled', 'membership.lapsed', 'membership.past_due'];
+      // PC-56 FOLLOW-14 F13-3: + the plan_downgrade_apply worker clock's notice
+      const codes = ['catalogue.batch_expiring', 'equipment.booking_cancelled', 'membership.lapsed', 'membership.past_due', 'tenant.plan_change_applied'];
       const rows = (await admin.query(
         `SELECT t.event_code, t.channel, t.language_code FROM notification_templates t
            JOIN notification_template_versions v ON v.id = t.serving_version_id AND v.lifecycle = 'approved'
           WHERE t.event_code = ANY($1::text[]) AND t.tenant_id IS NULL AND t.is_active AND t.deleted_at IS NULL
           ORDER BY 1, 2, 3`, [codes])).rows.map((r: { event_code: string; channel: string; language_code: string }) => `${r.event_code}/${r.channel}/${r.language_code}`);
       expect(rows).toEqual(codes.flatMap((c) => ['inapp', 'push'].flatMap((ch) => ['en', 'gu', 'hi'].map((l) => `${c}/${ch}/${l}`))));
-      expect((await admin.query(`SELECT count(*)::int AS n FROM notification_events WHERE code = ANY($1::text[])`, [codes])).rows[0].n).toBe(4);
+      expect((await admin.query(`SELECT count(*)::int AS n FROM notification_events WHERE code = ANY($1::text[])`, [codes])).rows[0].n).toBe(5);
       // every variable the copy uses is declared (the authoring gate's list)
       const vars = (await admin.query(`SELECT event_code || '.' || name AS v FROM notification_event_variables WHERE event_code = ANY($1::text[]) ORDER BY 1`,
         [codes.slice(0, 2)])).rows.map((r: { v: string }) => r.v);

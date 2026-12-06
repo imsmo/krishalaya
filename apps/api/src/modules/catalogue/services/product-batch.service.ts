@@ -61,15 +61,20 @@ export class ProductBatchService {
    *  PC-56 FOLLOW-13 T-3: the reminder now NAMES ITS READER — `sellerUserId` (the batch's store owner, the notification map's recipient
    *  key) — and carries the copy's variables `batchNo` and `expiresOn` (DD/MM/YYYY). Without a recipient the event reached nobody
    *  (FOLLOW-10b note 1). A batch with no store owner recorded still writes the event and notifies nobody (fail-closed: never invent a
-   *  recipient). A batch deleted since the claim writes nothing. Still dark: only the `batch_expiry_alerts` clock calls this. */
-  async flagExpiring(tenantId: string, batchId: string, productId: string, expiryDate: string): Promise<void> {
-    await this.uow.run(tenantId, async (tx) => {
+   *  recipient). A batch deleted since the claim writes nothing. Still dark: only the `batch_expiry_alerts` clock calls this.
+   *  PC-56 FOLLOW-14 F13-5: ONE reminder per (batch, milestone), ever. `daysBefore` is the milestone (7 / 1 / 0); the pair is recorded in
+   *  `batch_expiry_reminders` in this same transaction, and when it was already there nothing is written — a re-run the same day is a
+   *  no-op. The payload carries `daysBefore`, additively. Returns whether a reminder was written. */
+  async flagExpiring(tenantId: string, batchId: string, productId: string, expiryDate: string, daysBefore: number): Promise<boolean> {
+    return this.uow.run(tenantId, async (tx) => {
       const batch = await this.repo.getInTx(tx, tenantId, batchId);
-      if (!batch) return;
+      if (!batch) return false;
+      if (!(await this.repo.recordReminder(tx, tenantId, batchId, daysBefore, expiryDate))) return false;   // this milestone was already sent
       const { sellerUserId, batchNo } = batch.toProps();
       const expiresOn = expiryDate.split('-').reverse().join('/');
       await this.outbox.write(tx, { tenantId, aggregateType: 'product_batch', aggregateId: batchId, eventType: 'catalogue.batch_expiring',
-        payload: { v: 1, batchId, productId, expiryDate, sellerUserId, batchNo, expiresOn } });
+        payload: { v: 1, batchId, productId, expiryDate, sellerUserId, batchNo, expiresOn, daysBefore } });
+      return true;
     }, { userId: 'system' });
   }
 

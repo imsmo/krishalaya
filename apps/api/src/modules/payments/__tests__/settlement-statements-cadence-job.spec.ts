@@ -11,7 +11,7 @@ describe('SettlementStatementsCadenceJob', () => {
     expect(job.intervalMs).toBe(86_400_000);
   });
 
-  it('runs the underlying job for "yesterday" (UTC) and never throws even if generation reports failures', async () => {
+  it('runs the underlying job for "yesterday" (the IST day, FOLLOW-14) and never throws even if generation reports failures', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-07-10T03:00:00Z'));
     const lines: any = {
       findSellersWithOpenLines: jest.fn().mockResolvedValue([{ tenantId: 't1', sellerUserId: 's1' }]),
@@ -32,7 +32,7 @@ describe('SettlementStatementsCadenceJob', () => {
     expect(lines.findSellersWithOpenLines).toHaveBeenCalledWith(expect.anything(), '2026-07-09', '2026-07-10', expect.any(Number));
     // PC-56 FOLLOW-13 T-1: the actor is 'system' — the one name AuditWriter records as a system act (actor NULL). This line used to
     // pin 'system-scheduled-job', the value that made every audit INSERT fail and every statement roll back (FOLLOW-11 Finding 1).
-    expect(statements.generate).toHaveBeenCalledWith('t1', 's1', '2026-07-09', '2026-07-10', 'system', null);
+    expect(statements.generate).toHaveBeenCalledWith('t1', 's1', '2026-07-09', '2026-07-10', 'system', null, 'ist_day');   // FOLLOW-14 F13-1: India calendar days
     expect(flags.isEnabled).toHaveBeenCalledWith('settlement_statements_nightly');
     expect(flags.isEnabled).toHaveBeenCalledWith('settlement_cycles', { tenantId: 't1' });
 

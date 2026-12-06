@@ -22,6 +22,11 @@ export interface EquipmentBookingProps {
   usageConfirmedBy?: string | null; usageConfirmedAt?: Date | null;
 }
 
+/** PC-56 FOLLOW-14 F13-4: who cancelled a booking — carried on `equipment.booking_cancelled` so the actor is never notified. */
+export type BookingCancellerRole = 'renter' | 'owner' | 'admin' | 'system';
+export interface BookingCanceller { role: BookingCancellerRole; userId: string | null }
+export const SYSTEM_CANCELLER: BookingCanceller = Object.freeze({ role: 'system', userId: null }) as BookingCanceller;
+
 export class EquipmentBooking {
   private readonly events: DomainEvent[] = [];
   private constructor(private props: EquipmentBookingProps) {}
@@ -110,9 +115,19 @@ export class EquipmentBooking {
   }
   // PC-56 FOLLOW-13 T-3: the cancellation names its readers — the renter and the machine's owner (the notification map's recipient keys)
   // — and the booking number the copy prints. Additive: `bookingId`, `from`, `to` and `reason` are unchanged.
-  cancel(reason?: string): void {
+  // PC-56 FOLLOW-14 F13-4: A PERSON IS NEVER NOTIFIED OF THEIR OWN ACTION. The cancel says WHO cancelled — `cancelledByRole` (renter |
+  // owner | admin | system) and `cancelledByUserId` (null for the system) — additively; the notification map excludes that user
+  // (`excludeKey`), so the renter's own cancel tells only the owner, the owner's only the renter, and an administrator's or the
+  // confirm-timeout clock's tells both. With no actor given it is the system (the timeout path).
+  cancel(reason?: string, by: BookingCanceller = SYSTEM_CANCELLER): void {
     this.transition('cancelled', EquipmentEventType.BookingCancelled,
-      { ...(reason ? { reason } : {}), bookingNo: this.props.bookingNo, renterUserId: this.props.renterUserId, ownerUserId: this.props.ownerUserId });
+      { ...(reason ? { reason } : {}), bookingNo: this.props.bookingNo, renterUserId: this.props.renterUserId, ownerUserId: this.props.ownerUserId,
+        cancelledByRole: by.role, cancelledByUserId: by.userId });
+  }
+  /** Who is cancelling, as the cancel event names them (FOLLOW-14 F13-4): the renter, the machine's owner, or else an administrator. */
+  cancellerFor(userId: string): BookingCanceller {
+    const role: BookingCancellerRole = userId === this.props.renterUserId ? 'renter' : userId === this.props.ownerUserId ? 'owner' : 'admin';
+    return { role, userId };
   }
 
   toJSON() { const v = this.props; return { id: v.id, bookingNo: v.bookingNo, renterUserId: v.renterUserId, assetId: v.assetId, ownerUserId: v.ownerUserId,

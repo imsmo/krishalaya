@@ -8,7 +8,7 @@
 //   (2) EACH api JOB READS ITS FLAG FIRST: while OFF it never touches the kv_relay pool (no connection, so no query at all); while ON it
 //       claims through the repository exactly once. The worker job's equivalent is pinned by its own kv_relay spec.
 //   (3) THE TWO CLOCKS ARE REGISTERED in SCHEDULED_JOB_REGISTRY (the real AppModule, constructed, not dialled) at the cadence table's
-//       intervals — `batch-expiry-alerts` daily, `equipment-booking-confirm-timeout` every 15 min.
+//       intervals — `batch-expiry-alerts` every 6 h (FOLLOW-14; daily before), `equipment-booking-confirm-timeout` every 15 min.
 import 'reflect-metadata';
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -66,12 +66,15 @@ describe('PC-56 FOLLOW-10b · (2) each api job reads its flag first — OFF neve
   });
   it('batch-expiry: ON → one claim through the repository, one reminder per due batch', async () => {
     const p = pool(); const flags = flagsAt(true);
-    const due = [{ id: 'b1', tenantId: 't1', productId: 'p1', expiryDate: '2026-12-20' }, { id: 'b2', tenantId: 't2', productId: 'p2', expiryDate: '2026-12-01' }];
-    const repo = { findExpiringSoon: jest.fn(async () => due) }; const batches = { flagExpiring: jest.fn(async () => undefined) };
-    const r = await new BatchExpiryAlertsJob(p.pool as never, repo as never, batches as never, flags as never).run();
+    // FOLLOW-14 F13-5: the claim asks for the milestone days (today + 7 / 1 / 0 in India); each reminder names its milestone
+    const now = new Date('2026-12-13T04:00:00Z');   // 09:30 IST on 13/12
+    const due = [{ id: 'b1', tenantId: 't1', productId: 'p1', expiryDate: '2026-12-20' }, { id: 'b2', tenantId: 't2', productId: 'p2', expiryDate: '2026-12-13' }];
+    const repo = { findExpiringSoon: jest.fn(async () => due) }; const batches = { flagExpiring: jest.fn(async () => true) };
+    const r = await new BatchExpiryAlertsJob(p.pool as never, repo as never, batches as never, flags as never).run(undefined, now);
     expect(r).toEqual({ switchedOff: false, alerted: 2, failed: 0 });
     expect(p.calls).toEqual(['BEGIN', 'COMMIT']);
-    expect(batches.flagExpiring.mock.calls).toEqual([['t1', 'b1', 'p1', '2026-12-20'], ['t2', 'b2', 'p2', '2026-12-01']]);
+    expect(repo.findExpiringSoon.mock.calls).toEqual([[expect.anything(), ['2026-12-20', '2026-12-14', '2026-12-13'], 500]]);
+    expect(batches.flagExpiring.mock.calls).toEqual([['t1', 'b1', 'p1', '2026-12-20', 7], ['t2', 'b2', 'p2', '2026-12-13', 0]]);
   });
   it('confirm-timeout: OFF → switched off, no connection, no claim, nothing cancelled', async () => {
     const p = pool(); const flags = flagsAt(false);
@@ -103,7 +106,7 @@ describe('PC-56 FOLLOW-10b · (3) the two clocks are in SCHEDULED_JOB_REGISTRY a
   });
   afterAll(async () => { await app?.close().catch(() => undefined); process.env = env; });
 
-  it('CatalogueModule registers batch-expiry-alerts (daily) and EquipmentModule equipment-booking-confirm-timeout (15 min)', async () => {
+  it('CatalogueModule registers batch-expiry-alerts (every 6 h, FOLLOW-14) and EquipmentModule equipment-booking-confirm-timeout (15 min)', async () => {
     // loaded after beforeAll has set the environment (the hotfix5 registry gate's order), as ES dynamic imports
     const { AppModule } = await import('../app.module');
     const { CatalogueModule } = await import('../modules/catalogue/catalogue.module');
@@ -116,6 +119,6 @@ describe('PC-56 FOLLOW-10b · (3) the two clocks are in SCHEDULED_JOB_REGISTRY a
     const byName = new Map(jobs.list().map((j) => [j.name, j.intervalMs]));
     expect([BATCH_EXPIRY_ALERTS_JOB, byName.get(BATCH_EXPIRY_ALERTS_JOB)]).toEqual(['batch-expiry-alerts', CLOCK_CADENCE_MS['batch-expiry-alerts']]);
     expect([BOOKING_CONFIRM_TIMEOUT_JOB, byName.get(BOOKING_CONFIRM_TIMEOUT_JOB)]).toEqual(['equipment-booking-confirm-timeout', CLOCK_CADENCE_MS['equipment-booking-confirm-timeout']]);
-    expect([CLOCK_CADENCE_MS['batch-expiry-alerts'], CLOCK_CADENCE_MS['equipment-booking-confirm-timeout']]).toEqual([24 * 60 * 60_000, 15 * 60_000]);
+    expect([CLOCK_CADENCE_MS['batch-expiry-alerts'], CLOCK_CADENCE_MS['equipment-booking-confirm-timeout']]).toEqual([6 * 60 * 60_000, 15 * 60_000]);   // FOLLOW-14 F13-5: a milestone is one IST day; repeat ticks are no-ops
   }, 120_000);
 });

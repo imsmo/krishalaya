@@ -44,7 +44,7 @@ import { AppConfig } from '../../../core/config/app-config';
 import { WALLET_SERVICE, WalletPort } from '../../../core/wallet/wallet.port';
 import { userMain, platform, PlatformAccount } from '../../../core/wallet/account-codes';
 import { uuidv7 } from '../../../core/database/uuid.util';
-import { EquipmentBooking } from '../domain/equipment-booking.entity';
+import { EquipmentBooking, SYSTEM_CANCELLER } from '../domain/equipment-booking.entity';
 import { RateBasis, DomainEvent } from '../domain/equipment.events';
 import { EquipmentBookingRepository } from '../repositories/equipment-booking.repository';
 import { EquipmentAssetRepository } from '../repositories/equipment-asset.repository';
@@ -159,7 +159,7 @@ export class EquipmentBookingService {
       if (booking.renterUserId !== actor.userId && booking.ownerUserId !== actor.userId && !actor.isAdmin) throw new EquipmentForbiddenError('not a party to this booking');
       const before = booking.status;
       const refund = booking.status === 'confirmed' ? booking.advanceMinor : 0n;
-      booking.cancel(reason);
+      booking.cancel(reason, booking.cancellerFor(actor.userId));   // FOLLOW-14 F13-4: the actor is named, and so never notified
       if (refund > 0n) {
         await this.wallet.post(tx, { tenantId, txnType: 'escrow_release', idempotencyKey: `eqbook-cancel-refund:${booking.id}`, referenceType: 'equipment_booking', referenceId: booking.id, initiatedBy: actor.userId,
           legs: [{ account: platform(PlatformAccount.Escrow), amountMinor: -refund }, { account: userMain(booking.renterUserId), amountMinor: refund }] });
@@ -261,7 +261,7 @@ export class EquipmentBookingService {
     await this.uow.run(tenantId, async (tx) => {
       const booking = await this.bookings.getForUpdate(tx, tenantId, id);
       if (!booking || (booking.status !== 'requested' && booking.status !== 'quoted')) return;
-      booking.cancel('confirm_timeout');
+      booking.cancel('confirm_timeout', SYSTEM_CANCELLER);   // FOLLOW-14 F13-4: nobody's own act — both parties are told
       await this.bookings.update(tx, booking);
       await this.flush(tx, tenantId, booking.id, booking.pullEvents());
     }, { userId: 'system' });

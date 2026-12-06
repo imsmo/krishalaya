@@ -9,6 +9,9 @@ export interface NotificationMapEntry {
    *  type can carry several things (`payments.payment_succeeded` is every capture: an order, a membership fee, a SaaS invoice, a premium);
    *  this row is the ORDER payment's notice, and the others already have their own (`memberships.payment_confirmed`, `saas.invoice_paid`). */
   onlyWhen?: { key: string; values: readonly string[] };
+  /** PC-56 FOLLOW-14 F13-4 · A PERSON IS NEVER NOTIFIED OF THEIR OWN ACTION. A payload key naming the user who did the act; that user is
+   *  removed from the recipients (absent / null → nobody is removed: a system act tells every recipient). */
+  excludeKey?: string;
 }
 
 export const NOTIFICATION_EVENT_MAP: readonly NotificationMapEntry[] = [
@@ -125,7 +128,14 @@ export const NOTIFICATION_EVENT_MAP: readonly NotificationMapEntry[] = [
   //     `equipment-booking-confirm-timeout` clock (dark behind `equipment_booking_timeout`, OFF) emits it, and so does a person's own cancel,
   //     which needs the `equipment` module flag (OFF at launch).
   { outboxType: 'catalogue.batch_expiring',     eventCode: 'catalogue.batch_expiring',    recipientKeys: ['sellerUserId'] },
-  { outboxType: 'equipment.booking_cancelled',  eventCode: 'equipment.booking_cancelled', recipientKeys: ['renterUserId', 'ownerUserId'] },
+  // PC-56 FOLLOW-14 F13-4: the canceller is never told of their own cancel (`cancelledByUserId`, added by EquipmentBooking.cancel): the
+  //   renter's cancel reaches the owner only, the owner's the renter only; the confirm-timeout clock (cancelledByUserId null) and an
+  //   administrator who is neither party reach both.
+  { outboxType: 'equipment.booking_cancelled',  eventCode: 'equipment.booking_cancelled', recipientKeys: ['renterUserId', 'ownerUserId'], excludeKey: 'cancelledByUserId' },
+  // PC-56 FOLLOW-14 F13-3: a scheduled plan change reached its effective date (apps/worker pending-plan-change.job.ts, dark behind
+  //   `plan_downgrade_apply`, OFF). The tenant's owners — its active, unsuspended tenant_admin holders — travel in the payload
+  //   (`recipientUserIds`); the copy names the old plan, the new plan and the date, never a price (catalogue 0271, copy ×3 in seed core/0007).
+  { outboxType: 'tenancy.plan_change_applied',  eventCode: 'tenant.plan_change_applied',  recipientKeys: ['recipientUserIds'] },
   // PC-55 A6 · ops alerting rides the SAME spine as everything else — no private channel for urgency.
   { outboxType: 'ops.alert_fired',              eventCode: 'ops.alert_fired',      recipientKeys: ['recipientUserIds'] },
   // PC-56 TENANT-6d-5 · **EVERY CRITICAL OPS ALERT WAS SILENT DURING SOMEBODY'S QUIET HOURS.** `resolveChannels()`

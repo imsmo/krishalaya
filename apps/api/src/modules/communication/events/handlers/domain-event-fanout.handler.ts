@@ -23,6 +23,9 @@ export class DomainEventFanoutHandler implements OutboxHandler {
       if (typeof v === 'string' && v) recipients.push(v);
       else if (Array.isArray(v)) for (const x of v) if (typeof x === 'string' && x) recipients.push(x);   // fan-out events (e.g. chat) carry a recipient array
     }
+    // PC-56 FOLLOW-14 F13-4: never tell a person about their own act — the row's `excludeKey` names the actor in the payload
+    const ex = this.entry.excludeKey ? event.payload[this.entry.excludeKey] : undefined;
+    if (typeof ex === 'string' && ex) for (let i = recipients.length - 1; i >= 0; i--) if (recipients[i] === ex) recipients.splice(i, 1);
     if (recipients.length === 0) return;   // nothing to notify (fail-closed: never invent a recipient)
     const languageCode = typeof event.payload.languageCode === 'string' ? (event.payload.languageCode as string) : undefined;
     await this.service.fanout(tx, { tenantId: event.tenantId, eventCode: this.entry.eventCode, recipients, payload: event.payload, dedupeKey: event.id, languageCode });

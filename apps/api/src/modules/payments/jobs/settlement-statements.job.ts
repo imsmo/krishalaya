@@ -19,7 +19,9 @@ export class SettlementStatementsJob {
   constructor(private readonly systemPool: Pool, private readonly lines: SettlementLineRepository, private readonly statements: SettlementStatementService,
               private readonly cycleOwned?: (tenantId: string) => Promise<boolean>) {}
 
-  /** Generate statements for the cycle [from, to) (YYYY-MM-DD). `actorUserId` attributes the audit rows. */
+  /** Generate statements for the IST days [from, to) (YYYY-MM-DD). `actorUserId` attributes the audit rows.
+   *  PC-56 FOLLOW-14 F13-1: the claim and every statement read the window as India calendar days (basis `ist_day`), so the
+   *  edges are midnight IST whatever the session TimeZone is, and the claim and the statement always see the same lines. */
   async run(from: string, to: string, actorUserId = 'system', limit = 500): Promise<{ generated: number; skipped: number; failed: number }> {
     const client = await this.systemPool.connect();
     let sellers: Array<{ tenantId: string; sellerUserId: string }> = [];
@@ -39,7 +41,7 @@ export class SettlementStatementsJob {
         if (owned.get(s.tenantId)) { skipped++; continue; }
       }
       try {
-        const row = await this.statements.generate(s.tenantId, s.sellerUserId, from, to, actorUserId, null);
+        const row = await this.statements.generate(s.tenantId, s.sellerUserId, from, to, actorUserId, null, 'ist_day');
         // validate the zero-sum invariant before counting it as generated (fail loud on a bad aggregate)
         SettlementStatement.fromAggregate({
           id: row.id, tenantId: s.tenantId, sellerUserId: s.sellerUserId, statementNo: row.statementNo,

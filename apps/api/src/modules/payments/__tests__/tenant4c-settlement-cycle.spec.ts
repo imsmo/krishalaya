@@ -180,7 +180,9 @@ describe('TENANT-4c · the service generates in bounded, resumable passes', () =
   it('the period passed to the generator INCLUDES the cycle\'s last day', () => {
     const body = svc.slice(svc.indexOf('async generatePass'));
     // [from, to) with to = last day + 1: a fortnight ending on the 15th must contain the 15th.
-    expect(body).toContain('+ 86_400_000');
+    // PC-56 FOLLOW-14 F13-1: the days are India calendar days now (basis `ist_day`), so the +1 is calendar arithmetic, not + 86_400_000 ms
+    expect(body).toContain('const to = addDays(c.periodEnd, 1);');
+    expect(body).toContain("from, to, actorUserId, ip, 'ist_day')");
   });
   it('one seller failing does not stop the cycle, and is counted rather than swallowed', () => {
     const body = svc.slice(svc.indexOf('async generatePass'));

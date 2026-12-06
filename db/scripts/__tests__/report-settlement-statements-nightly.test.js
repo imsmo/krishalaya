@@ -30,7 +30,7 @@ function recordingClient(fail) {
   };
 }
 
-test('the window is the clock\'s own: running on UTC day D statements [D - 1, D)', () => {
+test('the window is the clock\'s own: running on IST day D statements the IST days [D - 1, D)', () => {
   assert.deepEqual(windowFor('2026-12-06'), { from: '2026-12-05', to: '2026-12-06' });
   assert.deepEqual(windowFor('2026-03-01'), { from: '2026-02-28', to: '2026-03-01' });
 });
@@ -58,9 +58,11 @@ test('no statement it sends can write (no DML, DDL, COMMIT, row lock, sequence o
   for (const q of [ROLE_SQL, NIGHT_SQL, BACKLOG_SQL]) assert.doesNotMatch(q, WRITES);
 });
 
-test('the job\'s own predicate: un-statemented lines in [from, to); the never-picked-up list is everything older than from', () => {
-  assert.match(NIGHT_SQL, /l\.statement_id IS NULL AND l\.created_at >= \$1::timestamptz AND l\.created_at < \$2::timestamptz/);
-  assert.match(BACKLOG_SQL, /l\.statement_id IS NULL AND l\.created_at < \$1::timestamptz/);
+test('the job\'s own predicate: un-statemented lines in the IST days [from, to); the never-picked-up list is everything older than from', () => {
+  // PC-56 FOLLOW-14 F13-1: every edge is midnight IST, stated in SQL — never a bare `::timestamptz` (the session TimeZone).
+  assert.match(NIGHT_SQL, /l\.statement_id IS NULL AND l\.created_at >= \(\$1::date::timestamp AT TIME ZONE 'Asia\/Kolkata'\) AND l\.created_at < \(\$2::date::timestamp AT TIME ZONE 'Asia\/Kolkata'\)/);
+  assert.match(BACKLOG_SQL, /l\.statement_id IS NULL AND l\.created_at < \(\$1::date::timestamp AT TIME ZONE 'Asia\/Kolkata'\)/);
+  for (const q of [NIGHT_SQL, BACKLOG_SQL]) assert.doesNotMatch(q, /\$\d::timestamptz/);
   assert.match(NIGHT_SQL, /f\.key = 'settlement_cycles'/);
 });
 

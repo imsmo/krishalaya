@@ -49,7 +49,8 @@ const pgCode = (p: Promise<unknown>) => p.then(() => 'ok', (e: { code?: string; 
 // PC-56 KYC-1b: + 4 — 0255's `bank_account_validations` (bav_read · bav_insert_own · bav_update_own · bav_admin_realm), a new tenant table.
 // PC-56 HARDEN-1b: + 3 — 0261's `dsr_own_or_member` + `dsr_admin_realm` (data_subject_requests gains RLS, G3-F-02) and `csc_own_read`
 //   (credit_score_consents gains RLS, G2-F2); nothing else moved.
-const RLS_POLICIES_AFTER_GOV0 = 712;
+// PC-56 FOLLOW-14: + 2 — 0271's `batch_expiry_reminders` (ber_read · ber_insert_own), a new tenant table (F13-5's durable dedupe).
+const RLS_POLICIES_AFTER_GOV0 = 714;
 // PC-56 TEST-1: the pin counts policies on NON-PARTITION relations. It used to count every policy in the schema (1,993 on a fresh
 // build), which includes the policies cloned onto each monthly partition — so any earlier spec that ran `CALL ensure_partitions(n)`
 // (a dozen do) moved it (2,021 in a full pass) and this spec failed or passed by run order. A new or dropped policy on any real

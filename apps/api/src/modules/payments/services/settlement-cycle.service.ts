@@ -14,6 +14,7 @@
 //     pass, idempotent per seller). A pass that does not finish leaves the cycle `closing` with last_generation_error + a time (0269); a
 //     holder of settlement.close may return it to `pending_close` with a reason (audited, through domain/settlement-cycle.ts) so a second
 //     person re-approves it, and the next pass resumes.
+import { addDays } from '../../../core/jobs/date-window';
 import { Inject, Injectable } from '@nestjs/common';
 import { UNIT_OF_WORK, UnitOfWork, type TxContext } from '../../../core/database/unit-of-work';
 import { METRICS, Metrics } from '../../../core/observability/metrics';
@@ -157,15 +158,17 @@ export class SettlementCycleService {
     try {
       const sellers = await this.repo.sellersInPeriod(tenantId, { startIso: c.periodStart, endIso: c.periodEnd }, GENERATION_BATCH);
       // Exclusive end: the statement service takes [from, to), and the cycle's last DAY must be included.
-      const from = `${c.periodStart}T00:00:00.000Z`;
-      const to = new Date(Date.parse(`${c.periodEnd}T00:00:00.000Z`) + 86_400_000).toISOString();
+      // PC-56 FOLLOW-14 F13-1: INDIA calendar days (basis `ist_day`: midnight IST in SQL), the same days sellersInPeriod counted. Until
+      // FOLLOW-14 this passed UTC midnights while the seller count used the session TimeZone — two different days on an IST server.
+      const from = c.periodStart;
+      const to = addDays(c.periodEnd, 1);
 
       let generatedNow = 0;
       let failed = 0;
       let firstFailureCode: string | null = null;
       for (const s of sellers) {
         try {
-          const row = await this.statements.generate(tenantId, s.sellerUserId, from, to, actorUserId, ip);
+          const row = await this.statements.generate(tenantId, s.sellerUserId, from, to, actorUserId, ip, 'ist_day');
           await this.uow.run(tenantId, async (tx) => {
             await tx.query(`UPDATE settlement_statements SET cycle_id=$3 WHERE id=$2 AND tenant_id=$1 AND cycle_id IS NULL`, [tenantId, row.id, cycleId]);
           }, { userId: actorUserId });

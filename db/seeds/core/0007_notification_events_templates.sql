@@ -1161,6 +1161,31 @@ INSERT INTO notification_event_variables (event_code, name, source_ref, sample_v
  ('equipment.booking_cancelled','bookingNo','equipment_bookings.booking_no','EQ-0713-02',true)
 ON CONFLICT (event_code, name) DO NOTHING;
 
+-- PC-56 FOLLOW-14 F13-3 · **A SCHEDULED PLAN CHANGE TELLS THE TENANT'S OWNERS** — so switching `plan_downgrade_apply` ON sends real words
+-- to a person, not to nobody. Migration 0271 catalogues the event (also inserted here, ON CONFLICT DO NOTHING, so a seed-only database has
+-- it); the notification map routes `tenancy.plan_change_applied` to it, recipients = the tenant's active, unsuspended tenant_admin holders
+-- (`recipientUserIds`, added to the payload by apps/worker pending-plan-change.job.ts). Push + in-app × en/hi/gu (no SMS: no DLT).
+-- The copy names the old plan, the new plan and the effective date. NO PRICE, no amount, nothing that would need a currency format.
+-- Variables: `fromPlanName`, `toPlanName` (plans.default_name), `effectiveOn` (DD/MM/YYYY). Above the version backfill (the NOTE below).
+INSERT INTO notification_events (code, default_name, priority, default_channels, user_can_opt_out, batchable) VALUES
+ ('tenant.plan_change_applied', 'The organisation plan has changed', 'important', '["push","inapp"]', true, false)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO notification_templates (event_code, channel, language_code, tenant_id, subject, body, provider_template_ref, is_active) VALUES
+ ('tenant.plan_change_applied','push','en',NULL,'Your plan is now {{toPlanName}}','Your organisation''s plan changed from {{fromPlanName}} to {{toPlanName}} on {{effectiveOn}}, as scheduled. Open the app to see what the new plan includes.',NULL,true),
+ ('tenant.plan_change_applied','push','hi',NULL,'आपका प्लान अब {{toPlanName}} है','आपके संगठन का प्लान तय समय के अनुसार {{effectiveOn}} को {{fromPlanName}} से बदलकर {{toPlanName}} हो गया है। नए प्लान में क्या शामिल है, यह देखने के लिए ऐप खोलें।',NULL,true),
+ ('tenant.plan_change_applied','push','gu',NULL,'તમારો પ્લાન હવે {{toPlanName}} છે','તમારી સંસ્થાનો પ્લાન નક્કી કર્યા મુજબ {{effectiveOn}} ના રોજ {{fromPlanName}} થી બદલાઈને {{toPlanName}} થયો છે. નવા પ્લાનમાં શું સામેલ છે તે જોવા માટે ઍપ ખોલો.',NULL,true),
+ ('tenant.plan_change_applied','inapp','en',NULL,'Your plan is now {{toPlanName}}','Your organisation''s plan changed from {{fromPlanName}} to {{toPlanName}} on {{effectiveOn}}, as scheduled. Open the app to see what the new plan includes.',NULL,true),
+ ('tenant.plan_change_applied','inapp','hi',NULL,'आपका प्लान अब {{toPlanName}} है','आपके संगठन का प्लान तय समय के अनुसार {{effectiveOn}} को {{fromPlanName}} से बदलकर {{toPlanName}} हो गया है। नए प्लान में क्या शामिल है, यह देखने के लिए ऐप खोलें।',NULL,true),
+ ('tenant.plan_change_applied','inapp','gu',NULL,'તમારો પ્લાન હવે {{toPlanName}} છે','તમારી સંસ્થાનો પ્લાન નક્કી કર્યા મુજબ {{effectiveOn}} ના રોજ {{fromPlanName}} થી બદલાઈને {{toPlanName}} થયો છે. નવા પ્લાનમાં શું સામેલ છે તે જોવા માટે ઍપ ખોલો.',NULL,true)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO notification_event_variables (event_code, name, source_ref, sample_value, is_required) VALUES
+ ('tenant.plan_change_applied','fromPlanName','plans.default_name of the plan left (subscriptions.plan_id before the change)','Growth',true),
+ ('tenant.plan_change_applied','toPlanName','plans.default_name of the plan taken (subscriptions.pending_plan_id)','Starter',true),
+ ('tenant.plan_change_applied','effectiveOn','subscriptions.pending_effective_date, as DD/MM/YYYY (a whole day, never a timezone shift)','01/01/2027',true)
+ON CONFLICT (event_code, name) DO NOTHING;
+
 -- NOTE (TENANT-6d-1): the block above sits BEFORE this backfill on purpose. The first draft appended it to the END
 -- of the file and the three new SMS rows shipped with `serving_version_id = NULL` - which is EXACTLY the defect
 -- TENANT-6c-2 closed (0122's send-time gate INNER JOINs the serving version, so an unversioned template resolves to

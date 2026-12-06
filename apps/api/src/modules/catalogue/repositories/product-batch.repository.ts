@@ -39,17 +39,30 @@ export class ProductBatchRepository {
     const r = await tx.query(`SELECT ${COLS} FROM product_batches WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL`, [id, tenantId]);
     return r.rows[0] ? toDomain(r.rows[0]) : null;
   }
-  /** Worker job: in-stock batches expiring within `withinDays` (or already expired), read across tenants on the kv_relay executor.
+  /** Worker job: in-stock batches due a reminder, read across tenants on the kv_relay executor.
    *  PC-56 FOLLOW-10b P-2: no `FOR UPDATE SKIP LOCKED` — the job's claim transaction committed before any alert was written, so the
-   *  lock guarded nothing; 0267 grants kv_relay SELECT on exactly these seven columns and no UPDATE. */
-  async findExpiringSoon(tx: TxContext, asOf: Date, withinDays: number, limit: number): Promise<Array<{ id: string; tenantId: string; productId: string; expiryDate: string }>> {
+   *  lock guarded nothing; 0267 grants kv_relay SELECT on exactly these seven columns and no UPDATE.
+   *  PC-56 FOLLOW-14 F13-5: MILESTONES, NOT A DRIP — only batches whose expiry date is exactly one of `expiryDates` (today + 7, + 1,
+   *  + 0 in India: domain/batch-expiry-milestones.ts), never "everything within 30 days, every day". Same seven granted columns. */
+  async findExpiringSoon(tx: TxContext, expiryDates: readonly string[], limit: number): Promise<Array<{ id: string; tenantId: string; productId: string; expiryDate: string }>> {
     const r = await tx.query(
       `SELECT id, tenant_id, product_id, expiry_date FROM product_batches
         WHERE deleted_at IS NULL AND is_recalled = false AND qty_remaining > 0
-          AND expiry_date IS NOT NULL AND expiry_date <= ($1::date + ($2 || ' days')::interval)
-        ORDER BY expiry_date ASC LIMIT $3`,
-      [asOf.toISOString().slice(0, 10), withinDays, limit]);
+          AND expiry_date = ANY($1::date[])
+        ORDER BY expiry_date ASC, id ASC LIMIT $2`,
+      [expiryDates, limit]);
     return r.rows.map((x: any) => ({ id: x.id, tenantId: x.tenant_id, productId: x.product_id, expiryDate: pgDate(x.expiry_date) }));
+  }
+
+  /** PC-56 FOLLOW-14 F13-5: record that `batchId` has had its `daysBefore` reminder — kv_app, inside the organisation's own transaction
+   *  (RLS; 0271 grants kv_app SELECT + INSERT only). true = this call recorded it (send the reminder); false = it was already sent
+   *  (on any earlier day or tick), so the caller writes nothing. The row and the outbox event commit together or not at all. */
+  async recordReminder(tx: TxContext, tenantId: string, batchId: string, daysBefore: number, expiryDate: string): Promise<boolean> {
+    const r = await tx.query(
+      `INSERT INTO batch_expiry_reminders (tenant_id, batch_id, days_before, expiry_date) VALUES ($1, $2, $3, $4::date)
+       ON CONFLICT (tenant_id, batch_id, days_before) DO NOTHING RETURNING batch_id`,
+      [tenantId, batchId, daysBefore, expiryDate]);
+    return (r.rowCount ?? r.rows.length) > 0;
   }
 
   async list(tenantId: string, opts: { productId?: string; includeExpired: boolean; limit: number }): Promise<ProductBatch[]> {

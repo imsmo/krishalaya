@@ -30,9 +30,11 @@
 //                                           (`catalogue.certificate_expired` — no consumer needed: the badge rule reads the certificate at read
 //                                           time); flag-independent (expiry is a fact) — no money moves; the public read already says "expired"
 //                                           the day validity passes, before this clock runs
-//   batch-expiry-alerts       every 24 h    PC-56 FOLLOW-10b P-2 (FOLLOW-7 S-2): one `catalogue.batch_expiring` reminder per in-stock store
-//                                           batch expiring within 30 days (or expired), to the outbox — behind `batch_expiry_alerts` (0267,
-//                                           OFF: no query at all while OFF) — no money moves; a reminder is late by at most a day
+//   batch-expiry-alerts       every 6 h     PC-56 FOLLOW-10b P-2 (FOLLOW-7 S-2): `catalogue.batch_expiring` reminders to the outbox — behind
+//                                           `batch_expiry_alerts` (0267, OFF: no query at all while OFF) — no money moves. FOLLOW-14 F13-5:
+//                                           at most ONE per batch per milestone (7 days before expiry, 1 day before, on the day; IST days),
+//                                           deduped durably in batch_expiry_reminders (0271), so a repeat tick is a no-op. Every 6 h (was
+//                                           24 h) because a milestone is a single DAY: a 24 h timer that drifts across midnight could skip one
 //   equipment-booking-confirm-timeout  every 15 min  PC-56 FOLLOW-10b P-3 (FOLLOW-7 S-3, OPS4-B15): a hire still `requested` | `quoted`
 //                                           past its `scheduled_at` is cancelled (`confirm_timeout`, through equipment-booking.state.ts) —
 //                                           behind `equipment_booking_timeout` (0267, OFF) — no money moves (no escrow before `confirmed`)
@@ -50,7 +52,7 @@ export const CLOCK_CADENCE_MS = Object.freeze({
   'review-prompts': 60 * 60_000,
   'trace-anchor': 24 * 60 * 60_000,
   'certificate-expiry': 24 * 60 * 60_000,
-  'batch-expiry-alerts': 24 * 60 * 60_000,
+  'batch-expiry-alerts': 6 * 60 * 60_000,
   'equipment-booking-confirm-timeout': 15 * 60_000,
   'membership-lapse': 60 * 60_000,
 } as const);
