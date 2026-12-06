@@ -249,6 +249,12 @@ module.exports = {
   "apps/api/src/modules/orders/repositories/order.repository.ts": [
     { src: "`SELECT DISTINCT tenant_id FROM orders WHERE status = ANY($1) AND ${deadlineCol} IS NOT NULL AND ${deadlineCol} < $2 AND NOT (source = ANY($3::text[]))${onlyPaidOnline ? ` AND ${PLACED_AWAITING_PAYMENT}` : ''} AND created_at > now() - interval '60 days' LIMIT $4`", sql: ["SELECT DISTINCT tenant_id FROM orders WHERE status = ANY($1) AND acceptance_deadline IS NOT NULL AND acceptance_deadline < $2 AND NOT (source = ANY($3::text[])) AND created_at > now() - interval '60 days' LIMIT $4","SELECT DISTINCT tenant_id FROM orders WHERE status = ANY($1) AND quality_window_ends IS NOT NULL AND quality_window_ends < $2 AND NOT (source = ANY($3::text[])) AND EXISTS (SELECT 1 FROM order_events pe WHERE pe.tenant_id = orders.tenant_id AND pe.order_id = orders.id AND pe.created_at >= orders.created_at - interval '5 seconds' AND pe.from_status IS NULL AND pe.to_status = 'payment_pending') AND created_at > now() - interval '60 days' LIMIT $4"], note: "tenantsWithDue: seller-confirm-timeout (acceptance_deadline) and auto-complete-quality-window (quality_window_ends, paid online)" },
   ],
+  "apps/api/src/modules/payments/jobs/payout-batch-expiry.job.ts": [
+    "'BEGIN'",
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to PayoutBatchRepository.findDueForExpiry (FOLLOW-17b E-1, behind payout_batch_expiry; MONEY-ADJACENT, read only): those statements are the callee's, not this file's", follows: "apps/api/src/modules/payments/jobs/payout-batch-expiry.job.ts#PayoutBatchExpiryJob.run(tx)" },
+    "'COMMIT'",
+    "'ROLLBACK'",
+  ],
   "apps/api/src/modules/payments/jobs/payout-execution.job.ts": [
     "'BEGIN'",
     { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to PayoutRepository.claimQueued (MONEY): those statements are the callee's, not this file's", follows: "apps/api/src/modules/payments/jobs/payout-execution.job.ts#PayoutExecutionJob.run(tx)" },

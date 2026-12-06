@@ -42,6 +42,11 @@
 //                                           active → past_due (the day after) and past_due → expired after the 7-day grace, through
 //                                           user-membership.state.ts, one notice each — behind `membership_auto_lapse` (0269, OFF: no
 //                                           query while OFF) — no money moves (no auto-charge); a move is late by at most an hour
+//   payout-batch-expiry       every 15 min  PC-56 FOLLOW-17b E-1 (MONEY-ADJACENT, Law 9; 0274): a pending_approval payout batch whose
+//                                           cut_off_at has passed undecided moves to expired (payout-batch.state.ts) and its payouts go
+//                                           back to the queue, unpaid, as a rejection sends them — behind `payout_batch_expiry` (0274, OFF:
+//                                           no query while OFF) — no money moves; approved batches are never touched; an undecided batch
+//                                           holds its type's uq_payout_batch_pending slot at most one tick past its cut-off
 export const CLOCK_CADENCE_MS = Object.freeze({
   'seller-confirm-timeout': 5 * 60_000,
   'quality-window-complete': 15 * 60_000,
@@ -55,6 +60,7 @@ export const CLOCK_CADENCE_MS = Object.freeze({
   'batch-expiry-alerts': 6 * 60 * 60_000,
   'equipment-booking-confirm-timeout': 15 * 60_000,
   'membership-lapse': 60 * 60_000,
+  'payout-batch-expiry': 15 * 60_000,
 } as const);
 
 export type ClockName = keyof typeof CLOCK_CADENCE_MS;

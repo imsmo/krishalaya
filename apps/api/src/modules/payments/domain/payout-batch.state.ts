@@ -98,3 +98,19 @@ export function assertMaySubmitRunBatch(from: PayoutBatchStatus, batchType: stri
   if (from !== RUN_BATCH_SUBMIT_EDGE[0] || preparedBy !== null) throw new RunBatchNotSubmittableError('RUN_BATCH_NOT_OPEN', from, batchType);
   if (!isRunBatchType(batchType)) throw new RunBatchNotSubmittableError('RUN_BATCH_NOT_A_RUN', from, batchType);
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * PC-56 FOLLOW-17b E-1 · AN UNDECIDED BATCH EXPIRES AT ITS CUT-OFF (migration 0274, flag payout_batch_expiry)
+ * ---------------------------------------------------------------------------------------------- */
+
+/** The expiry step for one batch, decided HERE (Law 5) and nowhere else: a `pending_approval` batch whose cut-off has passed (the same
+ *  instant `windowState` calls it `locked` — no checker may decide it any more, PAYOUT_BATCH_LOCKED) moves to `expired`. Every other
+ *  status answers null — above all `approved`: a signed batch is the executor's, never this clock's (F17-2) — and so does a batch with
+ *  no cut-off (none is ever prepared or submitted without one since 0273; such a batch is never expired by guesswork). `now` is the
+ *  DATABASE's clock, read under the row lock, so the step and the SQL that finds the batch measure the same instant. */
+export function expiryStepFor(from: PayoutBatchStatus, cutOffAt: Date | null, now: Date): 'expired' | null {
+  if (from !== 'pending_approval' || cutOffAt === null) return null;
+  if (now.getTime() < cutOffAt.getTime()) return null;
+  assertTransition(from, 'expired');
+  return 'expired';
+}

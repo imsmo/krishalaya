@@ -1186,6 +1186,29 @@ INSERT INTO notification_event_variables (event_code, name, source_ref, sample_v
  ('tenant.plan_change_applied','effectiveOn','subscriptions.pending_effective_date, as DD/MM/YYYY (a whole day, never a timezone shift)','01/01/2027',true)
 ON CONFLICT (event_code, name) DO NOTHING;
 
+-- PC-56 FOLLOW-17b E-1 · **AN UNDECIDED PAYOUT BATCH EXPIRES; ITS MAKER IS TOLD** — so switching `payout_batch_expiry` ON sends real
+-- words to a person. Migration 0274 catalogues the event (also inserted here, ON CONFLICT DO NOTHING, so a seed-only database has it); the
+-- notification map routes `payments.payout_batch_expired` to it, recipient = the batch's maker (`makerUserId`). Push + in-app × en/hi/gu.
+-- NO AMOUNT (nothing that would need a currency format). Variables: `executeOn` (DD/MM/YYYY, the India day of execute_at), `payoutCount`
+-- (the payouts released back to the queue). Above the version backfill (the NOTE below).
+INSERT INTO notification_events (code, default_name, priority, default_channels, user_can_opt_out, batchable) VALUES
+ ('payout.batch_expired', 'A payout batch expired without a decision', 'important', '["push","inapp"]', true, false)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO notification_templates (event_code, channel, language_code, tenant_id, subject, body, provider_template_ref, is_active) VALUES
+ ('payout.batch_expired','push','en',NULL,'Your payout batch expired','Nobody approved the payout batch set to pay on {{executeOn}} before its cut-off, so it has expired. Its {{payoutCount}} payouts are back in the queue, unpaid, and will go in the next batch that is prepared — which needs a second person''s approval again.',NULL,true),
+ ('payout.batch_expired','push','hi',NULL,'आपका भुगतान बैच समाप्त हो गया','{{executeOn}} को भुगतान के लिए तय बैच को कट-ऑफ से पहले किसी ने मंज़ूरी नहीं दी, इसलिए यह समाप्त हो गया है। इसके {{payoutCount}} भुगतान बिना चुकाए कतार में वापस आ गए हैं और अगले तैयार किए गए बैच में जाएंगे — जिसे फिर से किसी दूसरे व्यक्ति की मंज़ूरी चाहिए।',NULL,true),
+ ('payout.batch_expired','push','gu',NULL,'તમારો ચુકવણી બેચ સમાપ્ત થયો','{{executeOn}} ના રોજ ચૂકવવા માટે નક્કી બેચને કટ-ઑફ પહેલાં કોઈએ મંજૂરી આપી નહીં, તેથી તે સમાપ્ત થયો છે. તેની {{payoutCount}} ચુકવણીઓ ચૂકવ્યા વગર કતારમાં પાછી આવી છે અને તૈયાર થનાર આગલા બેચમાં જશે — જેને ફરીથી બીજી વ્યક્તિની મંજૂરી જોઈએ.',NULL,true),
+ ('payout.batch_expired','inapp','en',NULL,'Your payout batch expired','Nobody approved the payout batch set to pay on {{executeOn}} before its cut-off, so it has expired. Its {{payoutCount}} payouts are back in the queue, unpaid, and will go in the next batch that is prepared — which needs a second person''s approval again.',NULL,true),
+ ('payout.batch_expired','inapp','hi',NULL,'आपका भुगतान बैच समाप्त हो गया','{{executeOn}} को भुगतान के लिए तय बैच को कट-ऑफ से पहले किसी ने मंज़ूरी नहीं दी, इसलिए यह समाप्त हो गया है। इसके {{payoutCount}} भुगतान बिना चुकाए कतार में वापस आ गए हैं और अगले तैयार किए गए बैच में जाएंगे — जिसे फिर से किसी दूसरे व्यक्ति की मंज़ूरी चाहिए।',NULL,true),
+ ('payout.batch_expired','inapp','gu',NULL,'તમારો ચુકવણી બેચ સમાપ્ત થયો','{{executeOn}} ના રોજ ચૂકવવા માટે નક્કી બેચને કટ-ઑફ પહેલાં કોઈએ મંજૂરી આપી નહીં, તેથી તે સમાપ્ત થયો છે. તેની {{payoutCount}} ચુકવણીઓ ચૂકવ્યા વગર કતારમાં પાછી આવી છે અને તૈયાર થનાર આગલા બેચમાં જશે — જેને ફરીથી બીજી વ્યક્તિની મંજૂરી જોઈએ.',NULL,true)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO notification_event_variables (event_code, name, source_ref, sample_value, is_required) VALUES
+ ('payout.batch_expired','executeOn','payout_batches.execute_at, as the India (Asia/Kolkata) calendar day DD/MM/YYYY','07/12/2026',true),
+ ('payout.batch_expired','payoutCount','the number of queued payouts the expiry released from the batch (PayoutBatchRepository.releaseClaims)','3',true)
+ON CONFLICT (event_code, name) DO NOTHING;
+
 -- NOTE (TENANT-6d-1): the block above sits BEFORE this backfill on purpose. The first draft appended it to the END
 -- of the file and the three new SMS rows shipped with `serving_version_id = NULL` - which is EXACTLY the defect
 -- TENANT-6c-2 closed (0122's send-time gate INNER JOINs the serving version, so an unversioned template resolves to

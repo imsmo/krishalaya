@@ -18,6 +18,8 @@
 // columns each reads, and each claim dropped its FOR UPDATE (released at the claim's own COMMIT, it guarded nothing).
 // PC-56 FOLLOW-11 R-1: S-4 is no longer STOPPED — the lapse clock claims through findDueForLapse, 0269 grants kv_relay SELECT on exactly its
 // five columns (no lock, no UPDATE: each move is kv_app's), and the clock reads `membership_auto_lapse` (OFF) before anything else.
+// PC-56 FOLLOW-17b E-1: the payout-batch expiry clock claims through findDueForExpiry (kv_relay reads payout_batches already: no grant, no
+// lock, no write as kv_relay); each expiry is kv_app's, under RLS (PayoutBatchExpiryService), and the clock reads `payout_batch_expiry` first.
 // MONEY CALLEES (payouts, payout batches, settlement lines, subscriptions, saas invoices) are only READ here, never edited: their
 // statements are EXPLAINed (no row is touched: PREPARE/EXPLAIN inside a READ ONLY transaction that is rolled back).
 'use strict';
@@ -498,6 +500,19 @@ module.exports = {
   "apps/api/src/modules/memberships/repositories/user-membership.repository.ts#UserMembershipRepository.findDueForLapse(tx)": {
     statements: [
       "`SELECT id, tenant_id FROM user_memberships WHERE deleted_at IS NULL AND current_period_end IS NOT NULL AND ((status = 'active' AND current_period_end < $1::date) OR (status = 'past_due' AND current_period_end < $1::date - $2::int)) ORDER BY current_period_end, id LIMIT $3`",
+    ],
+    calls: [],
+  },
+  "apps/api/src/modules/payments/jobs/payout-batch-expiry.job.ts#PayoutBatchExpiryJob.run(tx)": {
+    statements: [
+    ],
+    calls: [
+      "apps/api/src/modules/payments/repositories/payout-batch.repository.ts#PayoutBatchRepository.findDueForExpiry(tx)",
+    ],
+  },
+  "apps/api/src/modules/payments/repositories/payout-batch.repository.ts#PayoutBatchRepository.findDueForExpiry(tx)": {
+    statements: [
+      "`SELECT id::text AS id, tenant_id::text AS tenant_id FROM payout_batches WHERE status = 'pending_approval' AND tenant_id IS NOT NULL AND cut_off_at IS NOT NULL AND cut_off_at <= now() ORDER BY cut_off_at ASC, id ASC LIMIT $1`",
     ],
     calls: [],
   },

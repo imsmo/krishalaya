@@ -457,6 +457,63 @@ run('PC-56 HARDEN-2 · 0268 · the payout gate trusts no one, again (integration
       expect(batchDbAdmits('pending_approval', 'executing')).toBe(false);
       expect([batchDbAdmits('open', 'approved'), batchDbAdmits('open', 'returned')]).toEqual([false, false]);   // FOLLOW-13 (0270)
     }, 180000);
+
+    // PC-56 FOLLOW-17b (0274, Law 9 — the lead's one widening): RELEASE (batch_id → NULL, staying queued) is admitted from an EXPIRED batch
+    // as it was from a rejected one — an expired batch is a decision nobody took. Every other status stays REFUSED, for kv_app (the reject
+    // path's role) and the owner alike: above all approved / executing / executed / failed, where a checker signed for that list.
+    const RELEASE_FROM = ['rejected', 'expired'];
+    it(`THE RELEASE MATRIX · the reject path's release SQL from a batch in each of ${BATCH_STATUSES_DB.length} statuses: admitted from ${RELEASE_FROM.join(' and ')} ONLY`, async () => {
+      const adminId = randomUUID();
+      /** A batch holding ONE queued payout (born into it while it was a draft), then moved into `st` along legal edges, as the owner. */
+      const batchWithPayout = async (st: string): Promise<{ b: string; p: string }> => {
+        const b = randomUUID();
+        if (['open', 'returned'].includes(st)) {
+          await admin.query(`INSERT INTO payout_batches (id, tenant_id, batch_type, status, prepared_by, prepared_at) VALUES ($1,$2,$3,'open',$4,now())`, [b, tenantA, `h2r_${b.slice(0, 8)}`, maker]);
+          const p = await newPayout({ batch: b });
+          if (st === 'returned') {   // no role may move a batch into 'returned' since 0270: a historic row, arranged with the triggers off (as above)
+            const c = await admin.connect();
+            try {
+              await c.query('BEGIN'); await c.query('SET LOCAL session_replication_role = replica');
+              await c.query(`UPDATE payout_batches SET status='returned', returned_by_admin_id=$2, returned_at=now(), return_reason='returned by the FOLLOW-17b release matrix' WHERE id=$1`, [b, adminId]);
+              await c.query('COMMIT');
+            } catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; } finally { c.release(); }
+          }
+          return { b, p };
+        }
+        await arrangePendingBatch(admin, { id: b, tenant: tenantA, maker, executeAt: new Date(Date.now() + 3 * HOUR), batchType: `h2r_${b.slice(0, 8)}` });
+        const p = await newPayout({ batch: b });
+        if (st === 'rejected') await decideBatch(admin, b, 'rejected', checker);
+        else if (st === 'expired') await admin.query(`UPDATE payout_batches SET status='expired' WHERE id=$1`, [b]);
+        else if (st !== 'pending_approval') {
+          await decideBatch(admin, b, 'approved', checker);
+          if (st === 'failed') await admin.query(`UPDATE payout_batches SET status='failed' WHERE id=$1`, [b]);
+          if (st === 'executing' || st === 'executed') await admin.query(`UPDATE payout_batches SET status='executing' WHERE id=$1`, [b]);
+          if (st === 'executed') await admin.query(`UPDATE payout_batches SET status='executed', executed_at=now() WHERE id=$1`, [b]);
+        }
+        expect([st, (await batch(b)).s]).toEqual([st, st]);
+        return { b, p };
+      };
+      const RELEASE = `UPDATE payouts SET batch_id=NULL, updated_at=now() WHERE tenant_id=$1 AND batch_id=$2 AND status='queued' RETURNING id`;   // PayoutBatchRepository.releaseClaims
+      const got: string[] = []; const want: string[] = [];
+      for (const st of BATCH_STATUSES_DB) {
+        const { b, p } = await batchWithPayout(st);
+        for (const [role, opts] of [['kv_app', { tenant: tenantA }], [null, {}]] as const) {
+          const r = await as(role, RELEASE, [tenantA, b], { ...opts, commit: false });
+          const admitted = r.code === null && r.rows.length === 1;
+          if (r.code !== null) expect([st, role, r.code, r.message]).toEqual([st, role, '23514', expect.stringContaining('PAYOUT_IMMUTABLE_FIELD (0260, 0268)')]);
+          got.push(`${st}/${role ?? 'owner'}:${admitted}`); want.push(`${st}/${role ?? 'owner'}:${RELEASE_FROM.includes(st)}`);
+        }
+        expect(await payout(p)).toMatchObject({ s: 'queued', batch_id: b });   // every probe rolled back
+      }
+      expect(got).toEqual(want);
+      // not vacuous: the signed statuses are in the walk, and refused
+      for (const st of ['approved', 'executing', 'executed', 'failed']) expect(want).toContain(`${st}/kv_app:false`);
+      // and the expired release, committed, leaves the payout exactly as a rejection does: queued, unbatched, amount unchanged
+      const { b, p } = await batchWithPayout('expired');
+      expect((await as('kv_app', RELEASE, [tenantA, b], { tenant: tenantA })).rows.length).toBe(1);
+      expect(await payout(p)).toEqual({ s: 'queued', batch_id: null });
+      expect((await admin.query(`SELECT amount_minor::text a FROM payouts WHERE id=$1`, [p])).rows[0].a).toBe(AMOUNT.toString());
+    }, 180000);
   });
 
   // ── R2-M3 · search_path ───────────────────────────────────────────────────────────────────────────────────────────────────────

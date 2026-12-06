@@ -51,8 +51,9 @@ describe('PC-56 HOTFIX-5 · (1) the three clocks are in SCHEDULED_JOB_REGISTRY a
     // PC-56 STORE-5b · D1 / D3: + certificate-expiry and trace-anchor (daily; their registry case: the store5b live spec)
     // PC-56 FOLLOW-10b P-2 / P-3: + batch-expiry-alerts and equipment-booking-confirm-timeout (dark behind their flags; their registry case:
     // src/__tests__/follow10b-dark-jobs.spec.ts). PC-56 FOLLOW-11 R-1: + membership-lapse (dark behind membership_auto_lapse; its registry
-    // case: src/__tests__/follow11-founder-rules.spec.ts)
-    expect([...CLOCK_NAMES].sort()).toEqual(['batch-expiry-alerts', 'certificate-expiry', 'dispute-seller-response-timeout', 'dispute-sla-escalation', 'equipment-booking-confirm-timeout', 'group-lots-deadline', 'membership-lapse', 'offers-expire', 'quality-window-complete', 'review-prompts', 'seller-confirm-timeout', 'trace-anchor']);
+    // case: src/__tests__/follow11-founder-rules.spec.ts). PC-56 FOLLOW-17b E-1: + payout-batch-expiry (dark behind payout_batch_expiry; its
+    // registry case: src/__tests__/follow17b-batch-expiry.spec.ts)
+    expect([...CLOCK_NAMES].sort()).toEqual(['batch-expiry-alerts', 'certificate-expiry', 'dispute-seller-response-timeout', 'dispute-sla-escalation', 'equipment-booking-confirm-timeout', 'group-lots-deadline', 'membership-lapse', 'offers-expire', 'payout-batch-expiry', 'quality-window-complete', 'review-prompts', 'seller-confirm-timeout', 'trace-anchor']);
   }, 120_000);
 });
 

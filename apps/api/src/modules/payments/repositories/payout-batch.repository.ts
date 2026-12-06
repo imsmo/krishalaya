@@ -207,6 +207,34 @@ export class PayoutBatchRepository {
     return r.rowCount ?? 0;
   }
 
+  /* ---------------- the expiry (PC-56 FOLLOW-17b E-1, migration 0274, behind payout_batch_expiry) ---------------- */
+
+  /** THE CLAIM (kv_relay, the runner's pool; it reads every column of payout_batches since 0143): the pending batches whose cut-off has
+   *  passed on the DATABASE clock, undecided. A candidate list only — no lock, no write: each is re-read under its own lock as kv_app,
+   *  in its own tenant, and decided by payout-batch.state.ts `expiryStepFor`. Approved batches are never candidates. */
+  async findDueForExpiry(tx: TxContext, limit: number): Promise<Array<{ id: string; tenantId: string }>> {
+    const r = await tx.query<{ id: string; tenant_id: string }>(
+      `SELECT id::text AS id, tenant_id::text AS tenant_id FROM payout_batches
+        WHERE status = 'pending_approval' AND tenant_id IS NOT NULL AND cut_off_at IS NOT NULL AND cut_off_at <= now()
+        ORDER BY cut_off_at ASC, id ASC LIMIT $1`, [limit]);
+    return r.rows.map((x) => ({ id: x.id, tenantId: x.tenant_id }));
+  }
+
+  /** The batch the expiry is asked about, read UNDER LOCK inside the tenant's own tx (RLS), with the DATABASE's clock. */
+  async lockForExpiry(tx: TxContext, tenantId: string, id: string): Promise<(PayoutBatchApprovalRow & { dbNow: Date }) | null> {
+    const r = await tx.query(`SELECT ${COLS}, now() AS db_now FROM payout_batches WHERE id=$1 AND tenant_id=$2 FOR UPDATE`, [id, tenantId]);
+    return r.rows[0] ? { ...toApprovalRow(r.rows[0]), dbNow: r.rows[0].db_now } : null;
+  }
+
+  /** THE EXPIRY: pending_approval → expired, status and updated_at only (no decision column: nobody decided). The WHERE re-states the
+   *  precondition on the database clock, so a batch decided, or not yet due, finds nothing to update. */
+  async expirePending(tx: TxContext, tenantId: string, id: string): Promise<boolean> {
+    const r = await tx.query(
+      `UPDATE payout_batches SET status='expired', updated_at=now()
+        WHERE id=$1 AND tenant_id=$2 AND status='pending_approval' AND cut_off_at IS NOT NULL AND cut_off_at <= now()`, [id, tenantId]);
+    return (r.rowCount ?? 0) > 0;
+  }
+
   /** A tenant setting, raw (the shape 0139's refund gate reads its threshold with — one dialect, not two). */
   async settingValue(tx: TxContext, tenantId: string, key: string): Promise<unknown | null> {
     const r = await tx.query(`SELECT value FROM tenant_settings WHERE tenant_id=$1 AND key=$2`, [tenantId, key]);

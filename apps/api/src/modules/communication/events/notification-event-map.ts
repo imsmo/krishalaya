@@ -157,6 +157,10 @@ export const NOTIFICATION_EVENT_MAP: readonly NotificationMapEntry[] = [
   // mapped event with a missing key. The payload is enriched in `payout.service.ts` in the same wave; a map row
   // pointing at a payload with no recipient is the shape of fix that looks done and changes nothing.
   { outboxType: 'payments.payout_succeeded',    eventCode: 'payout.credited',      recipientKeys: ['userId'] },
+  // PC-56 FOLLOW-17b E-1: the payout-batch expiry clock (dark behind `payout_batch_expiry`, 0274) tells the batch's MAKER that nobody decided
+  // it before its cut-off and that its payouts are back in the queue, unpaid (`makerUserId` = payout_batches.prepared_by). Catalogue 0274,
+  // push + in-app copy × en/hi/gu in seed core/0007. A system act: nobody is excluded.
+  { outboxType: 'payments.payout_batch_expired', eventCode: 'payout.batch_expired', recipientKeys: ['makerUserId'] },
   // PC-56 ADMIN-9b · **W008 CALLS TENANT VISIBILITY "THE POLICY" AND NOTHING EMITTED ANYTHING.** A platform operator
   // could open a farmer's account, read their invoices and their wallet statement, and the farmer was told nothing —
   // by any channel, ever. The grant, its audit row and this event are now one transaction, so a session cannot exist

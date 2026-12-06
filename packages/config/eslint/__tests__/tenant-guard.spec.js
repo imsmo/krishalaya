@@ -205,11 +205,13 @@ describe('tenant-guard allow-list', () => {
     // the measured totals (a real run with allowances off): FOLLOW-5 97 named files, 374 raw queries; FOLLOW-6 R-1 +106 in 18 more
     // files (G1 46, G2 51, G3 6, G4 1, G5 1, G6 1 — survey_follow6.md §2)
     // FOLLOW-11 R-3: −1 file — settlement-cycle.repository.ts left the list (its two TRUE POSITIVE reads now go through forTenant)
-    assert.equal(named.length, 114);
+    // FOLLOW-17b E-1: +1 — payout-batch-expiry.job.ts (the kv_relay claim of the payout-batch expiry clock, behind payout_batch_expiry)
+    assert.equal(named.length, 115);
     // FOLLOW-10b P-1: +1 — pending-plan-change.job.ts reads its flag (`plan_downgrade_apply`) before anything else (480 → 481)
     // FOLLOW-11 R-3: −2 — settlement-cycle.repository.ts's getById + sellersInPeriod read through the tenancy context (481 → 479)
     // FOLLOW-14 F13-3: +2 — pending-plan-change.job.ts reads the tenant's owners and the two plan names its notice carries (479 → 481)
-    assert.equal(ALLOW.reduce((a, e) => a + Object.values(e.counts ?? {}).reduce((x, y) => x + y, 0), 0), 481);
+    // FOLLOW-17b E-1: +4 — payout-batch-expiry.job.ts's BEGIN, findDueForExpiry hand-off, COMMIT, ROLLBACK (481 → 485)
+    assert.equal(ALLOW.reduce((a, e) => a + Object.values(e.counts ?? {}).reduce((x, y) => x + y, 0), 0), 485);
   });
   it('FOLLOW-7 H-2: a ceiling (`max`) sits only on an uncounted glob, is a positive integer and says why; the tests glob carries one', () => {
     for (const e of ALLOW) {
@@ -226,7 +228,8 @@ describe('tenant-guard allow-list', () => {
     // grant probes (maxReason)
     // FOLLOW-14: +17, the follow14-dark-jobs-speak integration spec (5281); FOLLOW-16: +66 — FOLLOW-15's follow15-owner-signs spec (+41, landed
     // without raising `max`, so the ceiling check was red at HEAD cd149139) and the follow16-same-clock spec (+25) (maxReason)
-    assert.equal(tests.max, 5347);
+    // FOLLOW-17b: +33 — the follow17b-batch-expiry integration spec (+22) and the HARDEN-2 release matrix (+11) (maxReason)
+    assert.equal(tests.max, 5380);
     assert.deepEqual(ALLOW.filter((e) => e.max !== undefined).map((e) => e.files[0]), ['**/__tests__/**']);
   });
   it('FOLLOW-6: no entry claims kv_relay holds "its own grants" — its privileges are per table, checked by the N-5 gate', () => {

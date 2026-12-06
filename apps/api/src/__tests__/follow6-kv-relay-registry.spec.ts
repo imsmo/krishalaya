@@ -92,8 +92,9 @@ describe('PC-56 FOLLOW-7 H-1 · every hand-off is followed into its callees, and
     stmts.forEach((s, i) => { if (s.adapter) handoffs.push({ at: `${file}:${s.line}`, entry: REGISTRY[file]?.[i] as Exclude<Entry, string> & { follows?: string } }); });
   }
 
-  it('there are 24 hand-offs, and each names in `follows` the function where its executor starts — as the source walk finds it', () => {
-    expect(handoffs.length).toBe(24);
+  // PC-56 FOLLOW-17b E-1: +1 — payout-batch-expiry.job.ts hands its kv_relay client to PayoutBatchRepository.findDueForExpiry (24 → 25)
+  it('there are 25 hand-offs, and each names in `follows` the function where its executor starts — as the source walk finds it', () => {
+    expect(handoffs.length).toBe(25);
     const problems: string[] = [];
     for (const h of handoffs) {
       const root = roots[h.at];

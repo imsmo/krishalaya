@@ -77,6 +77,9 @@ import { AuditorLedgerReadModel } from './read-models/auditor-ledger.read-model'
 import { OrgWalletExportService } from './services/org-wallet-export.service';
 // PC-56 TENANT-4b: W145/W146 — the payout queue and the maker-checker gate over a run.
 import { PayoutApprovalService } from './services/payout-approval.service';
+import { PayoutBatchExpiryService } from './services/payout-batch-expiry.service';
+import { PayoutBatchExpiryClock } from './jobs/payout-batch-expiry.job';
+import { cadenceOf } from '../../core/jobs/clock-cadence';
 import { RunBatchService } from './services/run-batch.service';
 import { PayoutConsoleReadModel } from './read-models/payout-console.read-model';
 // PC-56 TENANT-4c: W147/W148 — the settlement cycle that did not exist, and the statements it produces.
@@ -151,6 +154,7 @@ import { AutopayController } from './controllers/v1/autopay.controller';
     OrgWalletExportService,
     PayoutApprovalService,
     RunBatchService,
+    PayoutBatchExpiryService,   // PC-56 FOLLOW-17b E-1
     PayoutConsoleReadModel,
     SettlementCycleRepository,
     SettlementCycleService,
@@ -194,6 +198,14 @@ import { AutopayController } from './controllers/v1/autopay.controller';
         new PayoutExecutionCadenceJob(config.jobs.payoutExecution.intervalMs, repo, payouts, config.jobs.payoutExecution.batchSize, batches),
       inject: [AppConfig, PayoutRepository, PayoutService, PayoutBatchService],
     },
+    {
+      // PC-56 FOLLOW-17b E-1 (MONEY-ADJACENT, Law 9; 0274): the payout-batch expiry clock at the cadence table's row — registered always,
+      // dark behind `payout_batch_expiry` (OFF: it reads the flag first and runs no query).
+      provide: PayoutBatchExpiryClock,
+      useFactory: (repo: PayoutBatchRepository, svc: PayoutBatchExpiryService, flags: FlagsService) =>
+        new PayoutBatchExpiryClock(cadenceOf('payout-batch-expiry'), repo, svc, flags),
+      inject: [PayoutBatchRepository, PayoutBatchExpiryService, FlagsService],
+    },
   ],
   // MandateService added DEV-25/KV-BL-057 (§8 FLAGGED — payments-module gap fix): InsuranceModule needs it
   // for the auto-debit THIN LINK (linkAutopayMandate reads a mandate's status/purpose/owner via
@@ -220,6 +232,7 @@ export class PaymentsModule implements OnModuleInit {
     private readonly config: AppConfig,
     private readonly settlementStatementsCadenceJob: SettlementStatementsCadenceJob,
     private readonly payoutExecutionCadenceJob: PayoutExecutionCadenceJob,
+    private readonly payoutBatchExpiryClock: PayoutBatchExpiryClock,
   ) {}
   onModuleInit(): void {
     this.registry.register(this.orderCompleted);   // settlement split + settlement line
@@ -248,5 +261,7 @@ export class PaymentsModule implements OnModuleInit {
     // S5 REVIEW P0: PAYOUT_EXECUTION_JOB_ENABLED (default true) — without this, POST /v1/payouts queues
     // a payout that never disburses (PayoutExecutionJob existed but was registered nowhere).
     if (this.config.jobs.payoutExecution.enabled) this.jobRegistry.register(this.payoutExecutionCadenceJob);
+    // PC-56 FOLLOW-17b E-1: pending_approval → expired past the cut-off, claims released unpaid — every 15 min, OFF until `payout_batch_expiry` is ON
+    this.jobRegistry.register(this.payoutBatchExpiryClock);
   }
 }
