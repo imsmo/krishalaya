@@ -12,7 +12,7 @@ import { payoutQueueMonitorJob, QUEUED_PAYOUT_GATES_SQL, HELD_REASONS } from '..
 
 const norm = (s: string) => String(s).replace(/--[^\n]*/g, '').replace(/\s+/g, ' ');
 const CLAIM_SRC = readFileSync(join(__dirname, '../../../api/src/modules/payments/repositories/payout.repository.ts'), 'utf8');
-const claimSql = norm(CLAIM_SRC.slice(CLAIM_SRC.indexOf('async claimQueued('), CLAIM_SRC.indexOf('async awaitingApproval(')));
+const claimSql = norm(CLAIM_SRC.slice(CLAIM_SRC.indexOf('async claimQueued('), CLAIM_SRC.indexOf('async promoteToWageLane(')));
 
 function run(row: Record<string, string>) {
   const sqls: string[] = [];

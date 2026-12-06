@@ -251,7 +251,7 @@ describe('TENANT-4b · THE LEAK IS CLOSED: every batch read takes a tenant', () 
     expect((sql.match(/next_retry_at IS NULL OR next_retry_at <= now\(\)/g) ?? []).length).toBeGreaterThanOrEqual(1);
     const pr = fs.readFileSync(path.join(__dirname, '..', 'repositories', 'payout.repository.ts'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/--[^\n]*/g, '');
-    const claim = pr.slice(pr.indexOf('async claimQueued('), pr.indexOf('async awaitingApproval('));
+    const claim = pr.slice(pr.indexOf('async claimQueued('), pr.indexOf('async promoteToWageLane('));
     expect((claim.match(/next_retry_at IS NULL OR p\.next_retry_at <= now\(\)/g) ?? []).length).toBe(1);
     expect((sql.match(/next_retry_at IS NULL OR next_retry_at <= now\(\)/g) ?? []).length
       + (claim.match(/next_retry_at IS NULL OR p\.next_retry_at <= now\(\)/g) ?? []).length).toBeGreaterThanOrEqual(2);
@@ -269,7 +269,7 @@ describe('TENANT-4b · the executor gate is in the code that moves money, not on
   it('the cadence claim asks the same question executionVerdict answers — approved AND due — before it moves anything', () => {
     const claimSrc = fs.readFileSync(path.join(__dirname, '..', 'repositories', 'payout.repository.ts'), 'utf8')
       .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    const claim = claimSrc.slice(claimSrc.indexOf('async claimQueued('), claimSrc.indexOf('async awaitingApproval('));
+    const claim = claimSrc.slice(claimSrc.indexOf('async claimQueued('), claimSrc.indexOf('async promoteToWageLane('));
     expect(claim).toContain(`b.status IN ('approved','executing')`);
     expect(claim).toContain('(b.execute_at IS NULL OR b.execute_at <= now())');
     // rejected / expired / pending never pass, whatever any flag says (executionVerdict's first rule, mirrored)

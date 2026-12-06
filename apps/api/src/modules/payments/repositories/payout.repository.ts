@@ -208,22 +208,9 @@ export class PayoutRepository {
     return r.rows.map((x) => ({ id: x.id, tenantId: x.tenant_id }));
   }
 
-  /** How many queued payouts are sitting behind an unapproved batch, and how much money that is.
-   *
-   *  PC-56 ADMIN-6b. The gate above is silent by design — it skips rather than raising — and a silent gate needs a
-   *  number somewhere or it becomes indistinguishable from a stalled queue — the lesson 0113 taught: the recon staleness
-   *  alarm could never fire because its gauge was hardcoded, so a gate that holds money must publish the size of what it
-   *  is holding. PC-56 FOLLOW-2b: this comment used to say it "feeds the kv_payouts_awaiting_approval gauge". No such gauge
-   *  exists and nothing calls this method; the gauges for held payouts are the worker's `kv_payout_held{reason}`
-   *  (payout-queue-monitor.job.ts), which do not yet include "awaiting approval" (named as owed in build_follow2b_notes). */
-  async awaitingApproval(systemTx: TxContext): Promise<{ count: number; totalMinor: string }> {
-    const r = await systemTx.query<{ n: string; total: string }>(
-      `SELECT count(*)::text AS n, COALESCE(SUM(p.amount_minor), 0)::text AS total
-         FROM payouts p
-         JOIN payout_batches b ON b.id = p.batch_id
-        WHERE p.status='queued' AND b.status NOT IN ('approved','executing')`);
-    return { count: Number(r.rows[0]?.n ?? '0'), totalMinor: r.rows[0]?.total ?? '0' };
-  }
+  /* PC-56 FOLLOW-17 E-2 (F16-5): `awaitingApproval(systemTx)` is deleted. It was a raw cross-tenant SUM over payouts joined to
+   * payout_batches with no tenant predicate (the shape FOLLOW-16 removed from admin-api), and nothing called it (FOLLOW-2b).
+   * The held-payout gauges are the worker's kv_payout_held{reason}; the platform's per-tenant figure is platform_payout_batch_summary(). */
 
   /** Promote a labour booking's still-QUEUED payouts into the wage priority lane (lower number =
    *  disbursed first). In-module table only (Law 11 — payments never reads labour's tables); scoped

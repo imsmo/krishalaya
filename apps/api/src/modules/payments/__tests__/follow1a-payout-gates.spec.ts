@@ -221,7 +221,7 @@ describe('FOLLOW-1a · the code says what the wave claims', () => {
   const strip = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
   it('the claim pays a batch only at its execute_at (DB clock) and only to a destination that passed the ₹1 gate', () => {
     const repo = strip(read('repositories', 'payout.repository.ts'));
-    const claim = repo.slice(repo.indexOf('async claimQueued('), repo.indexOf('async awaitingApproval('));
+    const claim = repo.slice(repo.indexOf('async claimQueued('), repo.indexOf('async promoteToWageLane('));
     expect(claim).toContain(`b.status IN ('approved','executing')`);
     expect(claim).toContain('AND (b.execute_at IS NULL OR b.execute_at <= now())');
     expect(claim).toContain('AND kv_payout_destination_verified(p.bank_account_id)');
