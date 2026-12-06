@@ -161,6 +161,9 @@ export const NOTIFICATION_EVENT_MAP: readonly NotificationMapEntry[] = [
   // it before its cut-off and that its payouts are back in the queue, unpaid (`makerUserId` = payout_batches.prepared_by). Catalogue 0274,
   // push + in-app copy × en/hi/gu in seed core/0007. A system act: nobody is excluded.
   { outboxType: 'payments.payout_batch_expired', eventCode: 'payout.batch_expired', recipientKeys: ['makerUserId'] },
+  // PC-56 FOLLOW-18 D-1: the stall-release clock (dark behind `payout_batch_stall_release`, 0275) tells the batch's MAKER that N payouts that
+  // were never sent left the approved batch, unpaid, and wait for the next batch. Catalogue 0275, push + in-app × en/hi/gu in seed core/0007.
+  { outboxType: 'payments.payout_batch_items_released', eventCode: 'payout.batch_items_released', recipientKeys: ['makerUserId'] },
   // PC-56 ADMIN-9b · **W008 CALLS TENANT VISIBILITY "THE POLICY" AND NOTHING EMITTED ANYTHING.** A platform operator
   // could open a farmer's account, read their invoices and their wallet statement, and the farmer was told nothing —
   // by any channel, ever. The grant, its audit row and this event are now one transaction, so a session cannot exist

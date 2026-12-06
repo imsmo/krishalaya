@@ -79,6 +79,8 @@ import { OrgWalletExportService } from './services/org-wallet-export.service';
 import { PayoutApprovalService } from './services/payout-approval.service';
 import { PayoutBatchExpiryService } from './services/payout-batch-expiry.service';
 import { PayoutBatchExpiryClock } from './jobs/payout-batch-expiry.job';
+import { PayoutBatchStallReleaseService } from './services/payout-batch-stall-release.service';
+import { PayoutBatchStallReleaseClock } from './jobs/payout-batch-stall-release.job';
 import { cadenceOf } from '../../core/jobs/clock-cadence';
 import { RunBatchService } from './services/run-batch.service';
 import { PayoutConsoleReadModel } from './read-models/payout-console.read-model';
@@ -155,6 +157,7 @@ import { AutopayController } from './controllers/v1/autopay.controller';
     PayoutApprovalService,
     RunBatchService,
     PayoutBatchExpiryService,   // PC-56 FOLLOW-17b E-1
+    PayoutBatchStallReleaseService,   // PC-56 FOLLOW-18 D-1
     PayoutConsoleReadModel,
     SettlementCycleRepository,
     SettlementCycleService,
@@ -206,6 +209,14 @@ import { AutopayController } from './controllers/v1/autopay.controller';
         new PayoutBatchExpiryClock(cadenceOf('payout-batch-expiry'), repo, svc, flags),
       inject: [PayoutBatchRepository, PayoutBatchExpiryService, FlagsService],
     },
+    {
+      // PC-56 FOLLOW-18 D-1 (MONEY TERRITORY, Law 9; 0275): the stall-release clock at the cadence table's row — registered always, dark
+      // behind `payout_batch_stall_release` (OFF: it reads the flag first and runs no query).
+      provide: PayoutBatchStallReleaseClock,
+      useFactory: (repo: PayoutBatchRepository, svc: PayoutBatchStallReleaseService, flags: FlagsService) =>
+        new PayoutBatchStallReleaseClock(cadenceOf('payout-batch-stall-release'), repo, svc, flags),
+      inject: [PayoutBatchRepository, PayoutBatchStallReleaseService, FlagsService],
+    },
   ],
   // MandateService added DEV-25/KV-BL-057 (§8 FLAGGED — payments-module gap fix): InsuranceModule needs it
   // for the auto-debit THIN LINK (linkAutopayMandate reads a mandate's status/purpose/owner via
@@ -233,6 +244,7 @@ export class PaymentsModule implements OnModuleInit {
     private readonly settlementStatementsCadenceJob: SettlementStatementsCadenceJob,
     private readonly payoutExecutionCadenceJob: PayoutExecutionCadenceJob,
     private readonly payoutBatchExpiryClock: PayoutBatchExpiryClock,
+    private readonly payoutBatchStallReleaseClock: PayoutBatchStallReleaseClock,
   ) {}
   onModuleInit(): void {
     this.registry.register(this.orderCompleted);   // settlement split + settlement line
@@ -263,5 +275,7 @@ export class PaymentsModule implements OnModuleInit {
     if (this.config.jobs.payoutExecution.enabled) this.jobRegistry.register(this.payoutExecutionCadenceJob);
     // PC-56 FOLLOW-17b E-1: pending_approval → expired past the cut-off, claims released unpaid — every 15 min, OFF until `payout_batch_expiry` is ON
     this.jobRegistry.register(this.payoutBatchExpiryClock);
+    // PC-56 FOLLOW-18 D-1: a never-sent payout leaves a signed batch 72 h past execute_at, unpaid — hourly, OFF until `payout_batch_stall_release` is ON
+    this.jobRegistry.register(this.payoutBatchStallReleaseClock);
   }
 }

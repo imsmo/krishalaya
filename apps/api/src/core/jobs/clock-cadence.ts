@@ -47,6 +47,11 @@
 //                                           back to the queue, unpaid, as a rejection sends them — behind `payout_batch_expiry` (0274, OFF:
 //                                           no query while OFF) — no money moves; approved batches are never touched; an undecided batch
 //                                           holds its type's uq_payout_batch_pending slot at most one tick past its cut-off
+//   payout-batch-stall-release every 60 min PC-56 FOLLOW-18 D-1 (MONEY TERRITORY, Law 9; 0275): a payout that was NEVER SENT, queued in a
+//                                           SIGNED batch more than 72 h past its execute_at, leaves the batch unpaid (still queued, for a new
+//                                           two-person batch); the existing close then finishes the batch — behind `payout_batch_stall_release`
+//                                           (0275, OFF: no query while OFF) — no money moves; the payouts trigger refuses any payout that
+//                                           might be in flight; hourly is ample against a 72 h grace
 export const CLOCK_CADENCE_MS = Object.freeze({
   'seller-confirm-timeout': 5 * 60_000,
   'quality-window-complete': 15 * 60_000,
@@ -61,6 +66,7 @@ export const CLOCK_CADENCE_MS = Object.freeze({
   'equipment-booking-confirm-timeout': 15 * 60_000,
   'membership-lapse': 60 * 60_000,
   'payout-batch-expiry': 15 * 60_000,
+  'payout-batch-stall-release': 60 * 60_000,
 } as const);
 
 export type ClockName = keyof typeof CLOCK_CADENCE_MS;

@@ -1209,6 +1209,28 @@ INSERT INTO notification_event_variables (event_code, name, source_ref, sample_v
  ('payout.batch_expired','payoutCount','the number of queued payouts the expiry released from the batch (PayoutBatchRepository.releaseClaims)','3',true)
 ON CONFLICT (event_code, name) DO NOTHING;
 
+-- PC-56 FOLLOW-18 D-1 · **NEVER-SENT PAYOUTS LEAVE A STALLED APPROVED BATCH; ITS MAKER IS TOLD** — so switching
+-- `payout_batch_stall_release` ON sends real words to a person. Migration 0275 catalogues the event (also here, ON CONFLICT DO NOTHING); the
+-- map routes `payments.payout_batch_items_released` to it, recipient = the batch's maker (`makerUserId`). Push + in-app × en/hi/gu.
+-- NO AMOUNT. Variables: `executeOn` (DD/MM/YYYY, the India day of execute_at), `payoutCount` (the payouts released). Above the backfill.
+INSERT INTO notification_events (code, default_name, priority, default_channels, user_can_opt_out, batchable) VALUES
+ ('payout.batch_items_released', 'Unsent payouts left an approved payout batch', 'important', '["push","inapp"]', true, false)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO notification_templates (event_code, channel, language_code, tenant_id, subject, body, provider_template_ref, is_active) VALUES
+ ('payout.batch_items_released','push','en',NULL,'Unsent payouts left your approved batch','{{payoutCount}} payouts in the approved batch set to pay on {{executeOn}} were never sent, and the batch could not finish with them. They have left that batch unpaid, are back in the queue, and will go in the next batch that is prepared — which needs a second person''s approval again.',NULL,true),
+ ('payout.batch_items_released','push','hi',NULL,'मंज़ूर बैच से न भेजे गए भुगतान निकाले गए','{{executeOn}} को भुगतान के लिए मंज़ूर बैच के {{payoutCount}} भुगतान कभी भेजे नहीं गए, और उनके रहते बैच पूरा नहीं हो सका। वे बिना चुकाए उस बैच से निकलकर कतार में वापस आ गए हैं और अगले तैयार किए गए बैच में जाएंगे — जिसे फिर से किसी दूसरे व्यक्ति की मंज़ूरी चाहिए।',NULL,true),
+ ('payout.batch_items_released','push','gu',NULL,'મંજૂર બેચમાંથી ન મોકલાયેલી ચુકવણીઓ કાઢવામાં આવી','{{executeOn}} ના રોજ ચૂકવવા માટે મંજૂર બેચની {{payoutCount}} ચુકવણીઓ ક્યારેય મોકલાઈ નહીં, અને તેમના રહેતાં બેચ પૂરો થઈ શક્યો નહીં. તે ચૂકવ્યા વગર એ બેચમાંથી નીકળીને કતારમાં પાછી આવી છે અને તૈયાર થનાર આગલા બેચમાં જશે — જેને ફરીથી બીજી વ્યક્તિની મંજૂરી જોઈએ.',NULL,true),
+ ('payout.batch_items_released','inapp','en',NULL,'Unsent payouts left your approved batch','{{payoutCount}} payouts in the approved batch set to pay on {{executeOn}} were never sent, and the batch could not finish with them. They have left that batch unpaid, are back in the queue, and will go in the next batch that is prepared — which needs a second person''s approval again.',NULL,true),
+ ('payout.batch_items_released','inapp','hi',NULL,'मंज़ूर बैच से न भेजे गए भुगतान निकाले गए','{{executeOn}} को भुगतान के लिए मंज़ूर बैच के {{payoutCount}} भुगतान कभी भेजे नहीं गए, और उनके रहते बैच पूरा नहीं हो सका। वे बिना चुकाए उस बैच से निकलकर कतार में वापस आ गए हैं और अगले तैयार किए गए बैच में जाएंगे — जिसे फिर से किसी दूसरे व्यक्ति की मंज़ूरी चाहिए।',NULL,true),
+ ('payout.batch_items_released','inapp','gu',NULL,'મંજૂર બેચમાંથી ન મોકલાયેલી ચુકવણીઓ કાઢવામાં આવી','{{executeOn}} ના રોજ ચૂકવવા માટે મંજૂર બેચની {{payoutCount}} ચુકવણીઓ ક્યારેય મોકલાઈ નહીં, અને તેમના રહેતાં બેચ પૂરો થઈ શક્યો નહીં. તે ચૂકવ્યા વગર એ બેચમાંથી નીકળીને કતારમાં પાછી આવી છે અને તૈયાર થનાર આગલા બેચમાં જશે — જેને ફરીથી બીજી વ્યક્તિની મંજૂરી જોઈએ.',NULL,true)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO notification_event_variables (event_code, name, source_ref, sample_value, is_required) VALUES
+ ('payout.batch_items_released','executeOn','payout_batches.execute_at, as the India (Asia/Kolkata) calendar day DD/MM/YYYY','07/12/2026',true),
+ ('payout.batch_items_released','payoutCount','the number of never-sent payouts the stall release took out of the batch (PayoutBatchRepository.releaseStalled)','2',true)
+ON CONFLICT (event_code, name) DO NOTHING;
+
 -- NOTE (TENANT-6d-1): the block above sits BEFORE this backfill on purpose. The first draft appended it to the END
 -- of the file and the three new SMS rows shipped with `serving_version_id = NULL` - which is EXACTLY the defect
 -- TENANT-6c-2 closed (0122's send-time gate INNER JOINs the serving version, so an unversioned template resolves to

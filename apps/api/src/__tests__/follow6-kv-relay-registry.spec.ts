@@ -93,8 +93,9 @@ describe('PC-56 FOLLOW-7 H-1 · every hand-off is followed into its callees, and
   }
 
   // PC-56 FOLLOW-17b E-1: +1 — payout-batch-expiry.job.ts hands its kv_relay client to PayoutBatchRepository.findDueForExpiry (24 → 25)
-  it('there are 25 hand-offs, and each names in `follows` the function where its executor starts — as the source walk finds it', () => {
-    expect(handoffs.length).toBe(25);
+  // PC-56 FOLLOW-18 D-1: +1 — payout-batch-stall-release.job.ts hands its kv_relay client to PayoutBatchRepository.findStalledForRelease (25 → 26)
+  it('there are 26 hand-offs, and each names in `follows` the function where its executor starts — as the source walk finds it', () => {
+    expect(handoffs.length).toBe(26);
     const problems: string[] = [];
     for (const h of handoffs) {
       const root = roots[h.at];

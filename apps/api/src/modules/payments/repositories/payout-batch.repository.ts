@@ -235,6 +235,60 @@ export class PayoutBatchRepository {
     return (r.rowCount ?? 0) > 0;
   }
 
+  /* ---------------- the stall release (PC-56 FOLLOW-18 D-1, migration 0275, behind payout_batch_stall_release) ---------------- */
+  // The never-sent condition and the 72 h grace are written out in each statement below (and in 0275's trigger) — the same five columns
+  // as payout-batch.state.ts `neverSent`, the same hours as PAYOUT_BATCH_STALL_GRACE_HOURS; follow18-stall-release.spec.ts compares them.
+
+  /** THE CLAIM (kv_relay, the runner's pool; it reads every column of payout_batches and payouts already — 0143): the SIGNED batches more
+   *  than the grace past their execute_at that hold at least one never-sent queued payout. A candidate list only — no lock, no write: each
+   *  is re-read under its own lock as kv_app, in its own tenant, and decided by payout-batch.state.ts `stallReleaseFor`. */
+  async findStalledForRelease(tx: TxContext, limit: number): Promise<Array<{ id: string; tenantId: string }>> {
+    const r = await tx.query<{ id: string; tenant_id: string }>(
+      `SELECT b.id::text AS id, b.tenant_id::text AS tenant_id FROM payout_batches b
+        WHERE b.status IN ('approved', 'executing') AND b.tenant_id IS NOT NULL AND b.execute_at IS NOT NULL
+          AND now() > b.execute_at + interval '72 hours'
+          AND EXISTS (SELECT 1 FROM payouts p WHERE p.batch_id = b.id AND p.status = 'queued' AND p.auto_attempts = 0
+                         AND p.gateway_payout_id IS NULL AND p.failure_code IS NULL AND p.failure_reason IS NULL AND p.next_retry_at IS NULL)
+        ORDER BY b.execute_at ASC, b.id ASC LIMIT $1`, [limit]);
+    return r.rows.map((x) => ({ id: x.id, tenantId: x.tenant_id }));
+  }
+
+  /** The batch the stall release is asked about, read UNDER LOCK inside the tenant's own tx (RLS), with the DATABASE's clock. The close
+   *  locks the same row (SKIP LOCKED), so a batch being released is not closed in the same instant. */
+  async lockForStallRelease(tx: TxContext, tenantId: string, id: string): Promise<(PayoutBatchApprovalRow & { dbNow: Date }) | null> {
+    const r = await tx.query(`SELECT ${COLS}, now() AS db_now FROM payout_batches WHERE id=$1 AND tenant_id=$2 FOR UPDATE`, [id, tenantId]);
+    return r.rows[0] ? { ...toApprovalRow(r.rows[0]), dbNow: r.rows[0].db_now } : null;
+  }
+
+  /** The batch's QUEUED payouts with their send marks, locked (FOR UPDATE: the executor's claim skips them while held — SKIP LOCKED — and
+   *  a payout it already holds is waited for, then re-read: by then it is `processing` and not here). */
+  async queuedItemsForUpdate(tx: TxContext, tenantId: string, batchId: string): Promise<Array<{
+    id: string; status: string; autoAttempts: number; gatewayPayoutId: string | null; failureCode: string | null; failureReason: string | null; nextRetryAt: Date | null;
+  }>> {
+    const r = await tx.query<{ id: string; status: string; auto_attempts: number; gateway_payout_id: string | null; failure_code: string | null; failure_reason: string | null; next_retry_at: Date | null }>(
+      `SELECT id::text AS id, status::text AS status, auto_attempts, gateway_payout_id, failure_code, failure_reason, next_retry_at
+         FROM payouts WHERE tenant_id=$1 AND batch_id=$2 AND status='queued' ORDER BY id FOR UPDATE`, [tenantId, batchId]);
+    return r.rows.map((x) => ({
+      id: x.id, status: x.status, autoAttempts: Number(x.auto_attempts), gatewayPayoutId: x.gateway_payout_id ?? null,
+      failureCode: x.failure_code ?? null, failureReason: x.failure_reason ?? null, nextRetryAt: x.next_retry_at ?? null,
+    }));
+  }
+
+  /** THE RELEASE: batch_id → NULL for the named payouts, which STAY queued and unpaid. The WHERE restates the never-sent condition and the
+   *  stalled batch on the database clock, so a payout that left the queue, or a batch that closed, in between finds nothing to update.
+   *  0275's trigger refuses any other release from a signed batch, for every role — this WHERE is the manners, the trigger the guarantee. */
+  async releaseStalled(tx: TxContext, tenantId: string, batchId: string, payoutIds: string[]): Promise<string[]> {
+    if (payoutIds.length === 0) return [];
+    const r = await tx.query<{ id: string }>(
+      `UPDATE payouts SET batch_id=NULL, updated_at=now()
+        WHERE tenant_id=$1 AND batch_id=$2 AND id = ANY($3::uuid[]) AND status='queued' AND auto_attempts = 0
+          AND gateway_payout_id IS NULL AND failure_code IS NULL AND failure_reason IS NULL AND next_retry_at IS NULL
+          AND EXISTS (SELECT 1 FROM payout_batches b WHERE b.id = $2 AND b.tenant_id = $1 AND b.status IN ('approved', 'executing')
+                         AND b.execute_at IS NOT NULL AND now() > b.execute_at + interval '72 hours')
+        RETURNING id::text AS id`, [tenantId, batchId, payoutIds]);
+    return r.rows.map((x) => x.id).sort();
+  }
+
   /** A tenant setting, raw (the shape 0139's refund gate reads its threshold with — one dialect, not two). */
   async settingValue(tx: TxContext, tenantId: string, key: string): Promise<unknown | null> {
     const r = await tx.query(`SELECT value FROM tenant_settings WHERE tenant_id=$1 AND key=$2`, [tenantId, key]);

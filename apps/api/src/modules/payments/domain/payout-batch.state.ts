@@ -114,3 +114,49 @@ export function expiryStepFor(from: PayoutBatchStatus, cutOffAt: Date | null, no
   assertTransition(from, 'expired');
   return 'expired';
 }
+
+/* ------------------------------------------------------------------------------------------------
+ * PC-56 FOLLOW-18 D-1 · AN APPROVED BATCH ALWAYS FINISHES (migration 0275, flag payout_batch_stall_release)
+ * ---------------------------------------------------------------------------------------------- */
+
+/** STALL_GRACE: how long past its `execute_at` a SIGNED batch may hold a never-sent payout before that payout leaves it, unpaid. 72 h =
+ *  three times the longest retry backoff step (RETRY_BACKOFF_MINUTES' 24 h), a weekend plus a bank holiday for a payee to fix a ₹1-check
+ *  failure, 864 executor ticks. 0275's payouts trigger holds the SAME number (`interval '72 hours'`; follow18-stall-release.spec.ts
+ *  compares). TODO(platform setting): make it a platform setting_definitions row — read in the trigger and here — rather than a constant. */
+export const PAYOUT_BATCH_STALL_GRACE_HOURS = 72;
+export const PAYOUT_BATCH_STALL_GRACE_MS = PAYOUT_BATCH_STALL_GRACE_HOURS * 3_600_000;
+
+/** The batch statuses a stuck item may leave: SIGNED, not yet closed. Never a draft (pending_approval / open: those release by their own
+ *  rules), never a closed batch (executed / failed: history). */
+export const STALL_RELEASE_BATCH_STATUSES: readonly PayoutBatchStatus[] = Object.freeze(['approved', 'executing'] as const);
+
+/** The durable columns of a payout that say whether it was EVER sent (build_follow18_notes.md §0 S-4). */
+export interface PayoutSendMarks {
+  status: string;
+  autoAttempts: number;
+  gatewayPayoutId: string | null;
+  failureCode: string | null;
+  failureReason: string | null;
+  nextRetryAt: Date | null;
+}
+
+/** NEVER SENT: still `queued`, and no mark of ever having left the queue — no counted attempt (0275: the counter never goes down and the
+ *  way back into the queue must raise it, so 0 means "never out of the queue"), no provider reference, no failure, no backoff. A payout
+ *  that MIGHT be in flight (processing, or one that ever was) is never never-sent. 0275's trigger checks the same five columns. */
+export function neverSent(p: PayoutSendMarks): boolean {
+  return p.status === 'queued' && p.autoAttempts === 0 && p.gatewayPayoutId === null && p.failureCode === null
+    && p.failureReason === null && p.nextRetryAt === null;
+}
+
+/** Is this batch STALLED — signed, and more than the grace past its execute_at on the DATABASE clock? A batch with no execute_at is never
+ *  stalled by guesswork (none is prepared or submitted without one since 0273). */
+export function isStalledBatch(status: PayoutBatchStatus, executeAt: Date | null, now: Date): boolean {
+  if (!STALL_RELEASE_BATCH_STATUSES.includes(status) || executeAt === null) return false;
+  return now.getTime() > executeAt.getTime() + PAYOUT_BATCH_STALL_GRACE_MS;
+}
+
+/** The stall-release step for ONE payout of ONE batch, decided HERE (Law 5) and nowhere else: a never-sent payout of a stalled batch is
+ *  'release' (batch_id → NULL; it STAYS queued — no payout status moves, so payout.state.ts is not asked); anything else is null. */
+export function stallReleaseFor(batch: { status: PayoutBatchStatus; executeAt: Date | null }, payout: PayoutSendMarks, now: Date): 'release' | null {
+  return isStalledBatch(batch.status, batch.executeAt, now) && neverSent(payout) ? 'release' : null;
+}

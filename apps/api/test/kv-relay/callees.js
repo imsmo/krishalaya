@@ -20,6 +20,9 @@
 // five columns (no lock, no UPDATE: each move is kv_app's), and the clock reads `membership_auto_lapse` (OFF) before anything else.
 // PC-56 FOLLOW-17b E-1: the payout-batch expiry clock claims through findDueForExpiry (kv_relay reads payout_batches already: no grant, no
 // lock, no write as kv_relay); each expiry is kv_app's, under RLS (PayoutBatchExpiryService), and the clock reads `payout_batch_expiry` first.
+// PC-56 FOLLOW-18 D-1: the stall-release clock claims through findStalledForRelease (kv_relay reads payout_batches and payouts already: no
+// grant, no lock, no write as kv_relay); each release is kv_app's, under RLS (PayoutBatchStallReleaseService); the clock reads
+// `payout_batch_stall_release` first.
 // MONEY CALLEES (payouts, payout batches, settlement lines, subscriptions, saas invoices) are only READ here, never edited: their
 // statements are EXPLAINed (no row is touched: PREPARE/EXPLAIN inside a READ ONLY transaction that is rolled back).
 'use strict';
@@ -513,6 +516,19 @@ module.exports = {
   "apps/api/src/modules/payments/repositories/payout-batch.repository.ts#PayoutBatchRepository.findDueForExpiry(tx)": {
     statements: [
       "`SELECT id::text AS id, tenant_id::text AS tenant_id FROM payout_batches WHERE status = 'pending_approval' AND tenant_id IS NOT NULL AND cut_off_at IS NOT NULL AND cut_off_at <= now() ORDER BY cut_off_at ASC, id ASC LIMIT $1`",
+    ],
+    calls: [],
+  },
+  "apps/api/src/modules/payments/jobs/payout-batch-stall-release.job.ts#PayoutBatchStallReleaseJob.run(tx)": {
+    statements: [
+    ],
+    calls: [
+      "apps/api/src/modules/payments/repositories/payout-batch.repository.ts#PayoutBatchRepository.findStalledForRelease(tx)",
+    ],
+  },
+  "apps/api/src/modules/payments/repositories/payout-batch.repository.ts#PayoutBatchRepository.findStalledForRelease(tx)": {
+    statements: [
+      "`SELECT b.id::text AS id, b.tenant_id::text AS tenant_id FROM payout_batches b WHERE b.status IN ('approved', 'executing') AND b.tenant_id IS NOT NULL AND b.execute_at IS NOT NULL AND now() > b.execute_at + interval '72 hours' AND EXISTS (SELECT 1 FROM payouts p WHERE p.batch_id = b.id AND p.status = 'queued' AND p.auto_attempts = 0 AND p.gateway_payout_id IS NULL AND p.failure_code IS NULL AND p.failure_reason IS NULL AND p.next_retry_at IS NULL) ORDER BY b.execute_at ASC, b.id ASC LIMIT $1`",
     ],
     calls: [],
   },

@@ -55,3 +55,24 @@ export async function testClockMakeBatchDue(db: Pool, batchId: string): Promise<
     throw e;
   } finally { c.release(); }
 }
+
+/**
+ * PC-56 FOLLOW-18 · THE TEST CLOCK, FURTHER BACK: moves a batch's window `hoursAgo` hours into the past (execute_at = now() − hoursAgo h,
+ * cut_off_at a minute before it) — standing in for days passing over a SIGNED batch, which a test cannot wait for and which 0268 refuses
+ * every role (execute_at never moves earlier). Same discipline as testClockMakeBatchDue: the owner, its own transaction, row triggers off
+ * (CHECK constraints still hold), only the two clock columns. Never used to arrange anything a role's power is asserted against.
+ */
+export async function testClockAgeBatch(db: Pool, batchId: string, hoursAgo: number): Promise<void> {
+  const c = await db.connect();
+  try {
+    await c.query('BEGIN');
+    await c.query(`SET LOCAL session_replication_role = replica`);
+    await c.query(
+      `UPDATE payout_batches SET cut_off_at = now() - make_interval(hours => $2::int) - interval '1 minute', execute_at = now() - make_interval(hours => $2::int) WHERE id = $1`,
+      [batchId, hoursAgo]);
+    await c.query('COMMIT');
+  } catch (e) {
+    await c.query('ROLLBACK').catch(() => undefined);
+    throw e;
+  } finally { c.release(); }
+}

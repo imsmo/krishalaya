@@ -19,7 +19,7 @@ import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
 import { markBankVerified } from '../../../../test/helpers/bank-verified';
-import { arrangePendingBatch, decideBatch, testClockMakeBatchDue } from '../../../../test/helpers/payout-batch';
+import { arrangePendingBatch, decideBatch, testClockAgeBatch, testClockMakeBatchDue } from '../../../../test/helpers/payout-batch';
 
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
@@ -210,7 +210,9 @@ run('PC-56 HARDEN-2 · 0268 · the payout gate trusts no one, again (integration
       const got: string[] = []; const want: string[] = [];
       for (const [from, to] of pairs) {
         const p = await payoutIn(from);
-        const r = await as(null, `UPDATE payouts SET status=$2 WHERE id=$1`, [p, to], { commit: false });
+        // PC-56 FOLLOW-18 (0275, PAYOUT_ATTEMPTS_KEPT): the way back into the queue must count the attempt — the probe writes the move
+        // the way requeueFailed does (the counter raised); the same move WITHOUT the count is refused in its own test below.
+        const r = await as(null, `UPDATE payouts SET status=$2, auto_attempts = auto_attempts + $3 WHERE id=$1`, [p, to, to === 'queued' ? 1 : 0], { commit: false });
         const admitted = r.code === null;
         if (!admitted) expect([from, to, r.code, r.message]).toEqual([from, to, '23514', expect.stringContaining('PAYOUT_ILLEGAL_TRANSITION')]);
         got.push(`${from}->${to}:${admitted}`); want.push(`${from}->${to}:${payoutDbAdmits(from, to)}`);
@@ -220,6 +222,30 @@ run('PC-56 HARDEN-2 · 0268 · the payout gate trusts no one, again (integration
       for (const [f, t] of [['processing', 'reversed'], ['queued', 'success'], ['failed', 'queued']] as const) expect([f, t, payoutDbAdmits(f, t)]).toEqual([f, t, true]);
       for (const [f, t] of [['cancelled', 'queued'], ['reversed', 'queued'], ['success', 'queued'], ['processing', 'queued'], ['reversed', 'success']] as const) expect([f, t, payoutDbAdmits(f, t)]).toEqual([f, t, false]);
     }, 120000);
+  });
+
+  // ── FOLLOW-18 (0275) · the attempt counter is durable ────────────────────────────────────────────────────────────────────────────
+  describe('FOLLOW-18 · PAYOUT_ATTEMPTS_KEPT (0275): auto_attempts never goes down; failed → queued must raise it', () => {
+    it('failed → queued WITHOUT raising the counter → 23514 PAYOUT_ATTEMPTS_KEPT, for kv_relay (status only), kv_app and the owner; raised → admitted', async () => {
+      const p = await payoutIn('failed');
+      for (const [role, opts] of [['kv_relay', {}], ['kv_app', { tenant: tenantA }], [null, {}]] as const) {
+        const r = await as(role, `UPDATE payouts SET status='queued', updated_at=now() WHERE id=$1`, [p], { ...opts, commit: false });
+        expect([role, r.code]).toEqual([role, '23514']);
+        expect(r.message).toContain('PAYOUT_ATTEMPTS_KEPT (0275)');
+      }
+      expect((await as('kv_app', `UPDATE payouts SET status='queued', auto_attempts=auto_attempts+1, next_retry_at=now() WHERE id=$1`, [p], { tenant: tenantA, commit: false })).code).toBeNull();
+      expect((await payout(p)).s).toBe('failed');
+    });
+    it('the counter never goes down — on a queued payout, a failed one, for kv_app and the owner', async () => {
+      const q = await newPayout();
+      await admin.query(`UPDATE payouts SET auto_attempts = 2 WHERE id=$1`, [q]);
+      const f = await payoutIn('failed');
+      await admin.query(`UPDATE payouts SET auto_attempts = 1 WHERE id=$1`, [f]);
+      for (const id of [q, f]) for (const [role, opts] of [['kv_app', { tenant: tenantA }], [null, {}]] as const) {
+        const r = await as(role, `UPDATE payouts SET auto_attempts = 0 WHERE id=$1`, [id], { ...opts, commit: false });
+        expect([role, r.code, r.message]).toEqual([role, '23514', expect.stringContaining('PAYOUT_ATTEMPTS_KEPT (0275)')]);
+      }
+    });
   });
 
   // ── R2-H2 · the two-person rule ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -514,6 +540,53 @@ run('PC-56 HARDEN-2 · 0268 · the payout gate trusts no one, again (integration
       expect(await payout(p)).toEqual({ s: 'queued', batch_id: null });
       expect((await admin.query(`SELECT amount_minor::text a FROM payouts WHERE id=$1`, [p])).rows[0].a).toBe(AMOUNT.toString());
     }, 180000);
+    // PC-56 FOLLOW-18 (0275, Law 9 — the lead's D-1): from a SIGNED batch (approved / executing) the release is admitted ONLY for a payout
+    // that was NEVER SENT, and ONLY more than 72 h past the batch's execute_at — checked by the trigger, for kv_app (the stall-release path's
+    // role) and the owner alike. Any mark of having been out of the queue (an attempt, a provider reference, a failure, a backoff) refuses it.
+    it('THE STALL RELEASE MATRIX · approved / executing × {before execute_at, 10 h past, 80 h past} × {never sent, each of the five marks}: admitted ONLY never-sent, past 72 h', async () => {
+      const MARKS: Record<string, string | null> = {
+        never_sent: null,
+        attempt: `auto_attempts = 1`,
+        provider_ref: `gateway_payout_id = 'pout_f18_' || left(id::text, 8)`,
+        failure_code: `failure_code = 'gateway_timeout'`,
+        failure_reason: `failure_reason = 'timed out at the provider'`,
+        backoff: `auto_attempts = 1, next_retry_at = now() - interval '1 minute'`,
+      };
+      const AGES: Array<[string, number | null]> = [['not_due', null], ['10h_past', 10], ['80h_past', 80]];
+      const RELEASE = `UPDATE payouts SET batch_id=NULL, updated_at=now() WHERE tenant_id=$1 AND batch_id=$2 AND status='queued' RETURNING id`;
+      const got: string[] = []; const want: string[] = [];
+      for (const st of ['approved', 'executing'] as const) for (const [age, hours] of AGES) for (const [mark, set] of Object.entries(MARKS)) {
+        const b = await arrangePendingBatch(admin, { tenant: tenantA, maker, executeAt: new Date(Date.now() + 3 * HOUR), batchType: `h2s_${randomUUID().slice(0, 8)}` });
+        const p = await newPayout({ batch: b });
+        await decideBatch(admin, b, 'approved', checker);
+        if (st === 'executing') await admin.query(`UPDATE payout_batches SET status='executing' WHERE id=$1`, [b]);
+        if (hours !== null) await testClockAgeBatch(admin, b, hours);
+        if (set) await admin.query(`UPDATE payouts SET ${set} WHERE id=$1`, [p]);
+        for (const [role, opts] of [['kv_app', { tenant: tenantA }], [null, {}]] as const) {
+          const r = await as(role, RELEASE, [tenantA, b], { ...opts, commit: false });
+          const admitted = r.code === null && r.rows.length === 1;
+          if (r.code !== null) expect([st, age, mark, role, r.code, r.message]).toEqual([st, age, mark, role, '23514', expect.stringContaining('PAYOUT_IMMUTABLE_FIELD (0260, 0268)')]);
+          got.push(`${st}/${age}/${mark}/${role ?? 'owner'}:${admitted}`);
+          want.push(`${st}/${age}/${mark}/${role ?? 'owner'}:${age === '80h_past' && mark === 'never_sent'}`);
+        }
+        expect(await payout(p)).toMatchObject({ s: 'queued', batch_id: b });   // every probe rolled back
+        await admin.query(`UPDATE payout_batches SET status='executed', executed_at=now() WHERE id=$1 AND status IN ('approved','executing')`, [b]).catch(() => undefined);
+      }
+      expect(got).toEqual(want);
+      // not vacuous: the admitted cell is in the walk for both signed statuses, and so is every refused mark past the grace
+      for (const st of ['approved', 'executing']) {
+        expect(want).toContain(`${st}/80h_past/never_sent/kv_app:true`);
+        for (const mark of Object.keys(MARKS).filter((m) => m !== 'never_sent')) expect(want).toContain(`${st}/80h_past/${mark}/kv_app:false`);
+      }
+      // a CLOSED batch never releases, however old and however unsent (executed): history
+      const b = await arrangePendingBatch(admin, { tenant: tenantA, maker, executeAt: new Date(Date.now() + 3 * HOUR), batchType: `h2s_${randomUUID().slice(0, 8)}` });
+      await newPayout({ batch: b });
+      await decideBatch(admin, b, 'approved', checker);
+      await testClockAgeBatch(admin, b, 80);
+      await admin.query(`UPDATE payout_batches SET status='executing' WHERE id=$1`, [b]);
+      await admin.query(`UPDATE payout_batches SET status='executed', executed_at=now() WHERE id=$1`, [b]);
+      expect((await as('kv_app', RELEASE, [tenantA, b], { tenant: tenantA, commit: false })).message).toContain('PAYOUT_IMMUTABLE_FIELD (0260, 0268)');
+    }, 300000);
   });
 
   // ── R2-M3 · search_path ───────────────────────────────────────────────────────────────────────────────────────────────────────

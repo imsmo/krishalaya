@@ -255,6 +255,12 @@ module.exports = {
     "'COMMIT'",
     "'ROLLBACK'",
   ],
+  "apps/api/src/modules/payments/jobs/payout-batch-stall-release.job.ts": [
+    "'BEGIN'",
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to PayoutBatchRepository.findStalledForRelease (FOLLOW-18 D-1, behind payout_batch_stall_release; MONEY TERRITORY, read only): those statements are the callee's, not this file's", follows: "apps/api/src/modules/payments/jobs/payout-batch-stall-release.job.ts#PayoutBatchStallReleaseJob.run(tx)" },
+    "'COMMIT'",
+    "'ROLLBACK'",
+  ],
   "apps/api/src/modules/payments/jobs/payout-execution.job.ts": [
     "'BEGIN'",
     { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to PayoutRepository.claimQueued (MONEY): those statements are the callee's, not this file's", follows: "apps/api/src/modules/payments/jobs/payout-execution.job.ts#PayoutExecutionJob.run(tx)" },
