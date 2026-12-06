@@ -32,11 +32,27 @@ export const PAYOUT_BATCH_TRANSITIONS: Readonly<Record<PayoutBatchStatus, readon
   executed: [],
   failed: [],
 };
+// PC-56 FOLLOW-12: no code writes the admin realm's two edges any more (admin-api payout-ops refuses by name and mirrors THIS table in
+// apps/admin-api/src/modules/payout-ops/domain/payout-batch.state.ts, drift-checked by follow12-batch-state-mirror.spec.ts).
 
 export class IllegalPayoutBatchTransitionError extends DomainError {
   constructor(from: PayoutBatchStatus, to: PayoutBatchStatus) {
     super('PAYOUT_BATCH_ILLEGAL_TRANSITION', `Cannot move payout batch from ${from} to ${to}`, 409, { from, to });
   }
+}
+
+/** PC-56 FOLLOW-12 (HARDEN-2 F3) · the legacy sweep's move open → executing. Its writer (`runBatch`) was deleted in FOLLOW-1a and
+ *  0174's ck_payout_batch_approval_evidence refuses it in the database; the edge stays in the table above because 0268's trigger
+ *  mirrors it (harden2-0268.spec.ts). The domain now refuses it BY NAME: an open run batch reaches `executing` only after it has
+ *  been signed, and nothing in this code base can sign an open batch (FOLLOW-12). */
+export class PayoutBatchNotApprovedError extends DomainError {
+  constructor(from: PayoutBatchStatus) {
+    super('PAYOUT_BATCH_NOT_APPROVED', `A ${from} payout batch cannot start executing: only a signed (approved) batch runs`, 409, { from });
+  }
+}
+/** Starting a run is legal only from a signed batch. */
+export function assertMayStartExecuting(from: PayoutBatchStatus): void {
+  if (from !== 'approved') throw new PayoutBatchNotApprovedError(from);
 }
 
 export function canTransition(from: PayoutBatchStatus, to: PayoutBatchStatus): boolean {

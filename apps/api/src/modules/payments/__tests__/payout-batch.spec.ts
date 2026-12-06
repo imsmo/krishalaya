@@ -2,15 +2,24 @@
 // aggregate + its state machine, and the wage-lane priority constants. Money is bigint minor units.
 // Service-level RLS/ledger behaviour is covered by payout-batch.integration.spec.ts (real Postgres).
 import { PayoutBatch } from '../domain/payout-batch.entity';
-import { canTransition, assertTransition, isTerminal, IllegalPayoutBatchTransitionError } from '../domain/payout-batch.state';
+import {
+  canTransition, assertTransition, isTerminal, IllegalPayoutBatchTransitionError, PayoutBatchNotApprovedError,
+} from '../domain/payout-batch.state';
+
+/** A SIGNED batch (PC-56 FOLLOW-12: only an approved batch starts executing — the legacy sweep's open → executing is refused). */
+const approved = (id: string, batchType: string) => PayoutBatch.rehydrate({
+  ...PayoutBatch.open({ id, tenantId: null, batchType }).toProps(), status: 'approved',
+});
 import { WAGE_LANE_PRIORITY, DEFAULT_PAYOUT_PRIORITY } from '../domain/payout.state';
 
 describe('PayoutBatch aggregate', () => {
   it('opens empty and accumulates settled payouts (total + count)', () => {
-    const b = PayoutBatch.open({ id: 'b1', tenantId: null, batchType: 'wage_lane' });
-    expect(b.status).toBe('open');
+    const o = PayoutBatch.open({ id: 'b1', tenantId: null, batchType: 'wage_lane' });
+    expect(o.status).toBe('open');
+    expect(o.totalMinor).toBe(0n);
+    expect(o.count).toBe(0);
+    const b = approved('b1', 'wage_lane');
     expect(b.totalMinor).toBe(0n);
-    expect(b.count).toBe(0);
     b.markExecuting();
     b.addSettled(5000n);
     b.addSettled(2500n);
@@ -30,9 +39,20 @@ describe('PayoutBatch aggregate', () => {
   });
 
   it('cannot add to a finalized batch', () => {
-    const b = PayoutBatch.open({ id: 'b3', tenantId: null, batchType: 'settlement' });
+    const b = approved('b3', 'settlement');
     b.markExecuting(); b.markExecuted();
     expect(() => b.addSettled(100n)).toThrow();
+  });
+
+  it('FOLLOW-12 (HARDEN-2 F3): an OPEN batch never starts executing — PAYOUT_BATCH_NOT_APPROVED, and it stays open', () => {
+    const b = PayoutBatch.open({ id: 'b4', tenantId: 't1', batchType: 'loan_disbursement' });
+    expect(() => b.markExecuting()).toThrow(PayoutBatchNotApprovedError);
+    try { b.markExecuting(); } catch (e) { expect((e as { code?: string }).code).toBe('PAYOUT_BATCH_NOT_APPROVED'); }
+    expect(b.status).toBe('open');
+    for (const st of ['pending_approval', 'rejected', 'expired', 'executing', 'executed', 'failed'] as const) {
+      const x = PayoutBatch.rehydrate({ ...b.toProps(), status: st });
+      expect(() => x.markExecuting()).toThrow(PayoutBatchNotApprovedError);
+    }
   });
 });
 

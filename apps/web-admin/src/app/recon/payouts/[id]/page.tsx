@@ -9,21 +9,22 @@
 // already made. 0114 adds the columns, the tenth maker-checker constraint and a BEFORE UPDATE trigger that refuses to
 // let a batched payout leave `queued` unless its batch is approved.
 //
-// MAKER-CHECKER BY ABSENCE. When the viewer opened the batch, the Approve control is NOT RENDERED — not rendered and
-// disabled. A disabled button teaches an operator that they nearly have the right to authorise their own disbursement;
-// an absent one beside a line naming the rule teaches them to find a colleague.
+// MAKER-CHECKER BY ABSENCE — and, since PC-56 FOLLOW-12, NO DECISION CONTROL AT ALL. The platform console follows the batch state
+// machine: it may only ever decide a pending_approval batch, never its maker's, and it has no lawful write for that decision
+// (build_follow12_notes.md §STOP). The Approve and Return forms are removed; the decision panel explains, in every state, why.
+// Every read names the batch's tenant (`?tenantId=`): admin-api sets it inside the transaction, so another tenant's batch is 404.
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireAdmin } from '../../../../lib/admin-auth';
 import { adminGet, AdminApiError } from '../../../../lib/admin-client';
 import { getTranslator } from '../../../../lib/i18n';
-import { approveBatchAction, returnBatchAction, preflightBatchAction } from '../actions';
+import { preflightBatchAction } from '../actions';
 import { Button, Callout, EmptyState, StatusPill } from '@krishalaya/ui';
 import {
   approvalNoticeClass, approvalNoticeKey, bankCell, driftKey, failureKey, formatMinor, laneKey,
   payableDiffers, payoutStatusTone, phaseTone, phaseKey, preflightTone, preflightKey, preflightVerdict,
-  showApprove, showReturn, shortfallKey, type ApprovalKind, type Phase,
+  shortfallKey, type ApprovalKind, type Phase,
 } from '../../../../features/payouts/payouts';
 
 export const dynamic = 'force-dynamic';
@@ -35,7 +36,8 @@ export function generateMetadata(): Metadata {
 interface Detail {
   id: string; tenantId: string | null; batchType: string; status: string; phase: Phase; count: number;
   requestedMinor: string; settledMinor: string; shortfall: boolean; shortfallMinor: string;
-  openedByAdminId: string | null; approvedByAdminId: string | null; approvedAt: string | null;
+  openedByAdminId: string | null; preparedBy: string | null; decidedBy: string | null; decidedAt: string | null;
+  approvedByAdminId: string | null; approvedAt: string | null;
   returnedByAdminId: string | null; returnedAt: string | null; returnReason: string | null;
   executedAt: string | null; createdAt: string;
   preflight: { pass: boolean; checked: number; blocked: number; payableMinor: string; totalMinor: string; byFailure: Record<string, number> } | null;
@@ -43,7 +45,7 @@ interface Detail {
   recordedPreflight: Record<string, unknown> | null;
   recordedPreflightAt: string | null;
   drift: { drifted: boolean; reason?: string } | null;
-  approval: { kind: ApprovalKind; status?: string; blocked?: number };
+  approval: { kind: ApprovalKind; status?: string };
   payouts: {
     id: string; userId: string | null; purposeCode: string | null; bankLast4: string | null; bankIfsc: string | null;
     amountMinor: string; status: string; priority: number; failureCode: string | null; preflightFailures: string[];
@@ -55,7 +57,7 @@ interface Detail {
 export default async function PayoutBatchPage(
   props: {
     params: Promise<{ id: string }>;
-    searchParams: Promise<{ cursor?: string; ok?: string; error?: string }>;
+    searchParams: Promise<{ tenantId?: string; cursor?: string; ok?: string; error?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -63,10 +65,13 @@ export default async function PayoutBatchPage(
   await requireAdmin();
   const t = getTranslator();
 
+  // FOLLOW-12: a batch is read inside its tenant. No tenant in the link → there is nothing this realm can show (RLS), so 404.
+  const tenantId = (searchParams.tenantId ?? '').trim();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(tenantId)) notFound();
+
   let d: Detail | null = null; let notice: string | undefined;
   try {
-    const q = searchParams.cursor ? `?cursor=${encodeURIComponent(searchParams.cursor)}` : '';
-    const res = await adminGet<Detail | null>(`payouts/batches/${encodeURIComponent(params.id)}${q}`);
+    const res = await adminGet<Detail | null>(`payouts/batches/${encodeURIComponent(params.id)}`, { tenantId, cursor: searchParams.cursor });
     d = res.data ?? null;
   } catch (e) {
     if (e instanceof AdminApiError && e.status === 404) notFound();
@@ -76,13 +81,13 @@ export default async function PayoutBatchPage(
 
   const verdict = d ? preflightVerdict(d.preflight, d.preflightOverLimit) : 'not_run';
   const drift = d ? driftKey(d.drift) : null;
-  const kind = d?.approval.kind ?? 'no_preflight';
+  const kind: ApprovalKind = d?.approval.kind ?? 'not_pending';
 
   return (
     <main className="kv-page">
       <nav className="kv-breadcrumb" aria-label={t.t('nav.breadcrumb')}>
         <Link href="/recon">{t.t('nav.recon')}</Link> <span aria-hidden="true">/</span>{' '}
-        <Link href="/recon/payouts">{t.t('po.batches.title')}</Link> <span aria-hidden="true">/</span>{' '}
+        <Link href={`/recon/payouts?tenantId=${encodeURIComponent(tenantId)}`}>{t.t('po.batches.title')}</Link> <span aria-hidden="true">/</span>{' '}
         <span>{params.id.slice(0, 8)}</span>
       </nav>
 
@@ -150,9 +155,10 @@ export default async function PayoutBatchPage(
 
             {/* Re-running the preflight is itself recorded, including a FAILING result — which is the evidence that
                 somebody looked. */}
-            {d.status === 'open' ? (
+            {d.status === 'open' || d.status === 'pending_approval' ? (
               <form action={preflightBatchAction}>
                 <input type="hidden" name="id" value={d.id} />
+                <input type="hidden" name="tenantId" value={tenantId} />
                 <Button type="submit">{t.t('po.pf.run')}</Button>
               </form>
             ) : null}
@@ -167,6 +173,14 @@ export default async function PayoutBatchPage(
                 {/* Ids, not names. There is no `users` row behind an admin id — the realm-identity finding for the fifth
                     time — and rendering a display name would mean inventing an identity or joining to the wrong table. */}
                 <dd>{d.openedByAdminId ? d.openedByAdminId.slice(0, 8) : t.t('po.maker.unknown')}</dd>
+              </div>
+              <div>
+                <dt>{t.t('po.preparedBy')}</dt>
+                <dd>{d.preparedBy ? d.preparedBy.slice(0, 8) : t.t('po.maker.unknown')}</dd>
+              </div>
+              <div>
+                <dt>{t.t('po.decidedBy')}</dt>
+                <dd>{d.decidedBy ? `${d.decidedBy.slice(0, 8)} · ${(d.decidedAt ?? '').slice(0, 16).replace('T', ' ')}` : '—'}</dd>
               </div>
               <div>
                 <dt>{t.t('po.checker')}</dt>
@@ -186,46 +200,11 @@ export default async function PayoutBatchPage(
           <section className="kv-panel" aria-labelledby="po-decide">
             <h2 id="po-decide" className="kv-panel__title">{t.t('po.decide.title')}</h2>
 
-            {/* The notice is rendered in EVERY non-approvable state, including the approvable one's absence — the
-                control's absence without an explanation is just a missing button. */}
-            {!showApprove(kind) ? (
-              <p className={approvalNoticeClass(kind)} role="status">
-                {t.t(approvalNoticeKey(kind), {
-                  status: d.approval.status ?? d.status,
-                  blocked: String(d.approval.blocked ?? d.preflight?.blocked ?? 0),
-                })}
-              </p>
-            ) : null}
-
-            {showApprove(kind) ? (
-              <form action={approveBatchAction}>
-                <input type="hidden" name="id" value={d.id} />
-                {/* Every consequence stated here is now true: the money leaves, the audit row records who authorised it
-                    with the preflight they signed, and the farmer is notified on success (0114 seeds the
-                    `payout.credited` templates the platform had never had a producer for). */}
-                <p>{t.t('po.confirm.body', {
-                  n: String(d.preflight?.checked ?? d.count),
-                  amount: formatMinor(d.preflight?.payableMinor ?? d.requestedMinor),
-                })}</p>
-                <Callout tone="info">{t.t('po.confirm.recorded')}</Callout>
-                <Button type="submit" variant="danger">{t.t('po.approve')}</Button>
-              </form>
-            ) : null}
-
-            {showReturn(kind) ? (
-              <form action={returnBatchAction}>
-                <input type="hidden" name="id" value={d.id} />
-                <div className="kv-field">
-                  <label className="kv-field__label" htmlFor="po-reason">{t.t('po.return.reason')}</label>
-                  {/* 20 characters, matching 0114's CHECK. The maker is the only reader of this sentence and "no" is not
-                      a review. */}
-                  <textarea className="kv-input" id="po-reason" name="reason" minLength={20} maxLength={2000} required
-                    aria-describedby="po-reason-help" />
-                  <p className="kv-field__help" id="po-reason-help">{t.t('po.return.help')}</p>
-                </div>
-                <Button type="submit">{t.t('po.return')}</Button>
-              </form>
-            ) : null}
+            {/* FOLLOW-12: an explanation in EVERY state, and no control in any. The control's absence without a sentence would just
+                be a missing button. */}
+            <p className={approvalNoticeClass(kind)} role="status">
+              {t.t(approvalNoticeKey(kind), { status: d.approval.status ?? d.status })}
+            </p>
           </section>
 
           {/* ---------------- THE LINES ---------------- */}
@@ -272,7 +251,7 @@ export default async function PayoutBatchPage(
 
           {d.nextCursor ? (
             <nav className="kv-pager" aria-label={t.t('common.pagination')}>
-              <Button as={Link} href={`/recon/payouts/${encodeURIComponent(d.id)}?cursor=${encodeURIComponent(d.nextCursor)}`}>
+              <Button as={Link} href={`/recon/payouts/${encodeURIComponent(d.id)}?tenantId=${encodeURIComponent(tenantId)}&cursor=${encodeURIComponent(d.nextCursor)}`}>
                 {t.t('common.next')}
               </Button>
             </nav>

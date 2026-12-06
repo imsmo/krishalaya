@@ -3,8 +3,8 @@
 // Every test here pins a REFUSAL. That is the shape of this plane: the module's job is to not let money leave, and the
 // interesting assertions are all about what it declines to do.
 import {
-  approvalState, assertApprovable, assertReturnable, batchMoney, batchPhase, BATCH_STATUSES,
-  EXECUTABLE_STATUSES, RETURN_REASON_MIN, returnNeedsSecondPerson,
+  adminApprovalRefusal, adminReturnRefusal, approvalState, batchMoney, batchPhase, BATCH_STATUSES,
+  EXECUTABLE_STATUSES, REFUSAL_MESSAGE, RETURN_REASON_MIN,
 } from '../domain/batch-approval';
 import {
   preflight, preflightOne, preflightForStorage, preflightDrift, PREFLIGHT_FAILURES, type PreflightSubject,
@@ -13,8 +13,7 @@ import {
   cycleTile, componentTile, awaitingPayoutTile, runOutcome, statusFromCounts, statementBalance,
   statementEquation, pdfState, formatMinor, parseMinor, parseCycleDate, RUN_STALE_AFTER_MS, type SettlementRunRow,
 } from '../domain/settlement-cycle';
-import { SecondPersonRequiredError } from '../../../core/approval/two-person-rule';
-import { InvalidPayoutOpsError, InvalidPayoutQueryError } from '../domain/payout-ops.errors';
+import { InvalidPayoutQueryError, PayoutBatchRefusedError } from '../domain/payout-ops.errors';
 
 const subj = (o: Partial<PreflightSubject> = {}): PreflightSubject => ({
   payoutId: 'p1', userId: 'u1', amountMinor: 4738500n, bankVerified: true, bankLast4: '4417',
@@ -37,8 +36,10 @@ describe('EXECUTABLE_STATUSES — the states money may leave from', () => {
     expect(EXECUTABLE_STATUSES).not.toContain('returned');
     expect(EXECUTABLE_STATUSES).not.toContain('failed');
   });
-  it('the ratified status set matches 0114 ck_payout_batch_status', () => {
-    expect([...BATCH_STATUSES]).toEqual(['open', 'approved', 'returned', 'executing', 'executed', 'failed']);
+  it('the stored status set matches ck_payout_batch_status as 0174 left it (0114\'s six were stale since 0143 — FOLLOW-12)', () => {
+    expect([...BATCH_STATUSES].sort()).toEqual(
+      ['open', 'pending_approval', 'approved', 'rejected', 'expired', 'returned', 'executing', 'executed', 'failed'].sort());
+    expect(new Set(BATCH_STATUSES).size).toBe(9);
   });
 });
 
@@ -196,152 +197,98 @@ describe('preflightDrift', () => {
 /* APPROVAL                                                                                          */
 /* ================================================================================================ */
 
-const pf = (pass: boolean, checked = 3, blocked = 0) => ({ pass, checked, blocked });
+// PC-56 FOLLOW-12 · THE CONSOLE OBEYS THE BATCH STATE MACHINE. These replace ADMIN-6b's approvalState / assertApprovable /
+// assertReturnable cases, which pinned an `open` batch as approvable and returnable — a permission 0143's CHECKs refused on every
+// real batch (HARDEN-2 F1) and the lead has withdrawn. Every case below pins a REFUSAL, by name; none pins a permission, because
+// after FOLLOW-12 the platform console has none on a batch's status (build_follow12_notes.md §STOP).
 
-describe('approvalState — what the console DRAWS', () => {
-  it('is approvable for a second operator over a passing preflight', () => {
-    expect(approvalState({ status: 'open', count: 3, openedByAdminId: 'a1', viewerAdminId: 'a2', preflight: pf(true) }))
-      .toEqual({ kind: 'approvable' });
+describe('adminApprovalRefusal — what the server ALLOWS (nothing), and the name of each refusal', () => {
+  const ok = { status: 'pending_approval', preparedBy: 'maker-1', approverAdminId: 'op-2' };
+
+  it('an OPEN batch is never approvable: PAYOUT_BATCH_NOT_PENDING (it used to be the only approvable state)', () => {
+    expect(adminApprovalRefusal({ ...ok, status: 'open' })).toBe('PAYOUT_BATCH_NOT_PENDING');
   });
-
-  it('withholds the control from the MAKER', () => {
-    expect(approvalState({ status: 'open', count: 3, openedByAdminId: 'a1', viewerAdminId: 'a1', preflight: pf(true) }))
-      .toEqual({ kind: 'needs_other_operator' });
-  });
-
-  it('reports an already-decided batch as decided, even if its preflight has since gone bad', () => {
-    // Re-litigating a signed decision on a read screen is noise; "this was already approved" is the fact needed.
-    expect(approvalState({ status: 'approved', count: 3, openedByAdminId: 'a1', viewerAdminId: 'a2', preflight: pf(false, 3, 1) }))
-      .toEqual({ kind: 'already', status: 'approved' });
-  });
-
-  it('reports EMPTY before it reports a preflight verdict', () => {
-    // `preflight([])` correctly refuses to pass, and "0 blocked, does not pass" is a confusing way to say "there is
-    // nothing here".
-    expect(approvalState({ status: 'open', count: 0, openedByAdminId: 'a1', viewerAdminId: 'a2', preflight: pf(false, 0, 0) }))
-      .toEqual({ kind: 'empty' });
-  });
-
-  it('reports EMPTY from the batch COUNT even when the preflight found payouts', () => {
-    // `payout_batches.count` is maintained by the batch service; the preflight counts the payouts that actually point at
-    // the batch. THOSE CAN DISAGREE, and a batch whose own count says 0 while three payouts name it is a bookkeeping
-    // fault that should stop an approval, not be resolved silently in favour of whichever number is larger.
-    //
-    // This is the second mutation in this wave that survived for the same reason (see the `pass`-with-blocked case
-    // above): every input I had written was internally consistent, so two independent checks looked like one. The rule
-    // that comes out of it is sharper than "test the guard" — WHEN TWO FIELDS COULD DISAGREE, THE TEST MUST MAKE THEM
-    // DISAGREE, or a check on one of them is unverified no matter how many cases pass.
-    expect(approvalState({ status: 'open', count: 0, openedByAdminId: 'a1', viewerAdminId: 'a2', preflight: pf(true, 3, 0) }))
-      .toEqual({ kind: 'empty' });
-  });
-
-  it('refuses a preflight that claims to PASS while carrying blocked payouts', () => {
-    // `preflight()` can never produce this — `pass` is derived as `length > 0 && blocked === 0` — and that is exactly why
-    // the check exists twice. `approvalState` is also handed hand-built objects (the recorded jsonb on the batch row, a
-    // future caller, a replayed audit value), and a function on the money door must not depend on an invariant it did
-    // not compute. A mutation removing the `blocked > 0` branch survived until this test, because every case I had
-    // written was internally consistent and the `!pass` branch caught them all.
-    expect(approvalState({
-      status: 'open', count: 3, openedByAdminId: 'a1', viewerAdminId: 'a2',
-      preflight: { pass: true, checked: 3, blocked: 3 },
-    })).toEqual({ kind: 'blocked', blocked: 3 });
-  });
-
-  it('reports no_preflight distinctly from blocked', () => {
-    // One is a known problem, the other is not knowing — and a checker must not be shown a green button in the second
-    // case.
-    expect(approvalState({ status: 'open', count: 3, openedByAdminId: 'a1', viewerAdminId: 'a2', preflight: null }))
-      .toEqual({ kind: 'no_preflight' });
-  });
-
-  it('refuses a status it does not recognise rather than treating it as approvable', () => {
-    expect(approvalState({ status: 'quantum', count: 3, openedByAdminId: 'a1', viewerAdminId: 'a2', preflight: pf(true) }).kind)
-      .toBe('already');
-  });
-});
-
-describe('assertApprovable — what the server ALLOWS', () => {
-  const ok = { status: 'open', count: 3, openedByAdminId: 'a1', approverAdminId: 'a2', preflight: pf(true) };
-
-  it('permits a clean second-person approval', () => {
-    expect(() => assertApprovable(ok)).not.toThrow();
-  });
-
-  it('THROWS SecondPersonRequiredError for self-approval — the tenth maker-checker site', () => {
-    expect(() => assertApprovable({ ...ok, approverAdminId: 'a1' })).toThrow(SecondPersonRequiredError);
-  });
-
-  it('refuses on a failing preflight BEFORE it refuses on the two-person rule', () => {
-    // Order matters for the operator: learn about the substantive problem before being told to find a colleague.
-    try {
-      assertApprovable({ ...ok, approverAdminId: 'a1', preflight: pf(false, 214, 3) });
-      throw new Error('should have thrown');
-    } catch (e) {
-      expect(e).toBeInstanceOf(InvalidPayoutOpsError);
-      expect(e).not.toBeInstanceOf(SecondPersonRequiredError);
-      // ASSERTING THE MESSAGE, NOT ONLY THE TYPE. ADMIN-6's M23 survived because deleting a branch still threw the same
-      // class — the branch's whole purpose was the sentence it produced.
-      expect((e as InvalidPayoutOpsError).getResponse()).toMatchObject({
-        message: expect.stringContaining('3 of 214'),
-      });
+  it('every state but pending_approval is PAYOUT_BATCH_NOT_PENDING — decided, executing, legacy and unknown alike', () => {
+    for (const st of ['approved', 'rejected', 'expired', 'executing', 'executed', 'failed', 'returned', 'quantum']) {
+      expect([st, adminApprovalRefusal({ ...ok, status: st })]).toEqual([st, 'PAYOUT_BATCH_NOT_PENDING']);
     }
   });
-
-  it('refuses an empty batch', () => {
-    expect(() => assertApprovable({ ...ok, count: 0 })).toThrow(/no payouts/);
+  it('the state is judged BEFORE the person: an open batch by its "maker" is still NOT_PENDING', () => {
+    expect(adminApprovalRefusal({ status: 'open', preparedBy: 'op-2', approverAdminId: 'op-2' })).toBe('PAYOUT_BATCH_NOT_PENDING');
   });
-
-  it('refuses a preflight that claims to PASS while carrying blocked payouts', () => {
-    // The write-side twin of the display-side case above, and for the same reason: this function is the last thing
-    // between a request and money leaving, so it must not trust a `pass` flag it did not compute.
-    expect(() => assertApprovable({ ...ok, preflight: { pass: true, checked: 3, blocked: 3 } }))
-      .toThrow(/3 of 3/);
+  it('the maker never signs their own batch: PAYOUT_BATCH_SAME_PERSON', () => {
+    expect(adminApprovalRefusal({ ...ok, approverAdminId: 'maker-1' })).toBe('PAYOUT_BATCH_SAME_PERSON');
   });
-
-  it('refuses when there is no preflight at all', () => {
-    expect(() => assertApprovable({ ...ok, preflight: null })).toThrow(/no preflight/i);
+  it('a batch with NO recorded maker cannot prove a second person: PAYOUT_BATCH_SAME_PERSON (HARDEN-2, the api reads the same)', () => {
+    expect(adminApprovalRefusal({ ...ok, preparedBy: null })).toBe('PAYOUT_BATCH_SAME_PERSON');
   });
-
-  it('refuses a batch that is not open', () => {
-    expect(() => assertApprovable({ ...ok, status: 'returned' })).toThrow(/returned/);
+  it('an unidentified operator is refused as SAME_PERSON, never compared null-to-null', () => {
+    expect(adminApprovalRefusal({ ...ok, approverAdminId: '' })).toBe('PAYOUT_BATCH_SAME_PERSON');
   });
-
-  it('permits approval when the MAKER IS UNRECORDED, and that is deliberate', () => {
-    // The shared helper's documented rule: refusing an unknown initiator means nobody can ever approve a backfilled row,
-    // for ever. Two nulls must not compare equal — a mutation test on the scheme-version plane caught exactly that.
-    expect(() => assertApprovable({ ...ok, openedByAdminId: null })).not.toThrow();
+  it('a lawful second person on a pending batch meets the honest end: PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE — never "go"', () => {
+    expect(adminApprovalRefusal(ok)).toBe('PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE');
   });
 });
 
-describe('assertReturnable', () => {
-  it('needs a reason of at least the documented floor', () => {
-    expect(RETURN_REASON_MIN).toBe(20);
-    expect(() => assertReturnable({ status: 'open', reason: 'no', returnerAdminId: 'a1' })).toThrow(/20 characters/);
+describe('adminReturnRefusal — return to maker', () => {
+  const reason20 = 'x'.repeat(RETURN_REASON_MIN);
+  it('the floor is 20 characters (0114 / 0143)', () => { expect(RETURN_REASON_MIN).toBe(20); });
+  it('an OPEN batch has no maker to return to: PAYOUT_BATCH_NOT_PENDING', () => {
+    expect(adminReturnRefusal({ status: 'open', reason: 'Three payees have lapsed KYC; rebuild after re-verification.' }))
+      .toBe('PAYOUT_BATCH_NOT_PENDING');
+  });
+  it('19 characters is short; exactly 20 is not (the boundary, both sides)', () => {
+    expect(adminReturnRefusal({ status: 'pending_approval', reason: 'x'.repeat(RETURN_REASON_MIN - 1) })).toBe('PAYOUT_BATCH_NOTE_TOO_SHORT');
+    expect(adminReturnRefusal({ status: 'pending_approval', reason: reason20 })).toBe('PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE');
   });
   it('counts TRIMMED length, so whitespace does not buy a reason', () => {
-    expect(() => assertReturnable({ status: 'open', reason: `${' '.repeat(40)}bad`, returnerAdminId: 'a1' }))
-      .toThrow(/20 characters/);
+    expect(adminReturnRefusal({ status: 'pending_approval', reason: `${' '.repeat(40)}bad` })).toBe('PAYOUT_BATCH_NOTE_TOO_SHORT');
   });
-  it('accepts a real reason', () => {
-    expect(() => assertReturnable({
-      status: 'open', reason: 'Three payees have lapsed KYC; rebuild after re-verification.', returnerAdminId: 'a1',
-    })).not.toThrow();
+  it('a real reason on a pending batch: the machine has no return edge — PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE', () => {
+    expect(adminReturnRefusal({ status: 'pending_approval', reason: 'Three payees have lapsed KYC; rebuild after re-verification.' }))
+      .toBe('PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE');
   });
-  it('is NOT subject to the two-person rule, and the asymmetry is intentional', () => {
-    // Refusing your own batch is noticing your own mistake. Requiring a colleague to help stop a payment run at 02:00
-    // would make the safe action the expensive one.
-    expect(returnNeedsSecondPerson()).toBe(false);
-    expect(() => assertReturnable({
-      status: 'open', reason: 'My own error: the wage lane was included by mistake.', returnerAdminId: 'a1',
-    })).not.toThrow();
+});
+
+describe('approvalState — what the console DRAWS (an explanation; never a control)', () => {
+  it('open and every non-pending state → not_pending, carrying the status', () => {
+    expect(approvalState({ status: 'open', preparedBy: null, viewerAdminId: 'op-2' })).toEqual({ kind: 'not_pending', status: 'open' });
+    expect(approvalState({ status: 'approved', preparedBy: 'm', viewerAdminId: 'op-2' })).toEqual({ kind: 'not_pending', status: 'approved' });
+  });
+  it('the maker (or an unrecorded maker) → needs_other_operator', () => {
+    expect(approvalState({ status: 'pending_approval', preparedBy: 'op-2', viewerAdminId: 'op-2' })).toEqual({ kind: 'needs_other_operator' });
+    expect(approvalState({ status: 'pending_approval', preparedBy: null, viewerAdminId: 'op-2' })).toEqual({ kind: 'needs_other_operator' });
+  });
+  it('a second person on a pending batch → platform_cannot_decide', () => {
+    expect(approvalState({ status: 'pending_approval', preparedBy: 'm', viewerAdminId: 'op-2' })).toEqual({ kind: 'platform_cannot_decide' });
+  });
+});
+
+describe('REFUSAL_MESSAGE', () => {
+  it('names a sentence for every refusal', () => {
+    for (const k of ['PAYOUT_BATCH_NOT_FOUND', 'PAYOUT_BATCH_NOT_PENDING', 'PAYOUT_BATCH_SAME_PERSON', 'PAYOUT_BATCH_NOTE_TOO_SHORT',
+      'PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE'] as const) {
+      expect(REFUSAL_MESSAGE[k].length).toBeGreaterThan(20);
+    }
+  });
+  it('PayoutBatchRefusedError carries the code and the status the console maps', () => {
+    const e = new PayoutBatchRefusedError('PAYOUT_BATCH_NOT_PENDING', REFUSAL_MESSAGE.PAYOUT_BATCH_NOT_PENDING);
+    expect([e.getStatus(), (e.getResponse() as { code: string }).code]).toEqual([409, 'PAYOUT_BATCH_NOT_PENDING']);
+    expect(new PayoutBatchRefusedError('PAYOUT_BATCH_NOT_FOUND', 'x').getStatus()).toBe(404);
+    expect(new PayoutBatchRefusedError('PAYOUT_BATCH_SAME_PERSON', 'x').getStatus()).toBe(409);
+    expect(new PayoutBatchRefusedError('PAYOUT_BATCH_NOTE_TOO_SHORT', 'x').getStatus()).toBe(400);
+    expect(new PayoutBatchRefusedError('PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE', 'x').getStatus()).toBe(409);
   });
 });
 
 describe('batchPhase / batchMoney', () => {
-  it('derives awaiting_checker from open rather than storing it', () => {
+  it('derives awaiting_checker from pending_approval rather than storing it; an open run batch is unsigned_run (FOLLOW-12)', () => {
     // A derived phase means there is no second column to disagree with `status` — the failure this whole plane keeps
-    // finding.
-    expect(batchPhase('open')).toBe('awaiting_checker');
+    // finding. An open batch is NOT awaiting a checker: no checker anywhere can sign it as it stands.
+    expect(batchPhase('pending_approval')).toBe('awaiting_checker');
+    expect(batchPhase('open')).toBe('unsigned_run');
+    expect(batchPhase('rejected')).toBe('rejected');
+    expect(batchPhase('expired')).toBe('expired');
     expect(batchPhase('nonsense')).toBe('unknown');
   });
   it('does not call a pre-execution zero total a shortfall', () => {

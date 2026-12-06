@@ -7,6 +7,7 @@
 // wrong is money in somebody else's bank account.
 import { z } from 'zod';
 import { BATCH_STATUSES } from '../domain/batch-approval';
+// (BATCH_STATUSES is the batch machine's eight states plus 0114's legacy `returned` — domain/payout-batch.state.ts.)
 import { RUN_STATUSES } from '../domain/settlement-cycle';
 import { RETURN_REASON_MIN } from '../domain/batch-approval';
 
@@ -24,7 +25,13 @@ export const QueryBatchesSchema = z.object({
 });
 export type QueryBatchesDto = z.infer<typeof QueryBatchesSchema>;
 
-export const QueryBatchLinesSchema = z.object({ cursor, limit });
+/** PC-56 FOLLOW-12 · every read or write of ONE batch names its tenant. payout_batches is FORCE RLS and kv_admin holds no BYPASSRLS:
+ *  the service sets this tenant transaction-locally, so the database itself answers "not found" for a batch of any other tenant. */
+const tenantId = z.string().uuid();
+export const TenantScopeSchema = z.object({ tenantId }).strict();
+export type TenantScopeDto = z.infer<typeof TenantScopeSchema>;
+
+export const QueryBatchLinesSchema = z.object({ tenantId, cursor, limit });
 export type QueryBatchLinesDto = z.infer<typeof QueryBatchLinesSchema>;
 
 /** Approving takes NO BODY, deliberately.

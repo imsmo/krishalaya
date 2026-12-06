@@ -4,14 +4,15 @@
 // hinge: `payout-execution.cadence-job.ts` claimed every queued payout on a five-minute timer with no reference to a
 // batch, so approving one would have gated nothing at all.
 import { Injectable, Logger } from '@nestjs/common';
+import type { PoolClient } from 'pg';
 import { AdminPool } from '../../../core/database/admin-pool';
 import { AdminAuditWriter } from '../../../core/audit/admin-audit.writer';
 import { PayoutOpsRepository } from '../repositories/payout-ops.repository';
 import {
-  approvalState, assertApprovable, assertReturnable, batchMoney, batchPhase,
+  adminApprovalRefusal, adminReturnRefusal, approvalState, batchMoney, batchPhase, BatchRow, REFUSAL_MESSAGE,
 } from '../domain/batch-approval';
 import { preflight, preflightForStorage, preflightDrift, PreflightResult } from '../domain/preflight-view';
-import { InvalidPayoutOpsError } from '../domain/payout-ops.errors';
+import { InvalidPayoutOpsError, PayoutBatchRefusedError } from '../domain/payout-ops.errors';
 
 export interface AdminActor { adminId: string; permissions: Set<string>; ip: string | null }
 
@@ -41,9 +42,18 @@ export class PayoutBatchesService {
 
   async list(q: { status?: string; batchType?: string; tenantId?: string; cursor?: string; limit: number }) {
     const cursor = decodeCursor(q.cursor);
-    const rows = await this.repo.listBatches({ ...q, cursor, limit: q.limit });
+    // PC-56 FOLLOW-12: payout_batches is FORCE RLS and kv_admin holds no BYPASSRLS, so a list is a list OF ONE TENANT — read with
+    // that tenant set transaction-locally. With no tenant the database shows kv_admin nothing, and the response says so
+    // (`tenantRequired`) rather than presenting "no batches" as a fact about the platform.
+    const rows = q.tenantId
+      ? await this.pool.withTx(async (c) => {
+        await this.repo.scopeToTenant(c, q.tenantId as string);
+        return this.repo.listBatches({ ...q, cursor, limit: q.limit }, c);
+      })
+      : [];
     const last = rows[rows.length - 1];
     return {
+      tenantRequired: !q.tenantId,
       items: rows.map((b) => ({
         id: b.id,
         tenantId: b.tenantId,
@@ -51,11 +61,13 @@ export class PayoutBatchesService {
         count: b.count,
         status: b.status,
         phase: batchPhase(b.status),
-        // `total_minor` only accumulates as disbursements SUCCEED, so it is 0 on an open batch. The list shows it and
-        // the detail shows both figures — see `batchMoney`. A list column labelled "Total" that showed 0 for every
-        // batch awaiting approval would read as "nothing to approve".
+        // `total_minor` only accumulates as disbursements SUCCEED, so it is 0 before a run. The list shows it and the detail
+        // shows both figures — see `batchMoney`.
         settledMinor: b.totalMinor.toString(),
         openedByAdminId: b.openedByAdminId,
+        preparedBy: b.preparedBy,
+        decidedBy: b.decidedBy,
+        decidedAt: b.decidedAt,
         approvedByAdminId: b.approvedByAdminId,
         approvedAt: b.approvedAt,
         returnedAt: b.returnedAt,
@@ -65,13 +77,12 @@ export class PayoutBatchesService {
       })),
       nextCursor: rows.length === q.limit && last
         ? Buffer.from(`${last.createdAt}|${last.id}`).toString('base64') : null,
-      // W067's alert strip, read across EVERY open batch rather than this page.
+      // W067's alert strip and the held figure read platform-wide. Under FORCE RLS they see nothing for kv_admin — FOLLOW-12
+      // finding F12-3 (a platform-wide read needs an admin-realm SELECT policy: a read power, the lead's call). Unchanged here.
       awaitingChecker: (await this.repo.awaitingChecker()).map((a) => ({
         id: a.id, batchType: a.batchType, count: a.count,
         requestedMinor: a.totalMinor.toString(), openedByAdminId: a.openedByAdminId, createdAt: a.createdAt,
       })),
-      // The size of what the gate is holding. A silent gate needs a published number — 0113's lesson, where the recon
-      // staleness alarm could never fire because its gauge was a hardcoded 0.
       held: await this.heldSummary(),
     };
   }
@@ -81,191 +92,134 @@ export class PayoutBatchesService {
     return h ? { count: h.count, totalMinor: h.totalMinor.toString() } : null;
   }
 
-  /** W067. Returns the batch, its payouts, and a FRESH preflight beside the recorded one. */
-  async detail(actor: AdminActor, id: string, opts: { cursor?: string; limit: number }) {
-    const b = await this.repo.getBatch(id);
-    if (!b) return null;
-
-    const requestedMinor = await this.repo.batchRequestedMinor(id);
-    const money = batchMoney(b.status, requestedMinor, b.totalMinor);
-
-    const subjects = await this.repo.preflightSubjects(id, PREFLIGHT_LIMIT + 1);
-    // See PREFLIGHT_LIMIT: a truncated preflight is reported as unusable rather than as a verdict over a prefix.
-    const overLimit = subjects.length > PREFLIGHT_LIMIT;
-    const fresh = overLimit ? null : preflight(subjects);
-
-    const cursor = decodeLinesCursor(opts.cursor);
-    const lines = await this.repo.listBatchPayouts(id, { cursor, limit: opts.limit });
-    const lastLine = lines[lines.length - 1];
-
-    // Which payouts the preflight blocked, so the line table can mark them. Only computed when the preflight ran.
-    const blocked = new Map((fresh?.lines ?? []).filter((l) => !l.ok).map((l) => [l.payoutId, l.failures]));
-
-    return {
-      id: b.id,
-      tenantId: b.tenantId,
-      batchType: b.batchType,
-      status: b.status,
-      phase: batchPhase(b.status),
-      count: b.count,
-      requestedMinor: money.requestedMinor.toString(),
-      settledMinor: money.settledMinor.toString(),
-      shortfall: money.shortfall,
-      shortfallMinor: money.shortfallMinor.toString(),
-      openedByAdminId: b.openedByAdminId,
-      approvedByAdminId: b.approvedByAdminId,
-      approvedAt: b.approvedAt,
-      returnedByAdminId: b.returnedByAdminId,
-      returnedAt: b.returnedAt,
-      returnReason: b.returnReason,
-      executedAt: b.executedAt,
-      createdAt: b.createdAt,
-      preflight: fresh ? serialisePreflight(fresh) : null,
-      preflightOverLimit: overLimit ? { limit: PREFLIGHT_LIMIT } : null,
-      /** What was recorded at approval time, and whether it still agrees with the world. A console that showed only the
-       *  live figure would silently redraw what a checker signed; one that showed only the stored figure would hide a
-       *  wallet frozen five minutes ago. */
-      recordedPreflight: b.preflight,
-      recordedPreflightAt: b.preflightAt,
-      drift: fresh && b.status !== 'open' ? preflightDrift(b.preflight, fresh) : null,
-      approval: approvalState({
-        status: b.status,
-        count: b.count,
-        openedByAdminId: b.openedByAdminId,
-        viewerAdminId: actor.adminId,
-        preflight: fresh ? { pass: fresh.pass, checked: fresh.checked, blocked: fresh.blocked } : null,
-      }),
-      payouts: lines.map((l) => ({
-        id: l.id,
-        userId: l.userId,
-        purposeCode: l.purposeCode,
-        // Four digits and an IFSC. Enough for a checker to recognise a destination, and not an account number.
-        bankLast4: l.bankLast4,
-        bankIfsc: l.bankIfsc,
-        amountMinor: l.amountMinor.toString(),
-        status: l.status,
-        priority: l.priority,
-        failureCode: l.failureCode,
-        preflightFailures: blocked.get(l.id) ?? [],
-        createdAt: l.createdAt,
-      })),
-      nextCursor: lines.length === opts.limit && lastLine
-        ? Buffer.from(`${lastLine.priority}|${lastLine.createdAt}|${lastLine.id}`).toString('base64') : null,
-    };
-  }
-
-  /* ---------------------------------------------------------------------- */
-  /* THE TWO WRITES                                                         */
-  /* ---------------------------------------------------------------------- */
-
-  /** Approve a batch, which is the act that lets money leave.
-   *
-   *  THE PREFLIGHT IS RE-RUN HERE AND NOT TAKEN FROM THE REQUEST. The console displayed one; a client that could supply
-   *  the verdict could supply `pass: true`, and this is the single most valuable field on the platform to forge. Same
-   *  rule as ADMIN-5f computing value-at-stake server-side because it gates a maker-checker.
-   */
-  async approve(actor: AdminActor, id: string) {
-    // ONE TRANSACTION FOR THE WHOLE DECISION (Law 4). The batch row is locked, the preflight is re-run against that
-    // locked state, the two-person rule is asserted, the status moves and the audit row is written — all or nothing. An
-    // approval that committed without its audit row would be an authorisation nobody can be shown to have given, on the
-    // one act in this console that cannot be undone.
-    const result = await this.pool.withTx(async (c) => {
-      const b = await this.repo.getBatchForUpdate(c, id);
-      if (!b) throw new InvalidPayoutOpsError('no such payout batch');
-
-      const fresh = await this.freshPreflight(id);
-      assertApprovable({
-        status: b.status,
-        count: b.count,
-        openedByAdminId: b.openedByAdminId,
-        approverAdminId: actor.adminId,
-        preflight: { pass: fresh.pass, checked: fresh.checked, blocked: fresh.blocked },
-      });
-
-      const moved = await this.repo.approveBatch(c, id, actor.adminId, preflightForStorage(fresh));
-      if (!moved) {
-        // Reachable despite FOR UPDATE only if the row changed status before the lock was taken. The loser must be told
-        // the truth rather than shown a success page for somebody else's signature.
-        throw new InvalidPayoutOpsError(
-          'this batch was decided by another operator while you were reviewing it — reload to see who and when');
-      }
-
-      // The recorded value is the preflight the approver actually signed. "Approved" without the checks behind it is
-      // precisely the claim-with-nothing-behind-it this wave exists to remove.
-      await this.audit.write(c, {
-        actorUserId: actor.adminId,
-        action: 'payout.batch.approved',
-        entityType: 'payout_batch',
-        entityId: id,
-        newValue: {
-          batchType: b.batchType, count: b.count,
-          payableMinor: fresh.payableMinor.toString(), checked: fresh.checked,
-        },
-        ip: actor.ip,
-      });
-      return { id, status: 'approved' as const, payableMinor: fresh.payableMinor.toString(), checked: fresh.checked };
-    });
-
-    // Logged AFTER the commit, deliberately: a log line about an approval that rolled back would be the same kind of
-    // false record as the status columns this programme keeps finding, one layer down.
-    this.log.warn(`payout batch ${id} approved by ${actor.adminId}: ${result.checked} payouts, ${result.payableMinor} minor units`);
-    return result;
-  }
-
-  /** Return a batch to its maker with a reason.
-   *
-   *  NOT SUBJECT TO THE TWO-PERSON RULE — see `returnNeedsSecondPerson` for the argument. Refusing your own batch is
-   *  noticing your own mistake, and requiring a colleague to help you stop a payment run at 02:00 would make the safe
-   *  action the expensive one.
-   */
-  async returnToMaker(actor: AdminActor, id: string, reason: string) {
+  /** W067. Returns the batch, its payouts, and a FRESH preflight beside the recorded one — all read inside ONE transaction with
+   *  the batch's tenant set (FOLLOW-12): a batch id of another tenant is null here, never that tenant's row. */
+  async detail(actor: AdminActor, tenantId: string, id: string, opts: { cursor?: string; limit: number }) {
     return this.pool.withTx(async (c) => {
-      const b = await this.repo.getBatchForUpdate(c, id);
-      if (!b) throw new InvalidPayoutOpsError('no such payout batch');
-      assertReturnable({ status: b.status, reason, returnerAdminId: actor.adminId });
+      await this.repo.scopeToTenant(c, tenantId);
+      const b = await this.repo.getBatch(c, id);
+      if (!b) return null;
 
-      const moved = await this.repo.returnBatch(c, id, actor.adminId, reason);
-      if (!moved) {
-        throw new InvalidPayoutOpsError(
-          'this batch was decided by another operator while you were reviewing it — reload to see who and when');
-      }
-      await this.audit.write(c, {
-        actorUserId: actor.adminId,
-        action: 'payout.batch.returned',
-        entityType: 'payout_batch',
-        entityId: id,
-        // The reason IS the record here — it is the only thing the maker will read, and an audit row for a refusal that
-        // did not carry the refusal would be a note that somebody said no.
-        newValue: { reason: reason.trim(), batchType: b.batchType, count: b.count },
-        ip: actor.ip,
-      });
-      return { id, status: 'returned' as const };
+      const requestedMinor = await this.repo.batchRequestedMinor(id, c);
+      const money = batchMoney(b.status, requestedMinor, b.totalMinor);
+
+      const subjects = await this.repo.preflightSubjects(id, PREFLIGHT_LIMIT + 1, c);
+      // See PREFLIGHT_LIMIT: a truncated preflight is reported as unusable rather than as a verdict over a prefix.
+      const overLimit = subjects.length > PREFLIGHT_LIMIT;
+      const fresh = overLimit ? null : preflight(subjects);
+
+      const cursor = decodeLinesCursor(opts.cursor);
+      const lines = await this.repo.listBatchPayouts(id, { cursor, limit: opts.limit }, c);
+      const lastLine = lines[lines.length - 1];
+
+      const blocked = new Map((fresh?.lines ?? []).filter((l) => !l.ok).map((l) => [l.payoutId, l.failures]));
+
+      return {
+        id: b.id,
+        tenantId: b.tenantId,
+        batchType: b.batchType,
+        status: b.status,
+        phase: batchPhase(b.status),
+        count: b.count,
+        requestedMinor: money.requestedMinor.toString(),
+        settledMinor: money.settledMinor.toString(),
+        shortfall: money.shortfall,
+        shortfallMinor: money.shortfallMinor.toString(),
+        openedByAdminId: b.openedByAdminId,
+        preparedBy: b.preparedBy,
+        decidedBy: b.decidedBy,
+        decidedAt: b.decidedAt,
+        approvedByAdminId: b.approvedByAdminId,
+        approvedAt: b.approvedAt,
+        returnedByAdminId: b.returnedByAdminId,
+        returnedAt: b.returnedAt,
+        returnReason: b.returnReason,
+        executedAt: b.executedAt,
+        createdAt: b.createdAt,
+        preflight: fresh ? serialisePreflight(fresh) : null,
+        preflightOverLimit: overLimit ? { limit: PREFLIGHT_LIMIT } : null,
+        recordedPreflight: b.preflight,
+        recordedPreflightAt: b.preflightAt,
+        drift: fresh && b.status !== 'open' && b.status !== 'pending_approval' ? preflightDrift(b.preflight, fresh) : null,
+        approval: approvalState({ status: b.status, preparedBy: b.preparedBy, viewerAdminId: actor.adminId }),
+        payouts: lines.map((l) => ({
+          id: l.id,
+          userId: l.userId,
+          purposeCode: l.purposeCode,
+          // Four digits and an IFSC. Enough for a checker to recognise a destination, and not an account number.
+          bankLast4: l.bankLast4,
+          bankIfsc: l.bankIfsc,
+          amountMinor: l.amountMinor.toString(),
+          status: l.status,
+          priority: l.priority,
+          failureCode: l.failureCode,
+          preflightFailures: blocked.get(l.id) ?? [],
+          createdAt: l.createdAt,
+        })),
+        nextCursor: lines.length === opts.limit && lastLine
+          ? Buffer.from(`${lastLine.priority}|${lastLine.createdAt}|${lastLine.id}`).toString('base64') : null,
+      };
     });
   }
 
-  /** Run the preflight without approving, and RECORD IT — including a failing result, which is the evidence that
-   *  somebody looked. W067's panel is refreshable and a checker who runs the checks then walks away has still
-   *  established something worth keeping. */
-  async runPreflight(actor: AdminActor, id: string) {
-    const b = await this.repo.getBatch(id);
-    if (!b) throw new InvalidPayoutOpsError('no such payout batch');
-    const fresh = await this.freshPreflight(id);
+  /* ---------------------------------------------------------------------- */
+  /* THE TWO DECISIONS — refusals only (PC-56 FOLLOW-12)                    */
+  /* ---------------------------------------------------------------------- */
+
+  /** Approve. The batch is read FOR UPDATE inside one transaction with its tenant set; the domain gate answers the first refusal by
+   *  name (`adminApprovalRefusal`): not pending_approval → PAYOUT_BATCH_NOT_PENDING; the maker (or no recorded maker) →
+   *  PAYOUT_BATCH_SAME_PERSON; otherwise PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE — there is no lawful platform write for the decision
+   *  (build_follow12_notes.md §STOP). The gate never says "go", and nothing is written: the transaction rolls back on the throw. */
+  async approve(actor: AdminActor, tenantId: string, id: string): Promise<never> {
     return this.pool.withTx(async (c) => {
+      const b = await this.lockedInTenant(c, tenantId, id);
+      const refusal = adminApprovalRefusal({ status: b.status, preparedBy: b.preparedBy, approverAdminId: actor.adminId });
+      this.log.warn(`payout batch ${id} (tenant ${tenantId}): approve by ${actor.adminId} refused ${refusal}`);
+      throw new PayoutBatchRefusedError(refusal, REFUSAL_MESSAGE[refusal]);
+    });
+  }
+
+  /** Return to maker. Same shape: pending_approval only, a reason of at least RETURN_REASON_MIN characters, and then the machine
+   *  has no return edge out of pending_approval — PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE. Nothing is written. */
+  async returnToMaker(actor: AdminActor, tenantId: string, id: string, reason: string): Promise<never> {
+    return this.pool.withTx(async (c) => {
+      const b = await this.lockedInTenant(c, tenantId, id);
+      const refusal = adminReturnRefusal({ status: b.status, reason });
+      this.log.warn(`payout batch ${id} (tenant ${tenantId}): return by ${actor.adminId} refused ${refusal}`);
+      throw new PayoutBatchRefusedError(refusal, REFUSAL_MESSAGE[refusal]);
+    });
+  }
+
+  /** Run the preflight without approving, and RECORD IT — including a failing result, which is the evidence that somebody
+   *  looked. The one admin write on a batch: the tenant is set inside the transaction, and the audit row names the operator AND
+   *  the tenant (FOLLOW-12). */
+  async runPreflight(actor: AdminActor, tenantId: string, id: string) {
+    return this.pool.withTx(async (c) => {
+      await this.lockedInTenant(c, tenantId, id);
+      const fresh = await this.freshPreflight(id, c);
       await this.repo.recordPreflight(c, id, preflightForStorage(fresh));
       await this.audit.write(c, {
         actorUserId: actor.adminId,
         action: 'payout.batch.preflight',
         entityType: 'payout_batch',
         entityId: id,
-        newValue: { pass: fresh.pass, checked: fresh.checked, blocked: fresh.blocked },
+        newValue: { tenantId, pass: fresh.pass, checked: fresh.checked, blocked: fresh.blocked },
         ip: actor.ip,
       });
       return serialisePreflight(fresh);
     });
   }
 
-  private async freshPreflight(id: string): Promise<PreflightResult> {
-    const subjects = await this.repo.preflightSubjects(id, PREFLIGHT_LIMIT + 1);
+  /** Set the tenant (transaction-local), then lock the batch. A batch of another tenant — or none — is PAYOUT_BATCH_NOT_FOUND. */
+  private async lockedInTenant(c: PoolClient, tenantId: string, id: string): Promise<BatchRow> {
+    await this.repo.scopeToTenant(c, tenantId);
+    const b = await this.repo.getBatchForUpdate(c, id);
+    if (!b) throw new PayoutBatchRefusedError('PAYOUT_BATCH_NOT_FOUND', REFUSAL_MESSAGE.PAYOUT_BATCH_NOT_FOUND);
+    return b;
+  }
+
+  private async freshPreflight(id: string, c: PoolClient): Promise<PreflightResult> {
+    const subjects = await this.repo.preflightSubjects(id, PREFLIGHT_LIMIT + 1, c);
     if (subjects.length > PREFLIGHT_LIMIT) {
       throw new InvalidPayoutOpsError(
         `this batch holds more than ${PREFLIGHT_LIMIT} payouts, which is more than one preflight can examine. `

@@ -3,7 +3,7 @@
 // groups N queued payouts for a coordinated disbursement run. The wallet moves are per-payout and
 // atomic (PayoutService.execute); this aggregate accumulates the settled total + count so the run is
 // auditable. tenantId is nullable — a run can be platform-wide (e.g. the weekly ambassador run).
-import { PayoutBatchStatus, assertTransition } from './payout-batch.state';
+import { PayoutBatchStatus, assertMayStartExecuting, assertTransition } from './payout-batch.state';
 
 export interface PayoutBatchProps {
   id: string;
@@ -45,7 +45,8 @@ export class PayoutBatch {
     this.props.count += 1;
   }
 
-  markExecuting(): void { this.to('executing'); }
+  /** PC-56 FOLLOW-12 (HARDEN-2 F3): refuses an open batch by name (PAYOUT_BATCH_NOT_APPROVED) — the legacy sweep's open → executing. */
+  markExecuting(): void { assertMayStartExecuting(this.props.status); this.to('executing'); }
   markExecuted(now?: Date): void { this.to('executed'); this.props.executedAt = now ?? new Date(); }
   markFailed(): void { this.to('failed'); }
 

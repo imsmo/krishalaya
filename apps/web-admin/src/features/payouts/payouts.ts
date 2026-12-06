@@ -57,14 +57,36 @@ export function sumMinor(values: readonly (string | null | undefined)[]): string
 /* W066 · THE BATCH LIST                                                                             */
 /* ------------------------------------------------------------------------------------------------ */
 
-export type Phase = 'awaiting_checker' | 'approved' | 'returned' | 'executing' | 'executed' | 'failed' | 'unknown';
+/** PC-56 FOLLOW-12: the batch machine's phases (admin-api `batchPhase`). `awaiting_checker` is pending_approval (a checker IN THE
+ *  ORGANISATION signs it); an `open` run batch is `unsigned_run` — nobody anywhere can sign it as it stands. */
+export type Phase =
+  | 'unsigned_run' | 'awaiting_checker' | 'approved' | 'rejected' | 'expired' | 'returned' | 'executing' | 'executed' | 'failed'
+  | 'unknown';
+
+/** The list filter: the machine's eight states plus 0114's legacy `returned` (admin-api's BATCH_STATUSES). */
+export const BATCH_FILTER_STATUSES = [
+  'open', 'pending_approval', 'approved', 'rejected', 'expired', 'executing', 'executed', 'failed', 'returned',
+] as const;
+
+/** The phase a status filter chip is labelled with. */
+export function statusPhase(s: string): Phase {
+  switch (s) {
+    case 'open': return 'unsigned_run';
+    case 'pending_approval': return 'awaiting_checker';
+    case 'approved': case 'rejected': case 'expired': case 'returned': case 'executing': case 'executed': case 'failed': return s;
+    default: return 'unknown';
+  }
+}
 
 /** The badge class. `awaiting_checker` is a WARNING and not a neutral note, deliberately: on this screen a batch nobody
  *  has signed is money sitting still, and farmers are waiting for it. Grey would make the queue restful. */
 export function phaseTone(p: Phase): StatusTone {
   switch (p) {
     case 'awaiting_checker': return 'warning';
+    case 'unsigned_run': return 'warning';
     case 'approved': return 'info';
+    case 'rejected': return 'neutral';
+    case 'expired': return 'neutral';
     case 'executing': return 'info';
     case 'executed': return 'success';
     case 'returned': return 'neutral';
@@ -100,35 +122,35 @@ export function shortfallKey(shortfall: boolean): string | null {
 /* W067 · THE APPROVE CONTROL                                                                        */
 /* ------------------------------------------------------------------------------------------------ */
 
-export type ApprovalKind = 'approvable' | 'needs_other_operator' | 'already' | 'empty' | 'blocked' | 'no_preflight';
-
-/** MAKER-CHECKER BY ABSENCE. The control is NOT DRAWN unless the answer is `approvable`.
- *
- *  A disabled Approve button teaches an operator that they nearly have the right to authorise their own disbursement; an
- *  absent one beside a line naming the rule teaches them to find a colleague. That is the standing doctrine on this
- *  platform and this is the highest-stakes place it applies.
- */
-export function showApprove(kind: ApprovalKind): boolean { return kind === 'approvable'; }
-
-/** The Return control is shown in every state a return is legal from — which is `open` only, so every non-approvable
- *  kind EXCEPT `already`. Notably it IS shown to the maker: refusing your own batch is noticing your own mistake, and
- *  making the safe action the expensive one is how a bad run gets approved at 02:00 because stopping it needed a
- *  colleague. */
-export function showReturn(kind: ApprovalKind): boolean { return kind !== 'already'; }
+/** PC-56 FOLLOW-12 · THE CONSOLE OBEYS THE BATCH STATE MACHINE. admin-api's `approvalState` now has three kinds and NONE of them
+ *  draws a control: the platform console may only ever decide a pending_approval batch, never its maker's, and it has no lawful
+ *  write for that decision (build_follow12_notes.md §STOP). The Approve and Return controls are REMOVED from the page — not
+ *  disabled — and the notice keyed below says why, in every state. */
+export type ApprovalKind = 'not_pending' | 'needs_other_operator' | 'platform_cannot_decide';
 
 export function approvalNoticeKey(kind: ApprovalKind): string { return `po.approval.${kind}`; }
 
-/** The class for the notice beside a withheld control. `blocked` and `no_preflight` are DANGER rather than warnings:
- *  each means the batch cannot be trusted as displayed, and the difference between them matters — one is a known problem
- *  and the other is not knowing, which is worse. */
+/** `needs_other_operator` is a WARNING (find the organisation's other person); the rest are plain notes — a fact, not a fault. */
 export function approvalNoticeClass(kind: ApprovalKind): string {
-  switch (kind) {
-    case 'blocked': return 'kv-note is-danger';
-    case 'no_preflight': return 'kv-note is-danger';
-    case 'needs_other_operator': return 'kv-note is-warn';
-    case 'empty': return 'kv-note is-warn';
-    default: return 'kv-note';
+  return kind === 'needs_other_operator' ? 'kv-note is-warn' : 'kv-note';
+}
+
+/** An admin-api failure → the `po.err.*` key the page renders. The NAMED refusal (the body's `code`) wins over the HTTP status,
+ *  so each refusal has its own honest sentence instead of a generic "refused". */
+export function refusalKey(code: string | null | undefined, status: number): string {
+  switch (code) {
+    case 'PAYOUT_BATCH_NOT_FOUND': return 'notFound';
+    case 'PAYOUT_BATCH_NOT_PENDING': return 'notPending';
+    case 'PAYOUT_BATCH_SAME_PERSON': return 'samePerson';
+    case 'PAYOUT_BATCH_NOTE_TOO_SHORT': return 'reason';
+    case 'PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE': return 'platformCannotDecide';
+    default: break;
   }
+  if (status === 403) return 'elevation';
+  if (status === 409) return 'refused';
+  if (status === 404) return 'notFound';
+  if (status === 400) return 'invalid';
+  return 'generic';
 }
 
 /* ------------------------------------------------------------------------------------------------ */

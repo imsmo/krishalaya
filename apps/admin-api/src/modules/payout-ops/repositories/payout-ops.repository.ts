@@ -16,7 +16,7 @@ import { SettlementRunRow, StatementRow, parseMinor } from '../domain/settlement
 import type { PreflightSubject } from '../domain/preflight-view';
 
 const BATCH_COLS = `id, tenant_id, batch_type, total_minor::text AS total_minor, count, status, executed_at,
-  opened_by_admin_id, approved_by_admin_id, approved_at, returned_by_admin_id, returned_at, return_reason,
+  opened_by_admin_id, prepared_by, decided_by, decided_at, approved_by_admin_id, approved_at, returned_by_admin_id, returned_at, return_reason,
   preflight, preflight_at, created_at`;
 
 const RUN_COLS = `id, period_start, period_end, status, sellers_scanned, generated_count, failed_count,
@@ -33,6 +33,9 @@ function toBatch(r: Record<string, unknown>): BatchRow {
     totalMinor: parseMinor(r.total_minor, 'batch total'), count: Number(r.count), status: String(r.status),
     executedAt: (r.executed_at as string | null) ?? null,
     openedByAdminId: (r.opened_by_admin_id as string | null) ?? null,
+    preparedBy: (r.prepared_by as string | null) ?? null,
+    decidedBy: (r.decided_by as string | null) ?? null,
+    decidedAt: (r.decided_at as string | null) ?? null,
     approvedByAdminId: (r.approved_by_admin_id as string | null) ?? null,
     approvedAt: (r.approved_at as string | null) ?? null,
     returnedByAdminId: (r.returned_by_admin_id as string | null) ?? null,
@@ -86,7 +89,7 @@ export class PayoutOpsRepository {
   async listBatches(o: {
     status?: string; batchType?: string; tenantId?: string;
     cursor?: { c: string; id: string }; limit: number;
-  }): Promise<BatchRow[]> {
+  }, c?: PoolClient): Promise<BatchRow[]> {
     const p: unknown[] = [];
     const b = (v: unknown) => { p.push(v); return `$${p.length}`; };
     let where = '1=1';
@@ -98,22 +101,27 @@ export class PayoutOpsRepository {
       where += ` AND (created_at < ${cc} OR (created_at = ${cc} AND id < ${ci}))`;
     }
     const lp = b(o.limit);
-    const r = await this.db.query(
+    const r = await (c ?? this.db).query(
       `SELECT ${BATCH_COLS} FROM payout_batches WHERE ${where} ORDER BY created_at DESC, id DESC LIMIT ${lp}`, p);
     return r.rows.map(toBatch);
   }
 
-  async getBatch(id: string): Promise<BatchRow | null> {
-    const r = await this.db.query(`SELECT ${BATCH_COLS} FROM payout_batches WHERE id = $1`, [id]);
+  /** PC-56 FOLLOW-12 · THE HOUSE PATTERN FOR AN ADMIN READ OR WRITE OF A TENANT'S ROW (org-kyc-ops `scanKey`): the tenant is set
+   *  TRANSACTION-LOCALLY (`set_config(…, true)`) inside the caller's transaction, never on the session. payout_batches is FORCE RLS
+   *  (0143: tenant_id = current_tenant_id()) and kv_admin holds no BYPASSRLS, so with no tenant set every batch is invisible — and
+   *  with one set, a batch id that belongs to ANOTHER tenant is invisible too: "not found", never another tenant's row. */
+  async scopeToTenant(c: PoolClient, tenantId: string): Promise<void> {
+    await c.query(`SELECT set_config('app.tenant_id', $1, true)`, [tenantId]);
+  }
+
+  /** One batch, read inside the caller's (tenant-scoped) transaction. */
+  async getBatch(c: PoolClient, id: string): Promise<BatchRow | null> {
+    const r = await c.query(`SELECT ${BATCH_COLS} FROM payout_batches WHERE id = $1`, [id]);
     return r.rows[0] ? toBatch(r.rows[0]) : null;
   }
 
-  /** The same read, inside the caller's transaction and FOR UPDATE.
-   *
-   *  The conditional `WHERE status='open'` on the write is what actually prevents two checkers both approving, but the
-   *  DECISION is made from a row read beforehand — and a decision made outside the transaction that acts on it is a
-   *  decision made against a snapshot that may already be stale. Locking the row means the preflight, the two-person
-   *  assertion and the write all see one state of the world. On the money door that is worth a row lock. */
+  /** The same read, inside the caller's (tenant-scoped) transaction and FOR UPDATE: a refusal is decided against the row as it
+   *  is now, and the preflight record is written against the row it was computed for. */
   async getBatchForUpdate(c: PoolClient, id: string): Promise<BatchRow | null> {
     const r = await c.query(`SELECT ${BATCH_COLS} FROM payout_batches WHERE id = $1 FOR UPDATE`, [id]);
     return r.rows[0] ? toBatch(r.rows[0]) : null;
@@ -144,8 +152,8 @@ export class PayoutOpsRepository {
 
   /** Σ of the payouts under review in a batch. Separate from `total_minor` for the reason above, and `batchMoney` in
    *  the domain reports both side by side. */
-  async batchRequestedMinor(batchId: string): Promise<bigint> {
-    const r = await this.db.query(
+  async batchRequestedMinor(batchId: string, c?: PoolClient): Promise<bigint> {
+    const r = await (c ?? this.db).query(
       `SELECT COALESCE(SUM(amount_minor), 0)::text AS total FROM payouts WHERE batch_id = $1`, [batchId]);
     return parseMinor(r.rows[0]?.total ?? '0', 'requested');
   }
@@ -169,8 +177,8 @@ export class PayoutOpsRepository {
    *  `is_frozen` is read from the payee's MAIN wallet account. It has never gated a payout (the success legs touch only
    *  platform accounts — the farmer's balance was debited at request time), so this is the first code on the platform
    *  that connects the recon console's freeze control to money leaving. */
-  async preflightSubjects(batchId: string, limit = 5_000): Promise<PreflightSubject[]> {
-    const r = await this.db.query(
+  async preflightSubjects(batchId: string, limit = 5_000, c?: PoolClient): Promise<PreflightSubject[]> {
+    const r = await (c ?? this.db).query(
       `SELECT p.id, p.user_id, p.amount_minor::text AS amount_minor, p.status,
               (kv_bank_account_verified(ba.penny_verified_at, ba.penny_name_result)) AS bank_verified,
               ba.account_last4,
@@ -183,7 +191,9 @@ export class PayoutOpsRepository {
                 WHERE utr.user_id = p.user_id AND utr.tenant_id = p.tenant_id
                   AND utr.is_active = true AND utr.deleted_at IS NULL) AS has_active_role,
               COALESCE((SELECT wa.is_frozen FROM wallet_accounts wa
-                         WHERE wa.owner_kind = 'user' AND wa.owner_id = p.user_id
+                         -- FOLLOW-12 F12-4: was wa.owner_id, a column wallet_accounts never had (owner_user_id) — every preflight
+                         -- raised 42703. Unseen while RLS hid every batch from kv_admin (no app.tenant_id).
+                         WHERE wa.owner_kind = 'user' AND wa.owner_user_id = p.user_id
                            AND wa.account_code = 'main' LIMIT 1), false) AS wallet_frozen
          FROM payouts p
          LEFT JOIN bank_accounts ba ON ba.id = p.bank_account_id
@@ -205,7 +215,7 @@ export class PayoutOpsRepository {
   }
 
   /** W067's line-item table: payout, payee, purpose, bank, amount, status, priority. Keyset paged. */
-  async listBatchPayouts(batchId: string, o: { cursor?: { pr: number; c: string; id: string }; limit: number }): Promise<Array<{
+  async listBatchPayouts(batchId: string, o: { cursor?: { pr: number; c: string; id: string }; limit: number }, client?: PoolClient): Promise<Array<{
     id: string; userId: string | null; purposeCode: string | null; bankLast4: string | null; bankIfsc: string | null;
     amountMinor: bigint; status: string; priority: number; failureCode: string | null; createdAt: string;
   }>> {
@@ -219,7 +229,7 @@ export class PayoutOpsRepository {
       where += ` AND (p.priority > ${pr} OR (p.priority = ${pr} AND (p.created_at > ${cc} OR (p.created_at = ${cc} AND p.id > ${ci}))))`;
     }
     const lp = b(o.limit);
-    const r = await this.db.query(
+    const r = await (client ?? this.db).query(
       `SELECT p.id, p.user_id, p.amount_minor::text AS amount_minor, p.status, p.priority, p.failure_code, p.created_at,
               lv.code AS purpose_code, ba.account_last4, ba.ifsc
          FROM payouts p
@@ -239,37 +249,12 @@ export class PayoutOpsRepository {
   }
 
   /* ---------------------------------------------------------------------- */
-  /* THE WRITES — the only two in this module                               */
+  /* THE WRITE — the only one left in this module (FOLLOW-12)                               */
   /* ---------------------------------------------------------------------- */
 
-  /** Approve, CONDITIONALLY on the batch still being open.
-   *
-   *  `WHERE status = 'open'` is not belt-and-braces; it is the concurrency control. Two checkers opening the same batch
-   *  and both pressing Approve would otherwise both succeed, and the second would overwrite the first's name on a
-   *  disbursement they did not authorise. Returns whether the row moved, so the service can tell the loser what
-   *  happened instead of showing them a success page for somebody else's act.
-   *
-   *  0114's `ck_payout_batch_approval_evidence` makes the pair unrepresentable, and
-   *  `ck_payout_batches_maker_ne_checker` refuses self-approval, so a bug here fails loudly at the database rather than
-   *  quietly at the money door. */
-  async approveBatch(c: PoolClient, id: string, approverAdminId: string, preflight: Record<string, unknown>): Promise<boolean> {
-    const r = await c.query(
-      `UPDATE payout_batches
-          SET status = 'approved', approved_by_admin_id = $2, approved_at = now(),
-              preflight = $3::jsonb, preflight_at = now(), updated_at = now()
-        WHERE id = $1 AND status = 'open'`,
-      [id, approverAdminId, JSON.stringify(preflight)]);
-    return (r.rowCount ?? 0) > 0;
-  }
-
-  async returnBatch(c: PoolClient, id: string, returnerAdminId: string, reason: string): Promise<boolean> {
-    const r = await c.query(
-      `UPDATE payout_batches
-          SET status = 'returned', returned_by_admin_id = $2, returned_at = now(), return_reason = $3, updated_at = now()
-        WHERE id = $1 AND status = 'open'`,
-      [id, returnerAdminId, reason.trim()]);
-    return (r.rowCount ?? 0) > 0;
-  }
+  /* PC-56 FOLLOW-12: approveBatch (open → approved) and returnBatch (open → returned) are DELETED. 0143's CHECKs refused both on
+   *  every real batch, and the lead's decision is that the platform console decides nothing outside the batch state machine — and
+   *  has no lawful write for the one decision it may take (build_follow12_notes.md §STOP). recordPreflight is the only batch write. */
 
   /** Record the preflight WITHOUT approving. W067's panel is refreshable, and a checker who runs the checks and then
    *  walks away has still established something worth keeping — particularly a FAILING result, which is the evidence

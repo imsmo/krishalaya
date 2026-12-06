@@ -16,3 +16,29 @@ export class InvalidPayoutQueryError extends HttpException {
     super({ code: 'PAYOUT_QUERY_INVALID', message }, HttpStatus.BAD_REQUEST);
   }
 }
+
+/** PC-56 FOLLOW-12 · the batch decisions' NAMED refusals. The code is the api's own name where one exists (payout-approval.ts:
+ *  PAYOUT_BATCH_NOT_PENDING, PAYOUT_BATCH_SAME_PERSON, PAYOUT_BATCH_NOTE_TOO_SHORT), so one refusal reads the same on both planes and
+ *  the console maps it to one i18n key. Before this wave the platform console met 0143's CHECKs as a raw database error, or RLS as a
+ *  silent "no such batch". */
+export type PayoutBatchRefusal =
+  | 'PAYOUT_BATCH_NOT_FOUND'
+  | 'PAYOUT_BATCH_NOT_PENDING'
+  | 'PAYOUT_BATCH_SAME_PERSON'
+  | 'PAYOUT_BATCH_NOTE_TOO_SHORT'
+  | 'PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE';
+
+const REFUSAL_STATUS: Record<PayoutBatchRefusal, HttpStatus> = {
+  PAYOUT_BATCH_NOT_FOUND: HttpStatus.NOT_FOUND,
+  PAYOUT_BATCH_NOT_PENDING: HttpStatus.CONFLICT,
+  // 409, the realm's two-person convention (SecondPersonRequiredError): "not by you alone" is a state conflict, not an access problem.
+  PAYOUT_BATCH_SAME_PERSON: HttpStatus.CONFLICT,
+  PAYOUT_BATCH_NOTE_TOO_SHORT: HttpStatus.BAD_REQUEST,
+  PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE: HttpStatus.CONFLICT,
+};
+
+export class PayoutBatchRefusedError extends HttpException {
+  constructor(public readonly code: PayoutBatchRefusal, message: string) {
+    super({ code, message }, REFUSAL_STATUS[code]);
+  }
+}

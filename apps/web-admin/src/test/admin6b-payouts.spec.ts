@@ -3,9 +3,10 @@ import {
   approvalNoticeClass, approvalNoticeKey, bankCell, basisKey, balanceTone, balanceKey, cycleInFuture,
   driftKey, executionSummary, failureKey, formatMinor, isCycleDate, laneKey, lineAgreementKey,
   outcomeTone, outcomeKey, payableDiffers, payoutStatusTone, pdfTone, pdfKey, phaseTone, phaseKey,
-  preflightTone, preflightKey, preflightVerdict, shortHash, shortfallKey, showApprove, showReturn,
-  sumMinor, tileText,
+  preflightTone, preflightKey, preflightVerdict, refusalKey, shortHash, shortfallKey, statusPhase,
+  sumMinor, tileText, BATCH_FILTER_STATUSES,
 } from '../features/payouts/payouts';
+import { en } from '../i18n/en';
 
 describe('formatMinor', () => {
   it('formats from a STRING through bigint, en-IN grouped', () => {
@@ -62,7 +63,7 @@ describe('phase rendering', () => {
     expect(phaseTone('failed')).toBe('danger');
   });
   it('keys every phase, including the unrecognised one', () => {
-    for (const p of ['awaiting_checker', 'approved', 'returned', 'executing', 'executed', 'failed', 'unknown'] as const) {
+    for (const p of ['unsigned_run', 'awaiting_checker', 'approved', 'rejected', 'expired', 'returned', 'executing', 'executed', 'failed', 'unknown'] as const) {
       expect(phaseKey(p)).toBe(`po.phase.${p}`);
     }
   });
@@ -104,30 +105,51 @@ describe('executionSummary', () => {
   });
 });
 
-describe('the approve control — maker-checker BY ABSENCE', () => {
-  it('is drawn ONLY when the state is approvable', () => {
-    // A disabled Approve button teaches an operator that they nearly have the right to authorise their own disbursement.
-    expect(showApprove('approvable')).toBe(true);
-    for (const k of ['needs_other_operator', 'already', 'empty', 'blocked', 'no_preflight'] as const) {
-      expect(showApprove(k)).toBe(false);
+// PC-56 FOLLOW-12 · these replace ADMIN-6b's `showApprove` / `showReturn` cases, which pinned an Approve control for an
+// `approvable` open batch and a Return control for the maker. The lead withdrew both: the platform console has no decision control,
+// so the helpers are gone and the cases below pin the explanation and the named refusals instead.
+describe('the decision panel — an explanation in every state, a control in none (FOLLOW-12)', () => {
+  it('keys a notice for every kind admin-api can send', () => {
+    for (const k of ['not_pending', 'needs_other_operator', 'platform_cannot_decide'] as const) {
+      expect(approvalNoticeKey(k)).toBe(`po.approval.${k}`);
     }
   });
-  it('SHOWS Return to the maker of the batch', () => {
-    // Refusing your own batch is noticing your own mistake, and making the safe action the expensive one is how a bad
-    // run gets approved at 02:00 because stopping it needed a colleague.
-    expect(showReturn('needs_other_operator')).toBe(true);
-    expect(showReturn('blocked')).toBe(true);
-    expect(showReturn('already')).toBe(false);
-  });
-  it('draws blocked and no_preflight as DANGER, not as warnings', () => {
-    // Each means the batch cannot be trusted as displayed.
-    expect(approvalNoticeClass('blocked')).toContain('is-danger');
-    expect(approvalNoticeClass('no_preflight')).toContain('is-danger');
+  it('draws the maker case as a WARNING (find the organisation\'s other person); the rest as plain notes', () => {
     expect(approvalNoticeClass('needs_other_operator')).toContain('is-warn');
+    expect(approvalNoticeClass('not_pending')).toBe('kv-note');
+    expect(approvalNoticeClass('platform_cannot_decide')).toBe('kv-note');
   });
-  it('keys a notice for every state, so the control is never absent without an explanation', () => {
-    for (const k of ['approvable', 'needs_other_operator', 'already', 'empty', 'blocked', 'no_preflight'] as const) {
-      expect(approvalNoticeKey(k)).toBe(`po.approval.${k}`);
+  it('maps each NAMED refusal to its own key, before falling back to the HTTP status', () => {
+    expect(refusalKey('PAYOUT_BATCH_NOT_PENDING', 409)).toBe('notPending');
+    expect(refusalKey('PAYOUT_BATCH_SAME_PERSON', 409)).toBe('samePerson');
+    expect(refusalKey('PAYOUT_BATCH_NOTE_TOO_SHORT', 400)).toBe('reason');
+    expect(refusalKey('PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE', 409)).toBe('platformCannotDecide');
+    expect(refusalKey('PAYOUT_BATCH_NOT_FOUND', 404)).toBe('notFound');
+    expect(refusalKey('DB_CHECK_REFUSED', 409)).toBe('refused');
+    expect(refusalKey(undefined, 403)).toBe('elevation');
+    expect(refusalKey(null, 400)).toBe('invalid');
+    expect(refusalKey(null, 500)).toBe('generic');
+  });
+  it('the filter offers the machine\'s states, labelled by phase: open is an unsigned run, pending_approval awaits a checker', () => {
+    expect([...BATCH_FILTER_STATUSES]).toEqual(
+      ['open', 'pending_approval', 'approved', 'rejected', 'expired', 'executing', 'executed', 'failed', 'returned']);
+    expect(statusPhase('open')).toBe('unsigned_run');
+    expect(statusPhase('pending_approval')).toBe('awaiting_checker');
+    expect(statusPhase('rejected')).toBe('rejected');
+    expect(statusPhase('nonsense')).toBe('unknown');
+  });
+  it('every key the panel, the phases and the refusals can produce is in the catalogue', () => {
+    const keys = [
+      ...(['not_pending', 'needs_other_operator', 'platform_cannot_decide'] as const).map(approvalNoticeKey),
+      ...BATCH_FILTER_STATUSES.map((s) => phaseKey(statusPhase(s))),
+      ...['notPending', 'samePerson', 'reason', 'platformCannotDecide', 'notFound', 'refused', 'elevation', 'invalid', 'generic']
+        .map((k) => `po.err.${k}`),
+      'po.batches.tenantRequired', 'po.preparedBy', 'po.decidedBy',
+    ];
+    for (const k of keys) expect([k, typeof (en as Record<string, string>)[k]]).toEqual([k, 'string']);
+    // the removed controls left no copy behind
+    for (const k of ['po.approve', 'po.return', 'po.confirm.body', 'po.ok.approved', 'po.ok.returned', 'po.approval.approvable']) {
+      expect([k, (en as Record<string, string>)[k]]).toEqual([k, undefined]);
     }
   });
 });

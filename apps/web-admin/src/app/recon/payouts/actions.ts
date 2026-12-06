@@ -6,78 +6,42 @@
 // is trusted — this file's job is to carry an intent and an id, and to route the operator to a page that tells them the
 // truth about what happened.
 //
-// NO MONEY FIELD AND NO PREFLIGHT VERDICT IS SENT. The approve request has NO BODY at all. The batch is in the path, the
-// approver is in the token, and the preflight is re-computed server-side — a client that could supply `pass: true` could
-// authorise a disbursement over checks that failed, and that is the single most valuable field on the platform to forge.
+// NO MONEY FIELD AND NO PREFLIGHT VERDICT IS SENT: the preflight is re-computed server-side. (PC-56 FOLLOW-12: the approve and
+// return actions are gone — see below.)
 //
 // 'use server' modules export ONLY async functions; the pure validation lives in features/payouts/payouts.ts.
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '../../../lib/admin-auth';
 import { adminPost, AdminApiError } from '../../../lib/admin-client';
+import { refusalKey } from '../../../features/payouts/payouts';
 
-/** Map an API failure to a key the page can render.
- *
- *  409 IS ITS OWN CASE AND CARRIES THE SERVER'S SENTENCE, because on this plane a 409 is almost always one of three
- *  specific refusals the operator needs to read in full: you are the maker, the preflight blocked N payouts, or another
- *  checker decided this while you were looking at it. A generic "conflict" would send them to reload and try again,
- *  which for the third case would mean pressing Approve on somebody else's decision.
- */
+/** Map an API failure to a key the page can render — the NAMED refusal first (`refusalKey`, PC-56 FOLLOW-12), then the status. */
 function errorKey(e: unknown): string {
-  if (e instanceof AdminApiError) {
-    if (e.status === 403) return 'elevation';
-    if (e.status === 409) return 'refused';
-    if (e.status === 404) return 'notFound';
-    if (e.status === 400) return 'invalid';
-  }
+  if (e instanceof AdminApiError) return refusalKey(e.code, e.status);
   return 'generic';
 }
 
-export async function approveBatchAction(formData: FormData): Promise<void> {
-  await requireAdmin();
-  const id = String(formData.get('id') ?? '').trim();
-  if (!id) redirect('/recon/payouts');
-  try {
-    // NO BODY. See the header.
-    await adminPost(`payouts/batches/${encodeURIComponent(id)}/approve`, { body: {} });
-  } catch (e) {
-    redirect(`/recon/payouts/${encodeURIComponent(id)}?error=${errorKey(e)}`);
-  }
-  revalidatePath(`/recon/payouts/${id}`);
-  // No Idempotency-Key is sent because admin-api exposes none on this route, so this mutation must never auto-retry —
-  // a retried approval on a route without one could be a second authorisation. The conditional `WHERE status='open'` on
-  // the server makes a genuine double-submit a refusal rather than a double-approve, which is the safe direction.
-  redirect(`/recon/payouts/${encodeURIComponent(id)}?ok=approved`);
-}
+/* PC-56 FOLLOW-12: approveBatchAction and returnBatchAction are REMOVED. The platform console follows the batch state machine and
+ * has no lawful approve or return (admin-api answers each with a named refusal), so the page draws neither control and nothing
+ * here can send one. */
 
-export async function returnBatchAction(formData: FormData): Promise<void> {
-  await requireAdmin();
-  const id = String(formData.get('id') ?? '').trim();
-  const reason = String(formData.get('reason') ?? '');
-  if (!id) redirect('/recon/payouts');
-  // Checked here so the operator sees a field error rather than a 400, and checked again by Zod and again by 0114's
-  // CHECK. The floor is 20 characters because the maker is the only reader of this sentence.
-  if (reason.trim().length < 20) redirect(`/recon/payouts/${encodeURIComponent(id)}?error=reason`);
-  try {
-    await adminPost(`payouts/batches/${encodeURIComponent(id)}/return`, { body: { reason: reason.trim() } });
-  } catch (e) {
-    redirect(`/recon/payouts/${encodeURIComponent(id)}?error=${errorKey(e)}`);
-  }
-  revalidatePath(`/recon/payouts/${id}`);
-  redirect(`/recon/payouts/${encodeURIComponent(id)}?ok=returned`);
-}
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function preflightBatchAction(formData: FormData): Promise<void> {
   await requireAdmin();
   const id = String(formData.get('id') ?? '').trim();
-  if (!id) redirect('/recon/payouts');
+  // FOLLOW-12: every batch read or write names its tenant (admin-api sets it inside the transaction; RLS does the rest).
+  const tenantId = String(formData.get('tenantId') ?? '').trim();
+  if (!id || !UUID_RE.test(tenantId)) redirect('/recon/payouts');
+  const back = `/recon/payouts/${encodeURIComponent(id)}?tenantId=${encodeURIComponent(tenantId)}`;
   try {
-    await adminPost(`payouts/batches/${encodeURIComponent(id)}/preflight`, { body: {} });
+    await adminPost(`payouts/batches/${encodeURIComponent(id)}/preflight`, { body: {}, query: { tenantId } });
   } catch (e) {
-    redirect(`/recon/payouts/${encodeURIComponent(id)}?error=${errorKey(e)}`);
+    redirect(`${back}&error=${errorKey(e)}`);
   }
   revalidatePath(`/recon/payouts/${id}`);
-  redirect(`/recon/payouts/${encodeURIComponent(id)}?ok=preflight`);
+  redirect(`${back}&ok=preflight`);
 }
 
 /** W062's "Run settlement cycle".

@@ -9,7 +9,7 @@
 // this one asks for the second factor again, because it is the only act in admin-api that moves money OUT of the
 // platform to a third party's bank account. A correction can be corrected and a listing can be republished; a
 // disbursement to 214 bank accounts cannot be recalled. A stolen session should not be able to spend the escrow.
-import { Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, ParseUUIDPipe, Post, Req, UseGuards } from '@nestjs/common';
 import { AdminAuthGuard, AdminRequestContext } from '../../core/auth/admin-auth.guard';
 import { StepUpReauthGuard } from '../../core/auth/step-up-reauth.guard';
 import { OwnerPermissionsGuard, RequireOwnerPermission, OwnerPermissions } from '../../core/rbac/owner-roles';
@@ -19,7 +19,7 @@ import { SettlementOversightService } from './services/settlement-oversight.serv
 import {
   QueryBatchesSchema, QueryBatchesDto, QueryBatchLinesSchema, QueryBatchLinesDto,
   ReturnBatchSchema, ReturnBatchDto, QuerySettlementSchema, QuerySettlementDto,
-  QueryRunsSchema, QueryRunsDto, RequestCycleSchema, RequestCycleDto,
+  QueryRunsSchema, QueryRunsDto, RequestCycleSchema, RequestCycleDto, TenantScopeSchema, TenantScopeDto,
 } from './dto/payout-ops.dto';
 
 /** The realm's actor.
@@ -58,33 +58,36 @@ export class PayoutOpsController {
   listBatches(@ZodQuery(QueryBatchesSchema) q: QueryBatchesDto) {
     return this.batches.list(q).then((r) => ({
       data: r.items,
-      meta: { nextCursor: r.nextCursor, awaitingChecker: r.awaitingChecker, held: r.held },
+      meta: { nextCursor: r.nextCursor, tenantRequired: r.tenantRequired, awaitingChecker: r.awaitingChecker, held: r.held },
     }));
   }
 
   @Get('batches/:id') @RequireOwnerPermission(OwnerPermissions.LedgerRead)
-  batch(@Req() req: unknown, @Param('id') id: string, @ZodQuery(QueryBatchLinesSchema) q: QueryBatchLinesDto) {
-    return this.batches.detail(actorOf(req), id, q).then((r) => (r ? { data: r } : { data: null }));
+  batch(@Req() req: unknown, @Param('id', ParseUUIDPipe) id: string, @ZodQuery(QueryBatchLinesSchema) q: QueryBatchLinesDto) {
+    return this.batches.detail(actorOf(req), q.tenantId, id, q).then((r) => (r ? { data: r } : { data: null }));
   }
 
   /** Re-run the preflight without approving. A read in spirit and a write in fact — it records the verdict, including a
    *  FAILING one, which is the evidence that somebody looked. Gated on `payouts.approve` rather than `ledger.read`
    *  because it writes to the batch. */
   @Post('batches/:id/preflight') @RequireOwnerPermission(OwnerPermissions.PayoutApprove)
-  preflight(@Req() req: unknown, @Param('id') id: string) {
-    return this.batches.runPreflight(actorOf(req), id).then((data) => ({ data }));
+  preflight(@Req() req: unknown, @Param('id', ParseUUIDPipe) id: string, @ZodQuery(TenantScopeSchema) q: TenantScopeDto) {
+    return this.batches.runPreflight(actorOf(req), q.tenantId, id).then((data) => ({ data }));
   }
 
   /* ======================= W067 · the money door ======================= */
 
-  /** NO REQUEST BODY. The batch is in the path, the approver is in the token, the time is the database's, and the
-   *  preflight is re-run here. There is nothing a client could usefully say and a great deal it could usefully lie
-   *  about. */
+  /** NO REQUEST BODY: the batch and its tenant are in the path and query, the operator is in the token.
+   *
+   *  PC-56 FOLLOW-12 · THIS ROUTE ONLY REFUSES, BY NAME. The platform console follows the batch state machine: an open batch →
+   *  409 PAYOUT_BATCH_NOT_PENDING; the batch's own maker → 409 PAYOUT_BATCH_SAME_PERSON; a pending_approval batch → 409
+   *  PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE (no lawful platform write exists for the decision; the lead's STOP); another tenant's batch
+   *  → 404 PAYOUT_BATCH_NOT_FOUND. Kept (rather than deleted) so an old client meets a named refusal, not a 404 route. */
   @Post('batches/:id/approve')
   @RequireOwnerPermission(OwnerPermissions.PayoutApprove)
   @UseGuards(StepUpReauthGuard)
-  approve(@Req() req: unknown, @Param('id') id: string) {
-    return this.batches.approve(actorOf(req), id).then((data) => ({ data }));
+  approve(@Req() req: unknown, @Param('id', ParseUUIDPipe) id: string, @ZodQuery(TenantScopeSchema) q: TenantScopeDto) {
+    return this.batches.approve(actorOf(req), q.tenantId, id);
   }
 
   /** Returning is also step-up gated, though it moves no money — because a session that can stop the platform's
@@ -92,8 +95,13 @@ export class PayoutOpsController {
   @Post('batches/:id/return')
   @RequireOwnerPermission(OwnerPermissions.PayoutApprove)
   @UseGuards(StepUpReauthGuard)
-  returnToMaker(@Req() req: unknown, @Param('id') id: string, @ZodBody(ReturnBatchSchema) body: ReturnBatchDto) {
-    return this.batches.returnToMaker(actorOf(req), id, body.reason).then((data) => ({ data }));
+  returnToMaker(
+    @Req() req: unknown, @Param('id', ParseUUIDPipe) id: string, @ZodQuery(TenantScopeSchema) q: TenantScopeDto,
+    @ZodBody(ReturnBatchSchema) body: ReturnBatchDto,
+  ) {
+    // FOLLOW-12: refuses by name, like approve (open → NOT_PENDING; short reason → NOTE_TOO_SHORT; pending_approval →
+    // PLATFORM_CANNOT_DECIDE, because the batch machine has no return edge).
+    return this.batches.returnToMaker(actorOf(req), q.tenantId, id, body.reason);
   }
 
   /* ======================= W062 · the settlement cycle ======================= */

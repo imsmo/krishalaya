@@ -16,7 +16,7 @@ import { adminGet, AdminApiError } from '../../../lib/admin-client';
 import { getTranslator } from '../../../lib/i18n';
 import { Button, Callout, Chip, EmptyState, StatusPill } from '@krishalaya/ui';
 import {
-  formatMinor, phaseTone, phaseKey, executionSummary, type Phase,
+  BATCH_FILTER_STATUSES, formatMinor, phaseTone, phaseKey, executionSummary, statusPhase, type Phase,
 } from '../../../features/payouts/payouts';
 
 export const dynamic = 'force-dynamic';
@@ -32,15 +32,19 @@ interface BatchRow {
 }
 interface Meta {
   nextCursor: string | null;
+  tenantRequired?: boolean;
   awaitingChecker: { id: string; batchType: string; count: number; requestedMinor: string; openedByAdminId: string | null; createdAt: string }[];
   held: { count: number; totalMinor: string } | null;
 }
 
-const STATUSES = ['open', 'approved', 'returned', 'executing', 'executed', 'failed'] as const;
+// PC-56 FOLLOW-12: the machine's states (+ legacy `returned`), from the feature module — the old six missed pending_approval,
+// rejected and expired, so the batches a checker actually signs could not be filtered for.
+const STATUSES = BATCH_FILTER_STATUSES;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default async function PayoutBatchesPage(
   props: {
-    searchParams: Promise<{ status?: string; batchType?: string; cursor?: string }>;
+    searchParams: Promise<{ status?: string; batchType?: string; tenantId?: string; cursor?: string }>;
   }
 ) {
   const searchParams = await props.searchParams;
@@ -48,12 +52,15 @@ export default async function PayoutBatchesPage(
   const t = getTranslator();
   const status = (STATUSES as readonly string[]).includes(searchParams.status ?? '') ? searchParams.status : undefined;
   const batchType = searchParams.batchType?.trim() || undefined;
+  // FOLLOW-12: payout_batches is FORCE RLS and the god-mode realm holds no BYPASSRLS, so the list is a list of ONE tenant.
+  const tenantId = UUID_RE.test(searchParams.tenantId?.trim() ?? '') ? searchParams.tenantId!.trim() : undefined;
 
   let rows: BatchRow[] = []; let meta: Meta | undefined; let notice: string | undefined;
   try {
     const q = new URLSearchParams();
     if (status) q.set('status', status);
     if (batchType) q.set('batchType', batchType);
+    if (tenantId) q.set('tenantId', tenantId);
     if (searchParams.cursor) q.set('cursor', searchParams.cursor);
     const res = await adminGet<BatchRow[]>(`payouts/batches?${q.toString()}`);
     rows = res.data ?? []; meta = res.meta as unknown as Meta;
@@ -67,6 +74,7 @@ export default async function PayoutBatchesPage(
     const q = new URLSearchParams();
     if (status) q.set('status', status);
     if (batchType) q.set('batchType', batchType);
+    if (tenantId) q.set('tenantId', tenantId);
     for (const [k, v] of Object.entries(extra)) if (v) q.set(k, v);
     const s = q.toString();
     return s ? `/recon/payouts?${s}` : '/recon/payouts';
@@ -100,7 +108,7 @@ export default async function PayoutBatchesPage(
           <ul className="kv-stat-row">
             {meta.awaitingChecker.map((a) => (
               <li key={a.id}>
-                <Link href={`/recon/payouts/${encodeURIComponent(a.id)}`}>{a.id.slice(0, 8)}</Link>{' '}
+                <Link href={`/recon/payouts/${encodeURIComponent(a.id)}${tenantId ? `?tenantId=${encodeURIComponent(tenantId)}` : ''}`}>{a.id.slice(0, 8)}</Link>{' '}
                 {formatMinor(a.requestedMinor)} · {t.t('po.awaiting.count', { n: String(a.count) })}
                 {/* The maker is shown by id, not by name. admin-api has no `users` row to join to — the realm-identity
                     finding for the fifth time — and inventing a display name would be inventing an identity. */}
@@ -117,10 +125,14 @@ export default async function PayoutBatchesPage(
             {t.t('common.all')}
           </Chip>
           {STATUSES.map((s) => (
-            <Chip as={Link} key={s} href={(() => { const q = new URLSearchParams(); q.set('status', s); if (batchType) q.set('batchType', batchType); return `/recon/payouts?${q.toString()}`; })()} active={status === s}>
-              {t.t(phaseKey(s === 'open' ? 'awaiting_checker' : (s as Phase)))}
+            <Chip as={Link} key={s} href={(() => { const q = new URLSearchParams(); q.set('status', s); if (batchType) q.set('batchType', batchType); if (tenantId) q.set('tenantId', tenantId); return `/recon/payouts?${q.toString()}`; })()} active={status === s}>
+              {t.t(phaseKey(statusPhase(s)))}
             </Chip>
           ))}
+        </div>
+        <div className="kv-field">
+          <label className="kv-field__label" htmlFor="po-tenant">{t.t('po.filter.tenant')}</label>
+          <input className="kv-input" id="po-tenant" name="tenantId" defaultValue={tenantId ?? ''} maxLength={36} />
         </div>
         <div className="kv-field">
           <label className="kv-field__label" htmlFor="po-type">{t.t('po.filter.type')}</label>
@@ -129,7 +141,10 @@ export default async function PayoutBatchesPage(
         <Button type="submit">{t.t('common.apply')}</Button>
       </form>
 
-      {rows.length === 0 && !notice ? (
+      {meta?.tenantRequired ? (
+        // FOLLOW-12: not "no batches" — this realm cannot see any batch until a tenant is named.
+        <Callout tone="info" live="polite">{t.t('po.batches.tenantRequired')}</Callout>
+      ) : rows.length === 0 && !notice ? (
         // THE EMPTY STATE NAMES THE DEFECT rather than describing a quiet day. Until the batch writer is scheduled
         // there will never be a row here, and an operator told "no batches this window" would wait for one.
         <EmptyState variant="empty" title={t.t('po.batches.empty.title')} body={t.t('po.batches.empty.body')} />
@@ -153,7 +168,7 @@ export default async function PayoutBatchesPage(
               return (
                 <tr key={b.id}>
                   <td>{b.createdAt.slice(0, 16).replace('T', ' ')}</td>
-                  <td><Link href={`/recon/payouts/${encodeURIComponent(b.id)}`}>{b.id.slice(0, 8)}</Link></td>
+                  <td><Link href={`/recon/payouts/${encodeURIComponent(b.id)}${b.tenantId ? `?tenantId=${encodeURIComponent(b.tenantId)}` : ''}`}>{b.id.slice(0, 8)}</Link></td>
                   <td>{b.batchType}</td>
                   <td>{b.count}</td>
                   {/* Labelled SETTLED, not "total". `total_minor` accumulates only as disbursements succeed, so it is 0

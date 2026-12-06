@@ -11,13 +11,23 @@
 // So W066's "every batch checker-approved before execution" and W067's "Approve & execute · maker Priya S. ≠ checker
 // (you) enforced" described a control that existed in neither the schema nor the code. This module is the state machine
 // that makes the batch a gate, and 0114's trigger is what makes it one even if this module is bypassed.
-import { SecondPersonRequiredError, assertSecondPerson, isSecondPerson } from '../../../core/approval/two-person-rule';
-import { InvalidPayoutOpsError } from './payout-ops.errors';
+//
+// PC-56 FOLLOW-12 · THE CONSOLE OBEYS THE BATCH STATE MACHINE TOO. The approve / return gate below used to act on an `open` batch:
+// 0143's CHECKs refused both writes (approve: ck_payout_batch_decision_shape; return without a maker: ck_payout_batch_plane), and
+// kv_admin, which holds no BYPASSRLS, could not even see the row without `app.tenant_id`. The lead's decision: the platform console
+// does not get a back door around the two-person rule. It may decide ONLY a `pending_approval` batch (`payout-batch.state.ts`, the
+// mirror of the api's machine), never its maker's — and a lawful admin write for that decision does not exist without widening a
+// CHECK (decided_by REFERENCES users, and an operator has no users row; ck_payout_batch_decision_shape needs decided_by; 0268
+// writes approved_by_admin_id only on open → approved). That widening is the lead's and the founder's to choose, so the last answer
+// of each gate is the NAMED refusal PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE, and nothing is written. build_follow12_notes.md §STOP.
+import { isSecondPerson } from '../../../core/approval/two-person-rule';
+import { PayoutBatchRefusal } from './payout-ops.errors';
+import {
+  DECIDABLE_STATUS, PAYOUT_BATCH_TRANSITIONS, STORED_BATCH_STATUSES, canTransition,
+} from './payout-batch.state';
 
-/** The ratified state set — 0114's `ck_payout_batch_status`. W066's footnote asked for exactly this ("exact state set
- *  to be ratified (BACKEND CONFIRM)"); the canon's `open|executed` was describing the two badges the screen drew, and
- *  `payout-batch.state.ts` in apps/api already had four. */
-export const BATCH_STATUSES = ['open', 'approved', 'returned', 'executing', 'executed', 'failed'] as const;
+/** Every status a stored batch can carry — the machine's eight plus 0114's legacy `returned`. The list filter's enum. */
+export const BATCH_STATUSES = STORED_BATCH_STATUSES;
 export type BatchStatus = (typeof BATCH_STATUSES)[number];
 
 /** The states from which money may leave. Written as its own exported constant rather than inlined into a comparison,
@@ -34,6 +44,10 @@ export interface BatchRow {
   status: string;
   executedAt: string | null;
   openedByAdminId: string | null;
+  /** The tenant plane's maker (users.id) — one half of the two-person rule. */
+  preparedBy: string | null;
+  decidedBy: string | null;
+  decidedAt: string | null;
   approvedByAdminId: string | null;
   approvedAt: string | null;
   returnedByAdminId: string | null;
@@ -45,152 +59,78 @@ export interface BatchRow {
 }
 
 /* ------------------------------------------------------------------------------------------------ */
-/* THE APPROVAL DECISION                                                                             */
+/* THE DECISION GATES (write side) — each returns the FIRST refusal, by name                         */
 /* ------------------------------------------------------------------------------------------------ */
 
-export type ApprovalState =
-  /** Approvable now, by this viewer. */
-  | { kind: 'approvable' }
-  /** The batch is fine but this person may not sign it — they opened it. Rendered as an ABSENCE of the control plus the
-   *  reason, never as a disabled button (the standing maker-checker-by-absence doctrine). W067 has this exact state:
-   *  "Approval locked — you are the maker of this batch." */
-  | { kind: 'needs_other_operator' }
-  /** Already decided. Carries which way, because "already approved" and "already returned" send an operator to
-   *  different next actions. */
-  | { kind: 'already'; status: BatchStatus }
-  /** Nothing in it. W067: "Batch empty — batches build from settlement/wage runs; an empty batch cannot be approved." */
-  | { kind: 'empty' }
-  /** The preflight says at least one payout cannot go. */
-  | { kind: 'blocked'; blocked: number }
-  /** No preflight has been run, so there is nothing to approve AGAINST. Distinct from `blocked`: one is a known
-   *  problem and the other is not knowing, and a checker must not be shown a green button in the second case. */
-  | { kind: 'no_preflight' };
-
-export interface ApprovalInputs {
-  status: string;
-  count: number;
-  openedByAdminId: string | null;
-  viewerAdminId: string | null;
-  /** A FRESH preflight, not the stored one. The stored copy records what a checker was shown; the decision to let them
-   *  sign has to be made against the world as it is now. */
-  preflight: { pass: boolean; checked: number; blocked: number } | null;
-}
-
-/** Should the console draw the Approve control, and if not, why not.
- *
- *  THE ORDER OF THESE CHECKS IS THE DESIGN. A decided batch is reported as decided even if its preflight has since
- *  gone bad, because "this was already approved" is the fact the operator needs and re-litigating a signed decision on
- *  a read screen would be noise. An empty batch is reported before a preflight verdict, because `preflight([])`
- *  correctly refuses to pass and "0 blocked, does not pass" is a confusing way to say "there is nothing here".
- */
-export function approvalState(i: ApprovalInputs): ApprovalState {
-  if (i.status !== 'open') {
-    return BATCH_STATUSES.includes(i.status as BatchStatus)
-      ? { kind: 'already', status: i.status as BatchStatus }
-      // A status this code does not know is not treated as approvable. 0114's CHECK constrains the column, so this is
-      // reachable only if the vocabulary grows — and the safe direction on the money door is to refuse and let a human
-      // ask why.
-      : { kind: 'already', status: 'failed' };
-  }
-  if (i.count <= 0) return { kind: 'empty' };
-  if (!i.preflight) return { kind: 'no_preflight' };
-  if (i.preflight.checked === 0) return { kind: 'empty' };
-  if (i.preflight.blocked > 0) return { kind: 'blocked', blocked: i.preflight.blocked };
-  if (!i.preflight.pass) return { kind: 'blocked', blocked: i.preflight.blocked };
-  if (!isSecondPerson(i.openedByAdminId, i.viewerAdminId)) return { kind: 'needs_other_operator' };
-  return { kind: 'approvable' };
-}
-
-/** The write-side gate. Throws; never returns a boolean.
- *
- *  `approvalState` decides what to DRAW and this decides what to ALLOW, and they are separate functions on purpose: the
- *  display side errs toward showing a control the server may refuse (a redundant refusal is recoverable; a wrongly
- *  hidden control blocks lawful work with no explanation), and this side errs toward refusing. `isSecondPerson` returns
- *  true for an unknown viewer for that display reason, and `assertSecondPerson` throws for one — the asymmetry is
- *  deliberate and is documented in the shared helper.
- */
-export function assertApprovable(i: {
-  status: string;
-  count: number;
-  openedByAdminId: string | null;
-  approverAdminId: string;
-  preflight: { pass: boolean; checked: number; blocked: number } | null;
-}): void {
-  if (i.status !== 'open') {
-    throw new InvalidPayoutOpsError(
-      `this batch is ${i.status}; only an open batch can be approved. A corrected run is a NEW batch, so that the `
-      + 'refused one stays on the record.');
-  }
-  if (i.count <= 0) {
-    throw new InvalidPayoutOpsError('this batch contains no payouts; approving it would execute a run that disburses nothing');
-  }
-  if (!i.preflight) {
-    throw new InvalidPayoutOpsError(
-      'no preflight has been run against this batch. Approval is a signature on a set of checks, and there are none '
-      + 'to sign — run the preflight first.');
-  }
-  if (i.preflight.checked === 0) {
-    throw new InvalidPayoutOpsError('the preflight found no payouts to check; an empty batch cannot be approved');
-  }
-  if (i.preflight.blocked > 0 || !i.preflight.pass) {
-    throw new InvalidPayoutOpsError(
-      `${i.preflight.blocked} of ${i.preflight.checked} payouts in this batch cannot be disbursed (expired KYC, `
-      + 'unverified bank account, or a frozen wallet). A batch approves as a whole: remove the blocked payouts into '
-      + 'their own batch, or fix them, and preflight again.');
-  }
-  // Last, so the operator learns about a substantive problem before being told to find a colleague.
-  assertSecondPerson('Approving a payout batch', i.openedByAdminId, i.approverAdminId,
-    'The operator who opened a batch cannot authorise its execution.');
-}
-
-/** A return needs a reason a human wrote and can be read by the person whose work was refused.
- *
- *  20 characters, matching 0114's CHECK and 0112's moderation floor, and for the same argument: "no" is not a review.
- *  The maker has to know what to change, and a returned batch that says nothing produces the same batch again.
- */
+/** A return needs a reason a human wrote and can be read by the person whose work was refused. 20 characters, matching 0114's
+ *  ck_payout_batch_return_reason and 0143's ck_payout_batch_decision_note: "no" is not a review. */
 export const RETURN_REASON_MIN = 20;
 
-export function assertReturnable(i: { status: string; reason: string; returnerAdminId: string }): void {
-  if (i.status !== 'open') {
-    throw new InvalidPayoutOpsError(`this batch is ${i.status}; only an open batch can be returned to its maker`);
-  }
-  if (!i.returnerAdminId) throw new InvalidPayoutOpsError('the returning operator could not be identified');
-  const r = i.reason.trim();
-  if (r.length < RETURN_REASON_MIN) {
-    throw new InvalidPayoutOpsError(
-      `a return needs at least ${RETURN_REASON_MIN} characters explaining what the maker should change; this batch's `
-      + 'maker is the only reader of it');
-  }
+/** Approve. Order: the state (only pending_approval), then the two people (the operator is not the maker, and a batch with no
+ *  recorded maker cannot prove a second person — HARDEN-2's unconditional rule, the api's `approvalRefusal`), then the honest end:
+ *  no lawful platform write exists for pending_approval → approved (see the header). Never returns "go". */
+export function adminApprovalRefusal(i: { status: string; preparedBy: string | null; approverAdminId: string }): PayoutBatchRefusal {
+  if (i.status !== DECIDABLE_STATUS || !canTransition(i.status, 'approved')) return 'PAYOUT_BATCH_NOT_PENDING';
+  if (!i.approverAdminId || !i.preparedBy || i.preparedBy === i.approverAdminId) return 'PAYOUT_BATCH_SAME_PERSON';
+  return 'PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE';
 }
 
-/** A RETURN IS NOT SUBJECT TO THE TWO-PERSON RULE, and the asymmetry is deliberate.
- *
- *  Approving is the act with consequences — money leaves. Returning is refusing to let it, and refusing your own batch
- *  is just noticing your own mistake, which is behaviour to encourage rather than block. Requiring a second person to
- *  withdraw a batch would mean an operator who spots their own error at 02:00 has to wake somebody to stop it. The
- *  worst case is that somebody cancels their own run, which is recoverable by opening another one.
- *
- *  Written as its own exported predicate rather than left as an absent check, because "there is no maker≠checker rule
- *  here" reads as an omission in review, and the next person tightening the module would add one.
- */
-export function returnNeedsSecondPerson(): boolean { return false; }
+/** Return to maker. Only a pending_approval batch could be returned (an open run batch has no maker to return it to), with a
+ *  reason of at least RETURN_REASON_MIN trimmed characters; then the machine is asked where a return leads — it has no return
+ *  edge out of pending_approval (`returnTarget` is null), so the answer is the named refusal and nothing is written. */
+export function adminReturnRefusal(i: { status: string; reason: string }): PayoutBatchRefusal {
+  if (i.status !== DECIDABLE_STATUS) return 'PAYOUT_BATCH_NOT_PENDING';
+  if ((i.reason ?? '').trim().length < RETURN_REASON_MIN) return 'PAYOUT_BATCH_NOTE_TOO_SHORT';
+  // `returnTarget('pending_approval')` is null: the machine has no return edge, so there is nowhere lawful to send the batch.
+  return 'PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE';
+}
+
+/** The sentence the server sends with each refusal (the console renders its own i18n copy from the code). */
+export const REFUSAL_MESSAGE: Record<PayoutBatchRefusal, string> = {
+  PAYOUT_BATCH_NOT_FOUND: 'no such payout batch in this tenant',
+  PAYOUT_BATCH_NOT_PENDING: 'only a batch awaiting approval (pending_approval) can be decided; this one is not',
+  PAYOUT_BATCH_SAME_PERSON: 'the person who prepared this batch cannot decide it, and a batch with no recorded maker cannot be decided',
+  PAYOUT_BATCH_NOTE_TOO_SHORT: `a return needs at least ${RETURN_REASON_MIN} characters explaining what the maker should change`,
+  PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE:
+    "a tenant's payout batch is decided by a second person in that organisation; the platform console has no lawful way to sign or return it",
+};
 
 /* ------------------------------------------------------------------------------------------------ */
-/* WHAT THE SCREEN SAYS ABOUT AN APPROVED BATCH                                                      */
+/* THE DECISION PANEL (read side) — what the console DRAWS                                           */
 /* ------------------------------------------------------------------------------------------------ */
 
-/** W067's header line: "open · awaiting checker" / "approved 18:40 by Dev V." and so on.
- *
- *  `awaiting_checker` is a DERIVED state, not a stored one — a batch is 'open' in the database and awaiting a checker in
- *  the console. Deriving it means there is no second column to disagree with `status`, which is the failure this whole
- *  plane keeps finding.
- */
-export type BatchPhase = 'awaiting_checker' | 'approved' | 'returned' | 'executing' | 'executed' | 'failed' | 'unknown';
+/** No kind draws a control: after FOLLOW-12 the console can only explain. Each kind is the read-side twin of a refusal above. */
+export type ApprovalState =
+  | { kind: 'not_pending'; status: string }
+  | { kind: 'needs_other_operator' }
+  | { kind: 'platform_cannot_decide' };
+
+export interface ApprovalInputs { status: string; preparedBy: string | null; viewerAdminId: string | null }
+
+export function approvalState(i: ApprovalInputs): ApprovalState {
+  if (i.status !== DECIDABLE_STATUS) return { kind: 'not_pending', status: i.status };
+  if (!i.preparedBy || !isSecondPerson(i.preparedBy, i.viewerAdminId)) return { kind: 'needs_other_operator' };
+  return { kind: 'platform_cannot_decide' };
+}
+
+/* ------------------------------------------------------------------------------------------------ */
+/* WHAT THE SCREEN SAYS ABOUT A BATCH                                                                */
+/* ------------------------------------------------------------------------------------------------ */
+
+/** The header badge. `awaiting_checker` is a DERIVED state: a batch is `pending_approval` in the database and awaiting a checker
+ *  (in its own organisation) on the console. An `open` batch is a run batch (loan disbursement, co-op) that nobody has prepared
+ *  for a decision — `unsigned_run`, not "awaiting checker": no checker anywhere can sign it as it stands. */
+export type BatchPhase =
+  | 'unsigned_run' | 'awaiting_checker' | 'approved' | 'rejected' | 'expired' | 'returned' | 'executing' | 'executed' | 'failed'
+  | 'unknown';
 
 export function batchPhase(status: string): BatchPhase {
   switch (status) {
-    case 'open': return 'awaiting_checker';
+    case 'open': return 'unsigned_run';
+    case 'pending_approval': return 'awaiting_checker';
     case 'approved': return 'approved';
+    case 'rejected': return 'rejected';
+    case 'expired': return 'expired';
     case 'returned': return 'returned';
     case 'executing': return 'executing';
     case 'executed': return 'executed';
@@ -198,6 +138,10 @@ export function batchPhase(status: string): BatchPhase {
     default: return 'unknown';
   }
 }
+
+/** Re-exported for the mirror spec. */
+export { PAYOUT_BATCH_TRANSITIONS };
+
 
 /** Money the batch has ACTUALLY moved, versus money it was approved for.
  *
@@ -229,4 +173,3 @@ export function batchMoney(status: string, requestedMinor: bigint, settledMinor:
   };
 }
 
-export { SecondPersonRequiredError };
