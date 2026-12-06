@@ -23,7 +23,27 @@ export interface CreatePayoutResult {
   failureReason?: string;
 }
 
+/** PC-56 FOLLOW-19 R-1 · the provider's payout statuses, as RazorpayX documents them. Anything else the provider says is `unknown`. */
+export const PROVIDER_PAYOUT_STATUSES = ['queued', 'pending', 'processing', 'processed', 'reversed', 'rejected', 'cancelled', 'failed'] as const;
+export type ProviderPayoutStatus = (typeof PROVIDER_PAYOUT_STATUSES)[number];
+export function isProviderPayoutStatus(s: unknown): s is ProviderPayoutStatus {
+  return typeof s === 'string' && (PROVIDER_PAYOUT_STATUSES as readonly string[]).includes(s);
+}
+
+/** What the provider was told about a payout: its own id when we hold one, and always the reference we sent (= payouts.idempotency_key). */
+export interface PayoutStatusRef { gatewayPayoutId?: string; referenceId: string; }
+
+/** PC-56 FOLLOW-19 R-1 · a READ-ONLY status pull. Exactly one of three answers, never a guess:
+ *  `found` (one payout, its id and a documented status), `not_found` (the provider has no payout for this reference),
+ *  `unknown` (anything else: a non-2xx, a timeout, a parse failure, an undocumented status, more than one match, a mismatched reference). */
+export type PayoutStatusResult =
+  | { outcome: 'found'; gatewayPayoutId: string; status: ProviderPayoutStatus }
+  | { outcome: 'not_found' }
+  | { outcome: 'unknown'; reason: string };
+
 export interface PayoutGateway {
   readonly providerCode: string;
   createPayout(input: CreatePayoutInput): Promise<CreatePayoutResult>;
+  /** PC-56 FOLLOW-19 R-1 · READ ONLY: it never creates, retries, cancels or re-sends anything. Never throws: a failure is `unknown`. */
+  getPayoutStatus(ref: PayoutStatusRef): Promise<PayoutStatusResult>;
 }

@@ -23,6 +23,9 @@
 // PC-56 FOLLOW-18 D-1: the stall-release clock claims through findStalledForRelease (kv_relay reads payout_batches and payouts already: no
 // grant, no lock, no write as kv_relay); each release is kv_app's, under RLS (PayoutBatchStallReleaseService); the clock reads
 // `payout_batch_stall_release` first.
+// PC-56 FOLLOW-19 R-2: the payout reconciliation clock reads its candidates through findStaleProcessing (kv_relay reads payouts already: no
+// grant, no lock, no write as kv_relay); each payout is reconciled as kv_app, under RLS (PayoutReconciliationService); the clock reads
+// `payout_reconciliation` first.
 // MONEY CALLEES (payouts, payout batches, settlement lines, subscriptions, saas invoices) are only READ here, never edited: their
 // statements are EXPLAINed (no row is touched: PREPARE/EXPLAIN inside a READ ONLY transaction that is rolled back).
 'use strict';
@@ -529,6 +532,19 @@ module.exports = {
   "apps/api/src/modules/payments/repositories/payout-batch.repository.ts#PayoutBatchRepository.findStalledForRelease(tx)": {
     statements: [
       "`SELECT b.id::text AS id, b.tenant_id::text AS tenant_id FROM payout_batches b WHERE b.status IN ('approved', 'executing') AND b.tenant_id IS NOT NULL AND b.execute_at IS NOT NULL AND now() > b.execute_at + interval '72 hours' AND EXISTS (SELECT 1 FROM payouts p WHERE p.batch_id = b.id AND p.status = 'queued' AND p.auto_attempts = 0 AND p.gateway_payout_id IS NULL AND p.failure_code IS NULL AND p.failure_reason IS NULL AND p.next_retry_at IS NULL) ORDER BY b.execute_at ASC, b.id ASC LIMIT $1`",
+    ],
+    calls: [],
+  },
+  "apps/api/src/modules/payments/jobs/payout-reconciliation.job.ts#PayoutReconciliationJob.run(tx)": {
+    statements: [
+    ],
+    calls: [
+      "apps/api/src/modules/payments/repositories/payout.repository.ts#PayoutRepository.findStaleProcessing(systemTx)",
+    ],
+  },
+  "apps/api/src/modules/payments/repositories/payout.repository.ts#PayoutRepository.findStaleProcessing(systemTx)": {
+    statements: [
+      "`SELECT id::text AS id, tenant_id::text AS tenant_id FROM payouts WHERE status = 'processing' AND updated_at <= now() - make_interval(mins => $1) ORDER BY updated_at ASC, id ASC LIMIT $2`",
     ],
     calls: [],
   },

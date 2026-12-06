@@ -52,6 +52,10 @@
 //                                           two-person batch); the existing close then finishes the batch — behind `payout_batch_stall_release`
 //                                           (0275, OFF: no query while OFF) — no money moves; the payouts trigger refuses any payout that
 //                                           might be in flight; hourly is ample against a 72 h grace
+//   payout-reconciliation every 15 min      PC-56 FOLLOW-19 R-2 (MONEY TERRITORY, Law 9; no migration): a payout resting in `processing`
+//                                           longer than 30 min is looked up at the provider, READ ONLY; a DEFINITIVE provider state settles it
+//                                           through the webhook's own path, anything else changes nothing — behind `payout_reconciliation`
+//                                           (seed core/0009, OFF: no query and no provider call while OFF); it never creates or re-sends a payout
 export const CLOCK_CADENCE_MS = Object.freeze({
   'seller-confirm-timeout': 5 * 60_000,
   'quality-window-complete': 15 * 60_000,
@@ -67,6 +71,7 @@ export const CLOCK_CADENCE_MS = Object.freeze({
   'membership-lapse': 60 * 60_000,
   'payout-batch-expiry': 15 * 60_000,
   'payout-batch-stall-release': 60 * 60_000,
+  'payout-reconciliation': 15 * 60_000,
 } as const);
 
 export type ClockName = keyof typeof CLOCK_CADENCE_MS;

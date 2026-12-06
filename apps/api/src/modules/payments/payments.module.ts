@@ -81,6 +81,8 @@ import { PayoutBatchExpiryService } from './services/payout-batch-expiry.service
 import { PayoutBatchExpiryClock } from './jobs/payout-batch-expiry.job';
 import { PayoutBatchStallReleaseService } from './services/payout-batch-stall-release.service';
 import { PayoutBatchStallReleaseClock } from './jobs/payout-batch-stall-release.job';
+import { PayoutReconciliationService } from './services/payout-reconciliation.service';
+import { PayoutReconciliationClock } from './jobs/payout-reconciliation.job';
 import { cadenceOf } from '../../core/jobs/clock-cadence';
 import { RunBatchService } from './services/run-batch.service';
 import { PayoutConsoleReadModel } from './read-models/payout-console.read-model';
@@ -158,6 +160,7 @@ import { AutopayController } from './controllers/v1/autopay.controller';
     RunBatchService,
     PayoutBatchExpiryService,   // PC-56 FOLLOW-17b E-1
     PayoutBatchStallReleaseService,   // PC-56 FOLLOW-18 D-1
+    PayoutReconciliationService,      // PC-56 FOLLOW-19 R-2
     PayoutConsoleReadModel,
     SettlementCycleRepository,
     SettlementCycleService,
@@ -217,6 +220,14 @@ import { AutopayController } from './controllers/v1/autopay.controller';
         new PayoutBatchStallReleaseClock(cadenceOf('payout-batch-stall-release'), repo, svc, flags),
       inject: [PayoutBatchRepository, PayoutBatchStallReleaseService, FlagsService],
     },
+    {
+      // PC-56 FOLLOW-19 R-2 (MONEY TERRITORY, Law 9; no migration): the payout reconciliation clock at the cadence table's row — registered
+      // always, dark behind `payout_reconciliation` (OFF: it reads the flag first, runs no query and calls no provider). READ ONLY at the provider.
+      provide: PayoutReconciliationClock,
+      useFactory: (repo: PayoutRepository, svc: PayoutReconciliationService, flags: FlagsService) =>
+        new PayoutReconciliationClock(cadenceOf('payout-reconciliation'), repo, svc, flags),
+      inject: [PayoutRepository, PayoutReconciliationService, FlagsService],
+    },
   ],
   // MandateService added DEV-25/KV-BL-057 (§8 FLAGGED — payments-module gap fix): InsuranceModule needs it
   // for the auto-debit THIN LINK (linkAutopayMandate reads a mandate's status/purpose/owner via
@@ -245,6 +256,7 @@ export class PaymentsModule implements OnModuleInit {
     private readonly payoutExecutionCadenceJob: PayoutExecutionCadenceJob,
     private readonly payoutBatchExpiryClock: PayoutBatchExpiryClock,
     private readonly payoutBatchStallReleaseClock: PayoutBatchStallReleaseClock,
+    private readonly payoutReconciliationClock: PayoutReconciliationClock,
   ) {}
   onModuleInit(): void {
     this.registry.register(this.orderCompleted);   // settlement split + settlement line
@@ -277,5 +289,7 @@ export class PaymentsModule implements OnModuleInit {
     this.jobRegistry.register(this.payoutBatchExpiryClock);
     // PC-56 FOLLOW-18 D-1: a never-sent payout leaves a signed batch 72 h past execute_at, unpaid — hourly, OFF until `payout_batch_stall_release` is ON
     this.jobRegistry.register(this.payoutBatchStallReleaseClock);
+    // PC-56 FOLLOW-19 R-2: a payout processing > 30 min is looked up at the provider (read only) — every 15 min, OFF until `payout_reconciliation` is ON
+    this.jobRegistry.register(this.payoutReconciliationClock);
   }
 }

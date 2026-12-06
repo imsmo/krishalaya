@@ -261,6 +261,12 @@ module.exports = {
     "'COMMIT'",
     "'ROLLBACK'",
   ],
+  "apps/api/src/modules/payments/jobs/payout-reconciliation.job.ts": [
+    "'BEGIN'",
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to PayoutRepository.findStaleProcessing (FOLLOW-19 R-2, behind payout_reconciliation; MONEY TERRITORY, read only): those statements are the callee's, not this file's", follows: "apps/api/src/modules/payments/jobs/payout-reconciliation.job.ts#PayoutReconciliationJob.run(tx)" },
+    "'COMMIT'",
+    "'ROLLBACK'",
+  ],
   "apps/api/src/modules/payments/jobs/payout-execution.job.ts": [
     "'BEGIN'",
     { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to PayoutRepository.claimQueued (MONEY): those statements are the callee's, not this file's", follows: "apps/api/src/modules/payments/jobs/payout-execution.job.ts#PayoutExecutionJob.run(tx)" },

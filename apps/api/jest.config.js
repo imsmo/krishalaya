@@ -15,6 +15,7 @@ module.exports = {
   projects: [
     {
       displayName: 'unit',
+      setupFiles: ['<rootDir>/../test/no-provider-keys.js'],   // PC-56 FOLLOW-19: no real payment-provider key ever reaches a test
       preset: 'ts-jest',
       testEnvironment: 'node',
       rootDir: 'src',
@@ -85,6 +86,7 @@ module.exports = {
     },
     {
       displayName: 'integration',
+      setupFiles: ['<rootDir>/../test/no-provider-keys.js'],   // PC-56 FOLLOW-19: no real payment-provider key ever reaches a test
       preset: 'ts-jest',
       testEnvironment: 'node',
       rootDir: 'src',
@@ -103,6 +105,7 @@ module.exports = {
       // globalSetup builds (real migrations + seeds), driven by supertest. Each spec describe.skips
       // itself when DATABASE_URL is unset, so it runs in the CI DB job and is a no-op elsewhere.
       displayName: 'e2e',
+      setupFiles: ['<rootDir>/../test/no-provider-keys.js'],   // PC-56 FOLLOW-19: no real payment-provider key ever reaches a test
       preset: 'ts-jest',
       testEnvironment: 'node',
       rootDir: 'src',

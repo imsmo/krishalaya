@@ -14,7 +14,8 @@
 // unknown/terminal payout is a no-op. Webhook bodies/secrets are NEVER logged.
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { UNIT_OF_WORK, UnitOfWork } from '../../../../core/database/unit-of-work';
+import { UNIT_OF_WORK, UnitOfWork, TxContext } from '../../../../core/database/unit-of-work';
+import { Payout } from '../../domain/payout.entity';
 import { IDEMPOTENCY_SERVICE, IdempotencyService } from '../../../../core/idempotency/idempotency.service';
 import { METRICS, Metrics, timed } from '../../../../core/observability/metrics';
 import { AuditWriter } from '../../../../core/audit/audit.writer';
@@ -27,7 +28,7 @@ import { BadRequestError } from '../../../../shared/errors/app-error';
 import { AppConfig } from '../../../../core/config/app-config';
 import { RAZORPAYX_EVENT_REGISTRY, RazorpayxEventRegistry } from '../../../../core/webhooks/razorpayx-event.registry';
 
-type PayoutOutcome = 'processed' | 'failed' | 'reversed';
+export type PayoutOutcome = 'processed' | 'failed' | 'reversed';
 interface ParsedPayoutEvent { eventId: string; outcome: PayoutOutcome; gatewayPayoutId: string; tenantId: string; failureCode: string | null; }
 
 @Injectable()
@@ -90,26 +91,37 @@ export class RazorpayPayoutWebhookHandler {
       const p = await this.repo.getByGatewayIdForUpdate(tx, ev.tenantId, ev.gatewayPayoutId);
       if (!p) return { ok: true as const, ignored: true };                  // unknown gateway id → no-op (no enumeration)
       if (p.status !== 'processing') return { ok: true as const, payoutId: p.id, status: p.status };  // already terminal → idempotent
-      const v = p.toProps();
-
-      if (ev.outcome === 'processed') {
-        await this.wallet.post(tx, { tenantId: ev.tenantId, txnType: 'payout', idempotencyKey: `payout-exec:${p.id}`, referenceType: 'payout', referenceId: p.id, initiatedBy: 'system',
-          legs: [ { account: platform(PlatformAccount.Payouts), amountMinor: -v.amountMinor }, { account: platform(PlatformAccount.Gateway), amountMinor: v.amountMinor } ] });
-        p.markSuccess();
-        await this.repo.update(tx, p);
-        await this.publisher.payoutSucceeded(tx, ev.tenantId, p.id, v.amountMinor);
-      } else {
-        // failed / reversed → return the reserved funds to the user wallet (payouts → user main)
-        await this.wallet.post(tx, { tenantId: ev.tenantId, txnType: 'payout', idempotencyKey: `payout-reverse:${p.id}`, referenceType: 'payout', referenceId: p.id, initiatedBy: 'system',
-          legs: [ { account: platform(PlatformAccount.Payouts), amountMinor: -v.amountMinor }, { account: userMain(v.userId ?? ''), amountMinor: v.amountMinor } ] });
-        p.markFailed(ev.failureCode ?? 'gateway_failed', null);
-        p.reverse();
-        await this.repo.update(tx, p);
-        await this.publisher.payoutFailed(tx, ev.tenantId, p.id, ev.failureCode ?? 'gateway_failed');
-        await this.audit.write(tx, { tenantId: ev.tenantId, actorUserId: 'system', action: 'payout.reversed', entityType: 'payout', entityId: p.id, newValue: { failureCode: ev.failureCode ?? 'gateway_failed', via: 'webhook' }, ip: null });
-      }
+      await this.settleProcessing(tx, ev.tenantId, p, ev.outcome, ev.failureCode, 'webhook');
       return { ok: true as const, payoutId: p.id, status: p.status };
     }, { userId: 'system' });
+  }
+
+  /** THE ONE SETTLE PATH for a `processing` payout the provider has decided (PC-56 FOLLOW-19 R-2 lifted it, byte for byte, out of
+   *  `confirm` so reconciliation can re-use it — the webhook's money behaviour is unchanged; only the audit row's `via` is a parameter).
+   *  The caller holds the row lock (FOR UPDATE) and has checked `p.status === 'processing'`.
+   *    processed          → wallet `payout-exec:<id>` (platform Payouts → Gateway), success, payments.payout_succeeded;
+   *    failed / reversed  → wallet `payout-reverse:<id>` (platform Payouts → the payee's main wallet), failed → reversed in one persist,
+   *                         payments.payout_failed, audit payout.reversed (actor system, `via`).
+   *  Idempotent twice over: the status guard under the lock, and the wallet's own idempotency keys. */
+  async settleProcessing(tx: TxContext, tenantId: string, p: Payout, outcome: PayoutOutcome, failureCode: string | null, via: 'webhook' | 'reconciliation'): Promise<void> {
+    const v = p.toProps();
+
+    if (outcome === 'processed') {
+      await this.wallet.post(tx, { tenantId, txnType: 'payout', idempotencyKey: `payout-exec:${p.id}`, referenceType: 'payout', referenceId: p.id, initiatedBy: 'system',
+        legs: [ { account: platform(PlatformAccount.Payouts), amountMinor: -v.amountMinor }, { account: platform(PlatformAccount.Gateway), amountMinor: v.amountMinor } ] });
+      p.markSuccess();
+      await this.repo.update(tx, p);
+      await this.publisher.payoutSucceeded(tx, tenantId, p.id, v.amountMinor);
+    } else {
+      // failed / reversed → return the reserved funds to the user wallet (payouts → user main)
+      await this.wallet.post(tx, { tenantId, txnType: 'payout', idempotencyKey: `payout-reverse:${p.id}`, referenceType: 'payout', referenceId: p.id, initiatedBy: 'system',
+        legs: [ { account: platform(PlatformAccount.Payouts), amountMinor: -v.amountMinor }, { account: userMain(v.userId ?? ''), amountMinor: v.amountMinor } ] });
+      p.markFailed(failureCode ?? 'gateway_failed', null);
+      p.reverse();
+      await this.repo.update(tx, p);
+      await this.publisher.payoutFailed(tx, tenantId, p.id, failureCode ?? 'gateway_failed');
+      await this.audit.write(tx, { tenantId, actorUserId: 'system', action: 'payout.reversed', entityType: 'payout', entityId: p.id, newValue: { failureCode: failureCode ?? 'gateway_failed', via }, ip: null });
+    }
   }
 
   /** Parse the RazorpayX payout webhook envelope. Defensive: any shape mismatch → null (ignored). */

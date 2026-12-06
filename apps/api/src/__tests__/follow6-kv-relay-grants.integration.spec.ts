@@ -276,10 +276,10 @@ run('PC-56 FOLLOW-6 N-5 · every kv_relay job statement is EXPLAINable as kv_rel
     expect(tally.stopped).toBe(0);                   // FOLLOW-10b: M-1 is EXPLAINed now (0267, dark behind plan_downgrade_apply) — was 1
     expect(tally.notExplainable).toBe(2);            // the worker's SET statement_timeout, and CALL ensure_partitions()
     expect(tally.executes).toBe(1);                  // … whose EXECUTE privilege is checked instead
-    expect(tally.handoff).toBe(26);                  // FOLLOW-17b E-1: + payout-batch-expiry.job.ts → findDueForExpiry (24 → 25); FOLLOW-18 D-1: + payout-batch-stall-release.job.ts → findStalledForRelease (25 → 26)
+    expect(tally.handoff).toBe(27);   // FOLLOW-19 R-2: + payout-reconciliation.job.ts → findStaleProcessing (26 → 27)                  // FOLLOW-17b E-1: + payout-batch-expiry.job.ts → findDueForExpiry (24 → 25); FOLLOW-18 D-1: + payout-batch-stall-release.job.ts → findStalledForRelease (25 → 26)
     // FOLLOW-7 H-1: every callee function reachable from a hand-off was visited, and its statements EXPLAINed as kv_relay
     expect(tally.calleeNodes).toBe(Object.keys(CALLEES).length);
-    expect(tally.calleeExplained).toBeGreaterThanOrEqual(60);   // 60 at FOLLOW-18 (+ findStalledForRelease, no grant: kv_relay reads payout_batches and payouts); all 58 at FOLLOW-11 (57 at FOLLOW-10b + S-4's claim, findDueForLapse, granted by 0269); 59 at FOLLOW-17b (+ findDueForExpiry, no grant: kv_relay reads payout_batches)
+    expect(tally.calleeExplained).toBeGreaterThanOrEqual(61);   // 61 at FOLLOW-19 (+ findStaleProcessing, no grant: kv_relay reads payouts)   // 60 at FOLLOW-18 (+ findStalledForRelease, no grant: kv_relay reads payout_batches and payouts); all 58 at FOLLOW-11 (57 at FOLLOW-10b + S-4's claim, findDueForLapse, granted by 0269); 59 at FOLLOW-17b (+ findDueForExpiry, no grant: kv_relay reads payout_batches)
     expect(tally.unfollowed).toBe(1);                           // the outbox dispatcher's registered handlers (HOTFIX-2's gate)
     expect(tally.calleeRefused).toBe(0);
     expect(tally.calleeStopped).toBe(0);                        // none: S-1 resolved in code by FOLLOW-8, S-2 and S-3 by FOLLOW-10b (0267), S-4 by FOLLOW-11 (0269)

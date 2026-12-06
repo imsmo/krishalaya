@@ -6,9 +6,12 @@
 import { ResilienceService } from '../../../core/resilience/resilience.service';
 import { InfraError } from '../../../shared/errors/app-error';
 import { minorToProviderNumber } from '../../../shared/utils/money';
-import { PayoutGateway, CreatePayoutInput, CreatePayoutResult } from './payout-gateway.port';
+import { PayoutGateway, CreatePayoutInput, CreatePayoutResult, PayoutStatusRef, PayoutStatusResult } from './payout-gateway.port';
+import { payoutStatusFromEntity, payoutStatusFromList } from '../domain/payout-recon';
 
 const DEP = 'razorpayx';
+/** PC-56 FOLLOW-19 R-1: the status pull has its OWN circuit, so a burst of failed reads can never open the breaker that guards a send. */
+export const RAZORPAYX_STATUS_DEP = 'razorpayx_status';
 
 export interface RazorpayXConfig { keyId: string; keySecret: string; accountNumber: string; baseUrl?: string; }
 
@@ -44,5 +47,37 @@ export class RazorpayXGateway implements PayoutGateway {
       // RazorpayX disburses asynchronously; the terminal state arrives via the payout webhook.
       return { gatewayPayoutId: body.id, status: 'processing' };
     }, { money: true });
+  }
+
+  /** PC-56 FOLLOW-19 R-1 · READ ONLY (GET; never a POST, never a retry: `money: true`, no fallback).
+   *    • with our gateway id: `GET /v1/payouts/{id}` — the entity must carry that id AND the reference we sent;
+   *    • without one (the create threw): `GET /v1/payouts?account_number=…&reference_id=…` — an EMPTY collection is `not_found`, exactly
+   *      one item carrying our reference is `found`, anything else is `unknown`.
+   *  Any non-2xx, timeout, open circuit, parse failure or undocumented status is `unknown`. It never throws. */
+  async getPayoutStatus(ref: PayoutStatusRef): Promise<PayoutStatusResult> {
+    const base = this.cfg.baseUrl ?? 'https://api.razorpay.com';
+    const url = ref.gatewayPayoutId
+      ? `${base}/v1/payouts/${encodeURIComponent(ref.gatewayPayoutId)}`
+      : `${base}/v1/payouts?${new URLSearchParams({ account_number: this.cfg.accountNumber, reference_id: ref.referenceId }).toString()}`;
+    try {
+      return await this.resilience.run(RAZORPAYX_STATUS_DEP, async () => {
+        const res = await fetch(url, {
+          method: 'GET',
+          headers: { authorization: 'Basic ' + Buffer.from(`${this.cfg.keyId}:${this.cfg.keySecret}`).toString('base64') },
+        });
+        if (!res.ok) {
+          if (res.status >= 500) throw new InfraError('RAZORPAYX_STATUS_FAILED', `RazorpayX payout status failed (${res.status})`, { status: res.status });
+          return { outcome: 'unknown', reason: `http_${res.status}` } as PayoutStatusResult;
+        }
+        let body: unknown;
+        try { body = await res.json(); } catch { return { outcome: 'unknown', reason: 'parse' } as PayoutStatusResult; }
+        return ref.gatewayPayoutId
+          ? payoutStatusFromEntity(body, { gatewayPayoutId: ref.gatewayPayoutId, referenceId: ref.referenceId })
+          : payoutStatusFromList(body, ref.referenceId);
+      }, { money: true });
+    } catch (e) {
+      const status = (e as { details?: { status?: number } })?.details?.status;
+      return { outcome: 'unknown', reason: typeof status === 'number' ? `http_${status}` : 'transport' };
+    }
   }
 }

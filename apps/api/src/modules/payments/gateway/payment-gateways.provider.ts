@@ -14,7 +14,7 @@ import { GatewayRegistry } from './gateway.registry';
 import { SandboxGateway } from './sandbox.gateway';
 import { RazorpayGateway } from './razorpay.gateway';
 import { PAYOUT_GATEWAY } from './payout-gateway.port';
-import { RazorpayXGateway } from './razorpayx.gateway';
+import { RazorpayXGateway, RAZORPAYX_STATUS_DEP } from './razorpayx.gateway';
 import { SandboxPayoutGateway } from './sandbox-payout.gateway';
 import { MANDATE_GATEWAY } from './mandate-gateway.port';
 import { SandboxMandateGateway } from './sandbox-mandate.gateway';
@@ -49,6 +49,8 @@ export const payoutGatewayProvider: Provider = {
     const x = config.payments.razorpayx;
     if (x.configured) {
       resilience.configure('razorpayx', { timeoutMs: 8000, retries: 0, circuit: { failureThreshold: 5, resetMs: 15_000, halfOpenMax: 2 }, bulkhead: { maxConcurrent: 16, maxQueue: 64 } });
+      // PC-56 FOLLOW-19 R-1: the read-only status pull (reconciliation) on its own breaker — never the one that guards a send.
+      resilience.configure(RAZORPAYX_STATUS_DEP, { timeoutMs: 8000, retries: 0, circuit: { failureThreshold: 5, resetMs: 15_000, halfOpenMax: 2 }, bulkhead: { maxConcurrent: 4, maxQueue: 16 } });
       return new RazorpayXGateway({ keyId: x.keyId, keySecret: x.keySecret, accountNumber: x.accountNumber, baseUrl: x.baseUrl }, resilience);
     }
     if (config.payments.isProd) throw new Error('FATAL: RAZORPAYX_KEY_ID must be configured in production (no sandbox payout gateway for real money)');

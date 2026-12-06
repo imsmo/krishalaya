@@ -237,6 +237,34 @@ export class PayoutRepository {
     return r.rows[0] ? toDomain(r.rows[0]) : null;
   }
 
+  /** PC-56 FOLLOW-19 R-2 · THE RECONCILIATION CANDIDATES (kv_relay, cross-tenant, READ ONLY — no lock, no write as kv_relay; kv_relay already
+   *  reads payouts). A payout is a candidate while it is `processing` and has rested there at least `graceMinutes` — measured from
+   *  `updated_at`, which the claim sets and nothing writes while a payout is processing (reconciliation itself writes nothing to a payout it
+   *  leaves processing, so the worker's stuck-processing alarms keep their clock). Oldest first; bounded. */
+  async findStaleProcessing(systemTx: TxContext, graceMinutes: number, limit: number): Promise<Array<{ id: string; tenantId: string }>> {
+    const r = await systemTx.query<{ id: string; tenant_id: string }>(
+      `SELECT id::text AS id, tenant_id::text AS tenant_id FROM payouts WHERE status = 'processing' AND updated_at <= now() - make_interval(mins => $1) ORDER BY updated_at ASC, id ASC LIMIT $2`,
+      [graceMinutes, limit]);
+    return r.rows.map((x) => ({ id: x.id, tenantId: x.tenant_id }));
+  }
+
+  /** PC-56 FOLLOW-19 R-2 · lock one payout for reconciliation (kv_app, under RLS), with how long it has been processing on the DB clock. */
+  async lockForRecon(tx: TxContext, tenantId: string, id: string): Promise<{ payout: Payout; ageMinutes: number } | null> {
+    const r = await tx.query(
+      `SELECT ${COLS}, floor(EXTRACT(EPOCH FROM (now() - updated_at)) / 60)::int AS age_minutes FROM payouts WHERE id=$1 AND tenant_id=$2 FOR UPDATE`,
+      [id, tenantId]);
+    return r.rows[0] ? { payout: toDomain(r.rows[0]), ageMinutes: Number((r.rows[0] as any).age_minutes) } : null;
+  }
+
+  /** PC-56 FOLLOW-19 R-2 · has reconciliation already raised its one escalation for this payout? (audit_log is append-only; pruned to the
+   *  partitions since the payout was created.) */
+  async reconEscalated(tx: TxContext, tenantId: string, payoutId: string, since: Date, action: string): Promise<boolean> {
+    const r = await tx.query(
+      `SELECT 1 FROM audit_log WHERE tenant_id=$1 AND entity_type='payout' AND entity_id=$2 AND action=$3 AND created_at >= $4 LIMIT 1`,
+      [tenantId, payoutId, action, since]);
+    return (r.rowCount ?? r.rows.length) > 0;
+  }
+
   /** Persist mutable payout fields after a transition (status/gateway id/failure/ledger link). */
   async update(tx: TxContext, p: Payout): Promise<void> {
     const v = p.toProps();
