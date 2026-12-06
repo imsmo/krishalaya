@@ -235,7 +235,16 @@ run('PC-56 PARTNER-2a · an insurer reads its own products and the policy facts 
     expect(a1).toMatchObject({ productName: 'Fixture cattle cover', kind: { code: null }, formula: { kind: 'pct_of_sum_insured', bps: 320 }, storedTerms: { kind: 'pct_of_sum_insured', bps: 320 },
       govtSubsidyBps: 0, ourCommissionBps: 250, isParametric: false, active: true, policies: { active: 1, proposed: 1 } });
     expect(r.body.data.find((x: { id: string }) => x.id === prod.a2)).toMatchObject({ formula: { kind: 'flat_minor', amountMinor: '48000' }, govtSubsidyBps: 4000, policies: { cancelled: 1 } });
-    expect(JSON.stringify(r.body)).not.toMatch(/777|Fixture rival cover/);
+    // PC-56 FOLLOW-24 D-2 (F23-5): B's product must not leak — not its id, not its terms (bps 777), not its name. The old check ran /777/ over
+    // the whole body, so a run-time uuidv7 ("…-7774-…") or an ISO timestamp's milliseconds (".777Z") failed it by chance. Run-time tokens
+    // (uuids, ISO timestamps) are replaced by placeholders first, and B's id is checked on its own; every OTHER byte of the body is held to
+    // the same /777|Fixture rival cover/ as before. And the value itself: no leaf anywhere in the body equals 777, as a number or a string.
+    const body = JSON.stringify(r.body);
+    expect(body).not.toContain(prod.b1);
+    expect(body.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '<uuid>')
+      .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})/g, '<ts>')).not.toMatch(/777|Fixture rival cover/);
+    const leaves = (v: unknown): unknown[] => (v !== null && typeof v === 'object' ? Object.values(v as object).flatMap(leaves) : [v]);
+    expect(leaves(r.body).filter((v) => v === 777 || v === '777')).toEqual([]);
     const one = await get('aViewer', `/v1/partner/insurance/products/${prod.a2}`);
     expect(one.body.data).toMatchObject({ id: prod.a2, productName: 'Fixture crop cover', computedAt: expect.any(String) });
     // the 0090 NULL guard on every 0228 definer

@@ -48,7 +48,8 @@ export class PlatformReportsController {
   platformDashboard(@Req() req: any, @ZodQuery(QueryDashboardSchema) q: QueryDashboardDto) {
     const a = admin(req);
     const maySeeRevenue = a.permissions.has('*') || a.permissions.has(OwnerPermissions.MetricsRevenueRead);
-    return this.dashboard.dashboard(q.currency).then((data) => ({
+    // PC-56 FOLLOW-24 D-1: the operator (token id, never the body) and the IP, so the payout-counts read is audited (payout.status_counts_read)
+    return this.dashboard.dashboard({ adminId: a.userId, ip: a.ip ?? null }, q.currency).then((data) => ({
       data: maySeeRevenue ? data : { ...data, revenue: null },
       meta: {
         revenueVisible: maySeeRevenue,

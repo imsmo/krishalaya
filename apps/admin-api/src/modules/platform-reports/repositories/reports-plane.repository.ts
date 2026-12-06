@@ -10,7 +10,7 @@ import { Injectable } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { AdminPool } from '../../../core/database/admin-pool';
 import { BUILDER_MAX_ROWS, BUILDER_STATEMENT_TIMEOUT_MS } from '../domain/report-definition';
-import { payoutDisplay } from '../../payout-ops/domain/payout-display';
+import { PayoutOutcomeCounts, PayoutStatusCountsRow, outcomesFromStatusCounts } from '../domain/dashboard-figures';
 
 export interface SavedReportRow {
   id: string;
@@ -248,47 +248,37 @@ export class ReportsPlaneRepository {
   /* ---------------------------------------------------------------- the two dashboard figures nothing computed */
 
   /**
-   * Payout outcomes in a window. **`pending` IS COUNTED AND EXCLUDED FROM THE RATE** — a payout still moving is not a
-   * failure, and folding it in would drop the success rate every time a batch was mid-flight, which is exactly when
+   * Payout outcomes since `from`, PER CURRENCY. **`pending` IS COUNTED AND EXCLUDED FROM THE RATE** — a payout still moving is
+   * not a failure, and folding it in would drop the success rate every time a batch was mid-flight, which is exactly when
    * somebody is reading the tile.
+   *
+   * PC-56 FOLLOW-24 D-1 (F23-4): read from `platform_payout_status_counts(p_since)` (migration 0279), the one SECURITY DEFINER that
+   * counts payouts for the platform — EXECUTE to kv_admin alone, counts only (no tenant, person, bank or amount). Until this wave the
+   * tile read `payouts` itself as kv_admin with no tenant set; under FORCE RLS that read saw no row, so the tile showed zeros in
+   * every environment where admin-api logs in as kv_admin (survey: build_follow24_notes.md §0). The `reversed` split into money
+   * returned (a member's withdrawal) and not paid (loan / co-op / unidentified) is the SAME rule as apps/api `payoutDisplay`, written
+   * in the function as a CASE that mirrors `producerOf` branch for branch (pinned by follow24-dashboard-counts.spec.ts against the
+   * api's source, and row by row against `payoutDisplay` on a real database). The window ends at the read: the function takes only
+   * its start. Callers audit each read (PlatformDashboardService → `payout.status_counts_read`).
    */
-  async payoutOutcomes(from: Date, to: Date): Promise<{
-    succeeded: number; failed: number; pending: number; reversed: number; notPaid: number; cancelled: number;
-  }> {
-    // The enum is `('queued','processing','success','failed','reversed','cancelled')` — **`success`, not `succeeded`**.
-    // Worth the note: the obvious spelling is the wrong one and would have produced a permanent 0% success rate that
-    // looked like a platform-wide payout outage rather than like a typo.
+  async payoutStatusCounts(from: Date): Promise<PayoutStatusCountsRow[]> {
+    // The enum is `('queued','processing','success','failed','reversed','cancelled')` — **`success`, not `succeeded`**: the obvious
+    // spelling is the wrong one and would have produced a permanent 0% success rate.
     const r = await this.db.query(
-      `SELECT
-         count(*) FILTER (WHERE status = 'success')::int   AS succeeded,
-         count(*) FILTER (WHERE status = 'failed')::int    AS failed,
-         count(*) FILTER (WHERE status IN ('queued','processing'))::int AS pending,
-         count(*) FILTER (WHERE status = 'cancelled')::int AS cancelled
-       FROM payouts WHERE created_at >= $1 AND created_at < $2`,
-      [from.toISOString(), to.toISOString()]);
-    const x = r.rows[0] ?? {};
-    // PC-56 FOLLOW-23 N-3 (F22-2): WHICH `reversed` rows returned money is apps/api's rule (`payoutDisplay`, copied verbatim and pinned in
-    // payout-ops/domain/payout-display.ts), so it is applied HERE, per row, to the durable columns it reads — never re-written as SQL. Only
-    // the `reversed` rows of the same window are read (ids and keys; no amount, no account). A member's withdrawal → `reversed` (its money
-    // came back); a loan / co-op / unidentified payout → `notPaid` (no wallet leg was ever posted).
-    const rev = await this.db.query(
-      `SELECT id, user_id, idempotency_key, ledger_txn_id, reference_type, reference_id
-         FROM payouts WHERE status = 'reversed' AND created_at >= $1 AND created_at < $2`,
-      [from.toISOString(), to.toISOString()]);
-    let reversed = 0; let notPaid = 0;
-    for (const p of rev.rows) {
-      const d = payoutDisplay({ status: 'reversed', id: String(p.id), userId: (p.user_id as string | null) ?? null,
-        idempotencyKey: String(p.idempotency_key), ledgerTxnId: (p.ledger_txn_id as string | null) ?? null,
-        referenceType: (p.reference_type as string | null) ?? null, referenceId: (p.reference_id as string | null) ?? null });
-      if (d.moneyReturned) reversed += 1; else notPaid += 1;
-    }
-    return {
-      succeeded: Number(x.succeeded ?? 0), failed: Number(x.failed ?? 0), pending: Number(x.pending ?? 0),
-      // Counted and reported separately rather than folded into either side. A REVERSED payout succeeded and then came
-      // back — calling it a failure would understate the rail and calling it a success would overstate the outcome, and
-      // a cancelled payout was never attempted at all. FOLLOW-23: a payout that rests at `reversed` but was never paid is `notPaid`.
-      reversed, notPaid, cancelled: Number(x.cancelled ?? 0),
-    };
+      `SELECT currency_code, queued::text AS queued, processing::text AS processing, success::text AS success, failed::text AS failed,
+              cancelled::text AS cancelled, reversed_money_returned::text AS reversed_money_returned, not_paid::text AS not_paid
+         FROM platform_payout_status_counts($1::timestamptz)`,
+      [from.toISOString()]);
+    return r.rows.map((x) => ({
+      currencyCode: String(x.currency_code).trim(),
+      queued: Number(x.queued), processing: Number(x.processing), success: Number(x.success), failed: Number(x.failed),
+      cancelled: Number(x.cancelled), reversedMoneyReturned: Number(x.reversed_money_returned), notPaid: Number(x.not_paid),
+    }));
+  }
+
+  /** The tile's counts since `from`, every currency together (counts, never money, so they add): `outcomesFromStatusCounts`. */
+  async payoutOutcomes(from: Date): Promise<PayoutOutcomeCounts> {
+    return outcomesFromStatusCounts(await this.payoutStatusCounts(from));
   }
 
   /** **THERE IS NO RETRY COUNT ON THIS PLATFORM.** W001's tile reads "99.4% · ▼ 0.2 pt · 41 retries" and `payouts` has

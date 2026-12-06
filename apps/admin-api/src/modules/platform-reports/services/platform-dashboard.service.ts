@@ -10,21 +10,26 @@
 // and the retry count are not, and they come back as `unavailable` with a reason rather than as a plausible number under
 // the label the canon used.
 import { Injectable } from '@nestjs/common';
+import { AdminAuditWriter } from '../../../core/audit/admin-audit.writer';
 import { PlatformReportsReadModel } from '../read-models/platform-reports.read-model';
 import { ReportsPlaneRepository } from '../repositories/reports-plane.repository';
 import { arrMinor, avgOrderValueMinor } from '../domain/metrics';
 import {
-  Delta, computed, deltaBps, live, ordersPeakPerMinute, ordersPerMinute, payoutSuccessBps, unavailable,
+  Delta, computed, deltaBps, live, ordersPeakPerMinute, ordersPerMinute, outcomesFromStatusCounts, payoutSuccessBps, unavailable,
   ORDERS_RATE_WINDOW_MINUTES,
 } from '../domain/dashboard-figures';
 
 const DAY_MS = 86_400_000;
+
+/** The operator reading the dashboard: the token's admin id (never the body) and the request IP — what the read audit names. */
+export interface DashboardActor { adminId: string; ip: string | null }
 
 @Injectable()
 export class PlatformDashboardService {
   constructor(
     private readonly reads: PlatformReportsReadModel,
     private readonly repo: ReportsPlaneRepository,
+    private readonly audit: AdminAuditWriter,
   ) {}
 
   /**
@@ -34,15 +39,18 @@ export class PlatformDashboardService {
    * last Monday" compares a day with the same day a week earlier, not with yesterday. A day-over-day comparison on an
    * agricultural marketplace would read as growth every Monday and collapse every Sunday — the weekday IS the seasonality
    * at this granularity.
+   *
+   * PC-56 FOLLOW-24 D-1: the payout counts come from 0279's aggregate definer (`platform_payout_status_counts`), and every read writes ONE
+   * admin audit row — `payout.status_counts_read`, the R-2 pattern of FOLLOW-15/16 — naming the operator, the IP and the counts shown.
    */
-  async dashboard(currency = 'INR', now = new Date()) {
+  async dashboard(actor: DashboardActor, currency = 'INR', now = new Date()) {
     const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
     const lastWeekStart = new Date(todayStart.getTime() - 7 * DAY_MS);
     const lastWeekEnd = new Date(lastWeekStart.getTime() + (now.getTime() - todayStart.getTime()));
     const dayAgo = new Date(now.getTime() - DAY_MS);
     const hourAgo = new Date(now.getTime() - ORDERS_RATE_WINDOW_MINUTES * 60_000);
 
-    const [rev, tenants, gmvToday, gmvLastWeekSameTime, orders1h, payouts24h, series] = await Promise.all([
+    const [rev, tenants, gmvToday, gmvLastWeekSameTime, orders1h, payoutRows, series] = await Promise.all([
       this.reads.revenueRollup(currency),
       this.reads.tenantStatusCounts(),
       this.repo.gmvMinorFor(todayStart, now, currency),
@@ -50,9 +58,16 @@ export class PlatformDashboardService {
       // Monday would show a collapse every morning and a recovery every evening.
       this.repo.gmvMinorFor(lastWeekStart, lastWeekEnd, currency),
       this.repo.orderCount(hourAgo, now),
-      this.repo.payoutOutcomes(dayAgo, now),
+      this.repo.payoutStatusCounts(dayAgo),
       this.reads.customSeries('gmv_minor', new Date(now.getTime() - 14 * DAY_MS), now, 'day'),
     ]);
+
+    const payouts24h = outcomesFromStatusCounts(payoutRows);
+    await this.audit.log({
+      actorUserId: actor.adminId, action: 'payout.status_counts_read', entityType: 'payout_status_counts', entityId: null,
+      newValue: { view: 'dashboard.payout_success', windowHours: 24, currencies: payoutRows.map((r) => r.currencyCode), tile: payouts24h },
+      ip: actor.ip,
+    });
 
     const gmvDelta: Delta = deltaBps(gmvToday, gmvLastWeekSameTime, 'the same hours last week');
 

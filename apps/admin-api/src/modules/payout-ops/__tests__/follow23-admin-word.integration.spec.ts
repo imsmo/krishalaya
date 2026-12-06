@@ -69,7 +69,8 @@ run('FOLLOW-23 · N-3 the admin realm says "not paid" for a failed loan / co-op 
   });
 
   it('the payout-counts figure (owner connection, this window) counts the two never-paid payouts apart from the member\'s returned money', async () => {
-    const before = await new ReportsPlaneRepository(ownerPool).payoutOutcomes(from, new Date(Date.now() + 60_000));
+    // FOLLOW-24 D-1: the counts now come from 0279's definer (window start only; it ends at the read)
+    const before = await new ReportsPlaneRepository(ownerPool).payoutOutcomes(from);
     const all = (await inspect.query(`SELECT count(*)::int AS n FROM payouts WHERE status = 'reversed' AND created_at >= $1`, [from.toISOString()])).rows[0].n;
     expect(before.reversed + before.notPaid).toBe(all);
     expect(before.notPaid).toBeGreaterThanOrEqual(2);

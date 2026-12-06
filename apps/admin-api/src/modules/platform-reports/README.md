@@ -51,3 +51,12 @@ All accept optional `from`/`to` (ISO) + `currency`; the window defaults to the l
 - Integration (`platform-reports.integration.spec.ts`, real Postgres, gated on `DATABASE_ADMIN_URL`): every
   aggregate SQL executes cross-tenant (RLS bypassed) and returns the right shapes — money as integer minor-unit
   strings, counts as numbers; the windowed/partition-pruned queries run.
+
+## PC-56 FOLLOW-24 D-1 · the dashboard's payout counts (F23-4)
+- W001's "Payout success (24h)" counts read `platform_payout_status_counts(p_since)` (migration 0279): a SECURITY DEFINER, search_path
+  pinned, EXECUTE to kv_admin only, returning per currency the counts of queued / processing / success / failed / cancelled and the
+  `reversed` rows split by apps/api `payoutDisplay` (`reversed_money_returned` = a member withdrawal; `not_paid` = everything else). Counts
+  only: no tenant, person, bank or amount. Before it, the tile read `payouts` as kv_admin with no tenant set and FORCE RLS answered 0.
+- Every dashboard read writes ONE admin audit row, `payout.status_counts_read` (entity `payout_status_counts`), naming the operator, the IP
+  and the counts shown — the FOLLOW-15/16 R-2 pattern. kv_admin still reads no `payouts` row directly.
+- Specs: `__tests__/follow24-dashboard-counts.spec.ts` (unit) and `follow24-dashboard-counts.integration.spec.ts` (kv_admin, real Postgres).

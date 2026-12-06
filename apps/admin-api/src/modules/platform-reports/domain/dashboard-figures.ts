@@ -126,6 +126,27 @@ export interface PayoutOutcomeCounts {
   cancelled: number;
 }
 
+/** PC-56 FOLLOW-24 D-1 · one row of `platform_payout_status_counts(p_since)` (migration 0279): counts only, per currency. No tenant,
+ *  person, bank or amount — the platform sees aggregates (founder delegation decision 2). `reversedMoneyReturned` / `notPaid` are the
+ *  `reversed` rows split by apps/api `payoutDisplay` (a member's withdrawal / everything else), computed in the function. */
+export interface PayoutStatusCountsRow {
+  currencyCode: string;
+  queued: number; processing: number; success: number; failed: number; cancelled: number;
+  reversedMoneyReturned: number; notPaid: number;
+}
+
+/** The tile's counts from the definer's rows. **Every currency is added together**: these are COUNTS of payouts, not money, so adding an
+ *  INR row to another currency's row is a count of payouts, which is what the tile (and the read it replaces) always showed. Money is
+ *  never summed here — the function returns none. */
+export function outcomesFromStatusCounts(rows: readonly PayoutStatusCountsRow[]): PayoutOutcomeCounts {
+  const c: PayoutOutcomeCounts = { succeeded: 0, failed: 0, pending: 0, reversed: 0, notPaid: 0, cancelled: 0 };
+  for (const r of rows) {
+    c.succeeded += r.success; c.failed += r.failed; c.pending += r.queued + r.processing;
+    c.reversed += r.reversedMoneyReturned; c.notPaid += r.notPaid; c.cancelled += r.cancelled;
+  }
+  return c;
+}
+
 /**
  * Payout success as integer basis points over FINISHED payouts only.
  *

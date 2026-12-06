@@ -91,18 +91,16 @@ describe('PC-56 FOLLOW-23 N-3 · W067\'s batch rows carry the truthful word', ()
 
 describe('PC-56 FOLLOW-23 N-3 · the payout-counts tile counts "not paid" apart from "reversed"', () => {
   it('payoutOutcomes(): reversed = members\' money returned; notPaid = never-paid loan / co-op / unidentified; the rest from the counts', async () => {
-    const q = jest.fn()
-      .mockResolvedValueOnce({ rows: [{ succeeded: 9, failed: 2, pending: 3, cancelled: 1 }] })
-      // the db rows as pairs (column name, value): an `x_key: value` literal reads as secret-shaped to known-public-secrets
-      .mockResolvedValueOnce({ rows: [ROWS.member, ROWS.loan, ROWS.coop, ROWS.unidentified, ROWS.loan].map((r) => Object.fromEntries([
-        ['id', r.id], ['user_id', r.userId], ['idempotency_key', r.idempotencyKey], ['ledger_txn_id', r.ledgerTxnId],
-        ['reference_type', r.referenceType], ['reference_id', r.referenceId]])) });
+    // FOLLOW-24 D-1 (F23-4): the split is now computed by 0279's definer (a CASE mirroring producerOf, pinned in follow24-dashboard-counts.spec.ts
+    // and row by row against payoutDisplay on a real database); the repository reads its per-currency counts and adds them up.
+    const q = jest.fn().mockResolvedValueOnce({ rows: [
+      { currency_code: 'INR', queued: '1', processing: '2', success: '9', failed: '2', cancelled: '1', reversed_money_returned: '1', not_paid: '4' }] });
     const repo = new ReportsPlaneRepository({ query: q } as never);
-    expect(await repo.payoutOutcomes(new Date('2026-12-05T00:00:00Z'), new Date('2026-12-06T00:00:00Z')))
+    expect(await repo.payoutOutcomes(new Date('2026-12-05T00:00:00Z')))
       .toEqual({ succeeded: 9, failed: 2, pending: 3, reversed: 1, notPaid: 4, cancelled: 1 });
-    const second = (q.mock.calls[1] as unknown as [string])[0];
-    expect(second).toMatch(/WHERE status = 'reversed' AND created_at >= \$1 AND created_at < \$2/);
-    expect(second).not.toMatch(/amount|account/);
+    const sql = (q.mock.calls[0] as unknown as [string])[0];
+    expect(sql).toMatch(/FROM platform_payout_status_counts\(\$1::timestamptz\)/);
+    expect(sql).not.toMatch(/FROM payouts|amount|account/);
   });
   it('the web-admin tile names both: "{reversed} reversed (money returned) · {notPaid} not paid"', () => {
     const en = readFileSync(resolve(REPO, 'apps/web-admin/src/i18n/en.ts'), 'utf8');
