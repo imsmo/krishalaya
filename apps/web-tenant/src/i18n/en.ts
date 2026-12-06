@@ -2702,7 +2702,7 @@ export const en: Messages = {
   'po.tab.processing': 'Processing',
   'po.tab.failed': 'Failed',
   'po.tab.success': 'Paid',
-  'po.tab.reversed_cancelled': 'Reversed / cancelled',
+  'po.tab.reversed_cancelled': 'Not paid / cancelled',
   'po.tabHint.queued': 'waiting for a signed batch',
   'po.tabHint.processing': 'at the bank now',
   'po.tabHint.failed': 'each row states why, and when it will be tried again',

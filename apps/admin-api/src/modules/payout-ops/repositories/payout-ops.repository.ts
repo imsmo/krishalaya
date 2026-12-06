@@ -222,6 +222,8 @@ export class PayoutOpsRepository {
   async listBatchPayouts(batchId: string, o: { cursor?: { pr: number; c: string; id: string }; limit: number }, client?: PoolClient): Promise<Array<{
     id: string; userId: string | null; purposeCode: string | null; bankLast4: string | null; bankIfsc: string | null;
     amountMinor: bigint; status: string; priority: number; failureCode: string | null; createdAt: string;
+    /** PC-56 FOLLOW-23 N-3: the durable columns `producerOf` reads (domain/payout-display.ts), for the truthful word. */
+    idempotencyKey: string; ledgerTxnId: string | null; referenceType: string | null; referenceId: string | null;
   }>> {
     const p: unknown[] = [batchId];
     const b = (v: unknown) => { p.push(v); return `$${p.length}`; };
@@ -235,6 +237,7 @@ export class PayoutOpsRepository {
     const lp = b(o.limit);
     const r = await (client ?? this.db).query(
       `SELECT p.id, p.user_id, p.amount_minor::text AS amount_minor, p.status, p.priority, p.failure_code, p.created_at,
+              p.idempotency_key, p.ledger_txn_id, p.reference_type, p.reference_id,
               lv.code AS purpose_code, ba.account_last4, ba.ifsc
          FROM payouts p
          LEFT JOIN lookup_values lv ON lv.id = p.purpose_id
@@ -249,6 +252,8 @@ export class PayoutOpsRepository {
       amountMinor: parseMinor(x.amount_minor, 'payout amount'), status: String(x.status),
       priority: Number(x.priority), failureCode: (x.failure_code as string | null) ?? null,
       createdAt: String(x.created_at),
+      idempotencyKey: String(x.idempotency_key), ledgerTxnId: (x.ledger_txn_id as string | null) ?? null,
+      referenceType: (x.reference_type as string | null) ?? null, referenceId: (x.reference_id as string | null) ?? null,
     }));
   }
 

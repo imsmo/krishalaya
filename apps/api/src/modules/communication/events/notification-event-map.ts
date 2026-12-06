@@ -166,7 +166,8 @@ export const NOTIFICATION_EVENT_MAP: readonly NotificationMapEntry[] = [
   { outboxType: 'payments.payout_batch_items_released', eventCode: 'payout.batch_items_released', recipientKeys: ['makerUserId'] },
   // PC-56 FOLLOW-22 N-1 (F21-4): a loan disbursement or co-op payout that could not be completed posted NO wallet leg (FOLLOW-21), so its
   // OWNER must re-plan it. The settling transaction resolves the people as kv_app (domain/payout-settlement.ts OWNER_RECIPIENTS: a loan →
-  // the tenant's live holders of `payout.approve`; a co-op run → its live tenant_admins) into `recipientUserIds`. Catalogue 0277, push +
+  // the tenant's live holders of `payout.approve` OR `loan.manage` (FOLLOW-23 N-1), once each; a co-op run → its live tenant_admins) into
+  // `recipientUserIds`. FOLLOW-23 N-2 (0278): the notice cannot be muted (`user_can_opt_out = false`; resolveChannels ignores an opt-out). Catalogue 0277, push +
   // in-app × en/hi/gu in seed core/0007; no amount, no bank detail, no payee name ("a payee"). `onlyWhen` owner: an UNIDENTIFIED payout's
   // event (owner `platform_ops`) never notifies a tenant member — platform ops get the FOLLOW-19 audit signal instead. A system act.
   { outboxType: 'payments.payout_owner_replan',  eventCode: 'payout.owner_replan',  recipientKeys: ['recipientUserIds'], onlyWhen: { key: 'owner', values: ['tenant_lending_desk', 'coop_admin'] } },

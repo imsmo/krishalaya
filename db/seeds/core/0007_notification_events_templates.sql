@@ -1236,8 +1236,10 @@ ON CONFLICT (event_code, name) DO NOTHING;
 -- byte-identical). The map routes `payments.payout_owner_replan` to it, recipients = `recipientUserIds` (a loan → the tenant's live holders
 -- of payout.approve; a co-op run → its live tenant_admins), only for those two owner kinds. Push + in-app × en/hi/gu. NO AMOUNT, no bank
 -- detail, no payee name ("a payee"), no variables. Above the backfill.
+-- PC-56 FOLLOW-23 N-2 (F22-7, migration 0278): the notice CANNOT be muted — `user_can_opt_out = false`, the value 0278 sets on the live row
+-- (this INSERT is ON CONFLICT DO NOTHING, so it never changes a live row; a unit spec pins the two together). Lock class stays NULL (0278).
 INSERT INTO notification_events (code, default_name, priority, default_channels, user_can_opt_out, batchable) VALUES
- ('payout.owner_replan', 'A payout could not be completed and must be planned again', 'important', '["push","inapp"]', true, false)
+ ('payout.owner_replan', 'A payout could not be completed and must be planned again', 'important', '["push","inapp"]', false, false)
 ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO notification_templates (event_code, channel, language_code, tenant_id, subject, body, provider_template_ref, is_active) VALUES

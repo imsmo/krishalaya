@@ -2698,7 +2698,7 @@ export const hi: Messages = {
   'po.tab.processing': 'Chal raha hai',
   'po.tab.failed': 'Vifal',
   'po.tab.success': 'Bhugtan hua',
-  'po.tab.reversed_cancelled': 'Wapas / radd',
+  'po.tab.reversed_cancelled': 'Bhugtaan nahin hua / radd',
   'po.tabHint.queued': 'hastakshar kiye batch ka intezaar',
   'po.tabHint.processing': 'abhi bank mein',
   'po.tabHint.failed': 'har row kaaran batati hai, aur agli koshish ka samay',

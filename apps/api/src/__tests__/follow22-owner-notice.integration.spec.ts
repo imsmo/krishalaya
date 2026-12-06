@@ -62,7 +62,9 @@ run('PC-56 FOLLOW-22 · the owner notice reaches the owner, and a failed loan / 
   // override); X a farmer whose grant EXPIRED; R an admin whose role is no longer active; O another tenant's admin.
   const A = randomUUID(); const B = randomUUID(); const C = randomUUID(); const G = randomUUID(); const X = randomUUID(); const R = randomUUID(); const O = randomUUID();
   const sorted = (xs: string[]) => [...xs].sort();
-  const LOAN_PEOPLE = sorted([A, G]); const COOP_PEOPLE = sorted([A, B]);
+  // FOLLOW-23 N-1 (F22-6): a loan's rule is payout.approve OR loan.manage, each resolved on its own. B is DENIED payout.approve but holds
+  // loan.manage by its tenant_admin role (no deny of that), so the lending desk notice now reaches B too; G still by its payout.approve grant.
+  const LOAN_PEOPLE = sorted([A, B, G]); const COOP_PEOPLE = sorted([A, B]);
   const AMOUNT = 22700n;
 
   // ---- the in-memory provider ---------------------------------------------------------------------------------------------------------

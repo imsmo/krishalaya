@@ -233,8 +233,21 @@ export function payoutStatusTone(s: string): StatusTone {
     case 'failed': return 'danger';
     case 'reversed': return 'warning';
     case 'cancelled': return 'neutral';
+    case 'not_paid': return 'danger';
     default: return 'neutral';
   }
+}
+
+/** PC-56 FOLLOW-23 N-3 (F22-2) · THE WORD A PAYOUT ROW PRINTS. admin-api sends `displayStatus` beside the raw `status` (the SAME rule as
+ *  apps/api's `payoutDisplay`): a failed loan / co-op / unidentified payout rests at `reversed` but was NEVER PAID, so it reads "not paid";
+ *  only a member's own withdrawal reads "reversed" (its money returned). An older server with no `displayStatus` falls back to `status`. */
+export const PAYOUT_STATUS_WORDS = ['queued', 'processing', 'success', 'failed', 'reversed', 'cancelled', 'not_paid'] as const;
+export function payoutWord(p: { status: string; displayStatus?: string | null }): string {
+  return p.displayStatus ?? p.status;
+}
+/** The i18n key for a payout word; an unknown word has no key (the page prints it as it came, never blank). */
+export function payoutStatusKey(word: string): string | null {
+  return (PAYOUT_STATUS_WORDS as readonly string[]).includes(word) ? `po.payoutStatus.${word}` : null;
 }
 
 /** The bank cell: "XXXX-4417 · SBI" in the canon. We have the last four and an IFSC, and the IFSC's first four

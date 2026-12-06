@@ -10,6 +10,7 @@ import { Injectable } from '@nestjs/common';
 import { PoolClient } from 'pg';
 import { AdminPool } from '../../../core/database/admin-pool';
 import { BUILDER_MAX_ROWS, BUILDER_STATEMENT_TIMEOUT_MS } from '../domain/report-definition';
+import { payoutDisplay } from '../../payout-ops/domain/payout-display';
 
 export interface SavedReportRow {
   id: string;
@@ -252,7 +253,7 @@ export class ReportsPlaneRepository {
    * somebody is reading the tile.
    */
   async payoutOutcomes(from: Date, to: Date): Promise<{
-    succeeded: number; failed: number; pending: number; reversed: number; cancelled: number;
+    succeeded: number; failed: number; pending: number; reversed: number; notPaid: number; cancelled: number;
   }> {
     // The enum is `('queued','processing','success','failed','reversed','cancelled')` — **`success`, not `succeeded`**.
     // Worth the note: the obvious spelling is the wrong one and would have produced a permanent 0% success rate that
@@ -262,17 +263,31 @@ export class ReportsPlaneRepository {
          count(*) FILTER (WHERE status = 'success')::int   AS succeeded,
          count(*) FILTER (WHERE status = 'failed')::int    AS failed,
          count(*) FILTER (WHERE status IN ('queued','processing'))::int AS pending,
-         count(*) FILTER (WHERE status = 'reversed')::int  AS reversed,
          count(*) FILTER (WHERE status = 'cancelled')::int AS cancelled
        FROM payouts WHERE created_at >= $1 AND created_at < $2`,
       [from.toISOString(), to.toISOString()]);
     const x = r.rows[0] ?? {};
+    // PC-56 FOLLOW-23 N-3 (F22-2): WHICH `reversed` rows returned money is apps/api's rule (`payoutDisplay`, copied verbatim and pinned in
+    // payout-ops/domain/payout-display.ts), so it is applied HERE, per row, to the durable columns it reads — never re-written as SQL. Only
+    // the `reversed` rows of the same window are read (ids and keys; no amount, no account). A member's withdrawal → `reversed` (its money
+    // came back); a loan / co-op / unidentified payout → `notPaid` (no wallet leg was ever posted).
+    const rev = await this.db.query(
+      `SELECT id, user_id, idempotency_key, ledger_txn_id, reference_type, reference_id
+         FROM payouts WHERE status = 'reversed' AND created_at >= $1 AND created_at < $2`,
+      [from.toISOString(), to.toISOString()]);
+    let reversed = 0; let notPaid = 0;
+    for (const p of rev.rows) {
+      const d = payoutDisplay({ status: 'reversed', id: String(p.id), userId: (p.user_id as string | null) ?? null,
+        idempotencyKey: String(p.idempotency_key), ledgerTxnId: (p.ledger_txn_id as string | null) ?? null,
+        referenceType: (p.reference_type as string | null) ?? null, referenceId: (p.reference_id as string | null) ?? null });
+      if (d.moneyReturned) reversed += 1; else notPaid += 1;
+    }
     return {
       succeeded: Number(x.succeeded ?? 0), failed: Number(x.failed ?? 0), pending: Number(x.pending ?? 0),
       // Counted and reported separately rather than folded into either side. A REVERSED payout succeeded and then came
       // back — calling it a failure would understate the rail and calling it a success would overstate the outcome, and
-      // a cancelled payout was never attempted at all.
-      reversed: Number(x.reversed ?? 0), cancelled: Number(x.cancelled ?? 0),
+      // a cancelled payout was never attempted at all. FOLLOW-23: a payout that rests at `reversed` but was never paid is `notPaid`.
+      reversed, notPaid, cancelled: Number(x.cancelled ?? 0),
     };
   }
 

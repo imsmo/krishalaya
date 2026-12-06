@@ -3,6 +3,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
 import { TxContext } from '../../../core/database/unit-of-work';
+import { displayForKnownProducer } from '../../payments/domain/payout-settlement';
 
 export interface PayableMember { userId: string; bankAccountId: string | null; basisMinor: string }
 
@@ -147,7 +148,12 @@ export class CoopPayoutRepository {
       `SELECT user_id, amount_minor::text AS amount_minor, status, gateway_payout_id, failure_reason
          FROM payouts WHERE tenant_id=$1 AND reference_type='coop_payout_run' AND reference_id=$2
         ORDER BY amount_minor DESC LIMIT 20000`, [tenantId, id]);
-    return { ...run, lines: lines.rows.map((x: any) => ({ userId: x.user_id, amountMinor: x.amount_minor, status: x.status, gatewayPayoutId: x.gateway_payout_id, failureReason: x.failure_reason })) };
+    // PC-56 FOLLOW-23 N-5 (F22-1): every line is a co-op run payout BY CONSTRUCTION (read by this run's reference), so its word comes from
+    // the known producer — a failed line (`reversed`, no wallet leg ever posted) reads `not_paid`, never "reversed" — WITHOUT reading the
+    // reservation column FOLLOW-21 pins this file free of. `status` is unchanged.
+    return { ...run, lines: lines.rows.map((x: any) => ({ userId: x.user_id, amountMinor: x.amount_minor, status: x.status,
+      displayStatus: displayForKnownProducer('coop_run', String(x.status)).displayStatus,
+      gatewayPayoutId: x.gateway_payout_id, failureReason: x.failure_reason })) };
   }
   private toRun = (x: any) => ({
     id: x.id, resolutionId: x.resolution_id, resolutionTitle: x.resolution_title, batchId: x.batch_id,

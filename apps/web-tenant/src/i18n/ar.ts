@@ -2643,7 +2643,7 @@ export const ar: Messages = {
   'po.tab.processing': 'قيد المعالجة',
   'po.tab.failed': 'فشلت',
   'po.tab.success': 'مدفوعة',
-  'po.tab.reversed_cancelled': 'معكوسة / ملغاة',
+  'po.tab.reversed_cancelled': 'لم يُدفع / ملغاة',
   'po.tabHint.queued': 'بانتظار دفعة موقّعة',
   'po.tabHint.processing': 'في البنك الآن',
   'po.tabHint.failed': 'كل صف يوضح السبب، ومتى ستُعاد المحاولة',

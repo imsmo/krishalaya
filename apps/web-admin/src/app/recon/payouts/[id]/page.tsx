@@ -23,7 +23,7 @@ import { preflightBatchAction } from '../actions';
 import { Button, Callout, EmptyState, StatusPill } from '@krishalaya/ui';
 import {
   approvalNoticeClass, approvalNoticeKey, bankCell, driftKey, failureKey, formatMinor, laneKey,
-  payableDiffers, payoutStatusTone, phaseTone, phaseKey, preflightTone, preflightKey, preflightVerdict,
+  payableDiffers, payoutStatusKey, payoutStatusTone, payoutWord, phaseTone, phaseKey, preflightTone, preflightKey, preflightVerdict,
   shortfallKey, type ApprovalKind, type Phase,
 } from '../../../../features/payouts/payouts';
 
@@ -49,6 +49,8 @@ interface Detail {
   payouts: {
     id: string; userId: string | null; purposeCode: string | null; bankLast4: string | null; bankIfsc: string | null;
     amountMinor: string; status: string; priority: number; failureCode: string | null; preflightFailures: string[];
+    /** FOLLOW-23 N-3: the truthful word (`not_paid` for a failed loan / co-op payout) and whether money really came back. */
+    displayStatus?: string; moneyReturned?: boolean;
     createdAt: string;
   }[];
   nextCursor: string | null;
@@ -230,7 +232,8 @@ export default async function PayoutBatchPage(
                   <td>{p.purposeCode ?? '—'}</td>
                   <td>{bankCell(p.bankLast4, p.bankIfsc)}</td>
                   <td>{formatMinor(p.amountMinor)}</td>
-                  <td><StatusPill tone={payoutStatusTone(p.status)} label={p.status} /></td>
+                  {/* FOLLOW-23 N-3 (F22-2): the display word, never the raw enum — a failed loan / co-op payout says "not paid". */}
+                  <td><StatusPill tone={payoutStatusTone(payoutWord(p))} label={payoutStatusKey(payoutWord(p)) ? t.t(payoutStatusKey(payoutWord(p)) as string) : payoutWord(p)} /></td>
                   <td>{t.t(laneKey(p.priority))}</td>
                   {/* [QA-FIX 2026-08-15] was hardcoded tone="neutral" by the Callout/static-literal sweep,
                       discarding the original `kv-badge is-danger` modifier — preflight failures are a

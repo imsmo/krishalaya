@@ -86,7 +86,7 @@ describe('ADMIN-10 · orders per minute', () => {
 
 describe('ADMIN-10 · payout success', () => {
   const c = (o: Partial<Parameters<typeof payoutSuccessBps>[0]> = {}) => ({
-    succeeded: 0, failed: 0, pending: 0, reversed: 0, cancelled: 0, ...o,
+    succeeded: 0, failed: 0, pending: 0, reversed: 0, notPaid: 0, cancelled: 0, ...o,
   });
 
   it('is a rate over FINISHED payouts only', () => {

@@ -52,15 +52,15 @@ const deps = (people: string[] = ['u-a', 'u-b']) => ({
 const txWith = (people: string[]) => ({ query: jest.fn(async () => ({ rows: people.map((user_id) => ({ user_id })) })) });
 
 describe('PC-56 FOLLOW-22 · (1) N-1 · who is told', () => {
-  it('the rule per owner: loan → holders of payout.approve; co-op → tenant_admin; platform ops → nobody in the tenant', () => {
+  it('the rule per owner: loan → holders of payout.approve (FOLLOW-23 N-1: OR loan.manage); co-op → tenant_admin; platform ops → nobody in the tenant', () => {
     expect(OWNER_RECIPIENTS).toEqual({
-      tenant_lending_desk: { kind: 'permission', code: 'payout.approve' },
+      tenant_lending_desk: { kind: 'permission', codes: ['payout.approve', 'loan.manage'] },
       coop_admin: { kind: 'role', code: 'tenant_admin' },
       platform_ops: null,
     });
   });
   it.each([
-    ['loan', loan, { kind: 'permission', code: 'payout.approve' }, 'tenant_lending_desk'],
+    ['loan', loan, { kind: 'permission', codes: ['payout.approve', 'loan.manage'] }, 'tenant_lending_desk'],
     ['co-op', coop, { kind: 'role', code: 'tenant_admin' }, 'coop_admin'],
   ] as const)('%s failure → the people are resolved in the settling tx and travel in the payload; no ops audit', async (_n, make, rule, owner) => {
     const p = make(); const d = deps(); const writes: Record<string, unknown>[] = []; const tx = { query: jest.fn() };
@@ -106,9 +106,9 @@ describe('PC-56 FOLLOW-22 · (1) N-1 · who is told', () => {
   it('the executor: a loan\'s gateway failure → one owner notice naming the resolved people', async () => {
     const props = loan(); const e = executor(Payout.rehydrate(props), { status: 'failed', failureCode: 'invalid_account' });
     await e.svc.execute('t-f22', props.id);
-    // the one recipient read: the permission rule, this tenant, `payout.approve`
+    // the one recipient read: the permission rule, this tenant, `payout.approve` (FOLLOW-23 N-1: and `loan.manage`)
     expect(e.tx.query).toHaveBeenCalledTimes(1);
-    expect((e.tx.query.mock.calls[0] as any[])[1].slice(0, 2)).toEqual(['t-f22', OWNER_RECIPIENTS.tenant_lending_desk!.code]);
+    expect((e.tx.query.mock.calls[0] as any[])[1].slice(0, 2)).toEqual(['t-f22', ['payout.approve', 'loan.manage']]);
     expect(notices(e.outbox).map((n) => n.payload.recipientUserIds)).toEqual([['u-desk']]);
   });
   it('the executor: a member\'s gateway failure → no owner notice and nobody resolved (its money went back to the member)', async () => {
@@ -149,7 +149,7 @@ describe('PC-56 FOLLOW-22 · (2) N-1 · the map row and the recipient query', ()
     expect(body).toContain('d.tenant_id = $1');                             // the desk
     expect(body).toContain('dm.tenant_id = $1');                            // the desk seat
     expect(body.match(/memberSuspendedSql\('\$1'/g)?.length).toBe(2);
-    expect(body).toMatch(/NOT IN \(SELECT user_id FROM denies\)/);
+    expect(body).toMatch(/EXCEPT\s+SELECT user_id, code FROM denies/);   // FOLLOW-23 N-1: a deny is subtracted per (user, permission)
     expect(body).toContain('spo.revoked_at IS NULL AND (spo.expires_at IS NULL OR spo.expires_at > now())');
     expect(body).toContain('LIMIT $4');
   });
@@ -160,7 +160,8 @@ describe('PC-56 FOLLOW-22 · (3) N-1 · 0277 and seed core/0007: the words, in e
   it('0277 catalogues payout.owner_replan (important, push + in-app, opt-out allowed) and the seed carries the same row', () => {
     const cat = /\('payout\.owner_replan',\s*'[^']+',\s*'important',\s*'\["push","inapp"\]',\s*true,\s*false\)/;
     expect(SQL0277).toMatch(cat);
-    expect(SEED.slice(0, BACKFILL)).toMatch(cat);
+    // FOLLOW-23 N-2 (0278, F22-7): the notice can no longer be muted, and the seed's row says so (the only difference: opt-out false)
+    expect(SEED.slice(0, BACKFILL)).toMatch(new RegExp(cat.source.replace('true,', 'false,')));
   });
   it('push + in-app × en / hi / gu, each active, in 0277 AND above the seed\'s backfill — byte-identical', () => {
     const m = rowsOf(M0277); const s = rowsOf(SEED.slice(0, BACKFILL));

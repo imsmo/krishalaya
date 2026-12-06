@@ -192,6 +192,11 @@ The money-OUT pipeline now has its batching, async-confirmation, and reconciliat
   (actor system). The notification map routes it to `payout.owner_replan` (push + in-app × en/hi/gu, no amount, no payee name).
   Every payout status a surface shows carries `displayStatus` / `moneyReturned` (`payoutDisplay`): a failed loan / co-op /
   unidentified payout reads `not_paid`; only a member's withdrawal reads `reversed` (its money went back). `status` is unchanged.
+- **The lending desk, locked, everywhere** (PC-56 FOLLOW-23, migration 0278) — a loan's owner notice reaches the live holders of
+  `payout.approve` OR `loan.manage` (each permission resolved on its own; one person told once; cap 50); `payout.owner_replan`
+  cannot be muted (`user_can_opt_out = false`; the fan-out ignores an existing opt-out); a co-op run's lines carry `displayStatus`
+  from `displayForKnownProducer('coop_run', status)`; admin-api carries a pinned, byte-identical copy of the display rule
+  (`payout-ops/domain/payout-display.ts`) for W067's rows and the payout-counts tile.
 - **Monitoring + recon jobs** — live in **apps/worker** (PC-56 PAY-9; the copies that used to sit here were never
   scheduled by anything): `payout-queue-monitor` (every 5 min) gauges payouts the executor may claim that waited >15 min,
   and payouts 'processing' >2 h without a gateway confirmation; `payout-gateway-recon` (once per UTC day) records a

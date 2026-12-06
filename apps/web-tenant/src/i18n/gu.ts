@@ -2698,7 +2698,7 @@ export const gu: Messages = {
   'po.tab.processing': 'Chalu chhe',
   'po.tab.failed': 'Nishfal',
   'po.tab.success': 'Chukvayu',
-  'po.tab.reversed_cancelled': 'Pachu / radd',
+  'po.tab.reversed_cancelled': 'Chukvani nathi thai / radd',
   'po.tabHint.queued': 'sahi thayela batch ni raah',
   'po.tabHint.processing': 'have bank ma',
   'po.tabHint.failed': 'darek row karan kahe chhe, ane fari prayatna no samay',

@@ -117,6 +117,11 @@ export interface PayoutOutcomeCounts {
    *  is reported beside the rate instead, because a reversal is a fact about the beneficiary's bank rather than about
    *  this platform's payout success, and folding it either way would answer a different question than the tile asks. */
   reversed: number;
+  /** PC-56 FOLLOW-23 N-3 (F22-2): a payout that rests at `reversed` but was NEVER PAID — a loan / co-op / unidentified payout that failed
+   *  (no wallet leg was ever posted, so nothing "came back"). Counted apart from `reversed`, which since FOLLOW-23 counts only a member's
+   *  own withdrawal whose money really returned to the wallet (the SAME rule as apps/api `payoutDisplay`: payout-ops/domain/payout-display.ts).
+   *  Excluded from the rate like `reversed`: the rate's two sides stay `success` and `failed` exactly as before. */
+  notPaid: number;
   /** Never attempted. Excluded from both sides — a cancelled payout is not evidence about anything. */
   cancelled: number;
 }

@@ -13,6 +13,7 @@ import {
 } from '../domain/batch-approval';
 import { preflight, preflightForStorage, preflightDrift, PreflightResult } from '../domain/preflight-view';
 import { InvalidPayoutOpsError, PayoutBatchRefusedError } from '../domain/payout-ops.errors';
+import { payoutDisplay } from '../domain/payout-display';
 
 export interface AdminActor { adminId: string; permissions: Set<string>; ip: string | null }
 
@@ -170,6 +171,9 @@ export class PayoutBatchesService {
           bankIfsc: l.bankIfsc,
           amountMinor: l.amountMinor.toString(),
           status: l.status,
+          // PC-56 FOLLOW-23 N-3 (F22-2): the word W067 prints. A failed loan / co-op / unidentified payout (`reversed`, no wallet leg ever
+          // posted) is `not_paid`; only a member's own withdrawal reads `reversed` with its money returned. `status` is unchanged.
+          ...payoutDisplay(l),
           priority: l.priority,
           failureCode: l.failureCode,
           preflightFailures: blocked.get(l.id) ?? [],

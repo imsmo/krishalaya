@@ -42,7 +42,7 @@ interface Dashboard {
     ordersPerMinute: Figure & { windowMinutes: number; peak: Figure };
     payoutSuccess: Figure & {
       windowHours: number;
-      counts: { succeeded: number; failed: number; pending: number; reversed: number; cancelled: number };
+      counts: { succeeded: number; failed: number; pending: number; reversed: number; notPaid?: number; cancelled: number };
       retries: Figure;
     };
   };
@@ -173,6 +173,8 @@ export default async function AdminDashboard() {
                   failed: String(d.headline.payoutSuccess.counts.failed),
                   pending: String(d.headline.payoutSuccess.counts.pending),
                   reversed: String(d.headline.payoutSuccess.counts.reversed),
+                  // FOLLOW-23 N-3 (F22-2): never-paid loan / co-op payouts, counted apart from money that came back
+                  notPaid: String(d.headline.payoutSuccess.counts.notPaid ?? 0),
                 })}</small>
                 <br /><small className="is-muted">{t.t('rp.tile.retriesUnavailable')}</small>
               </>)}

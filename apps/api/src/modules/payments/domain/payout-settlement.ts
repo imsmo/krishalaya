@@ -94,13 +94,16 @@ export function ownerReplanPayload(p: SettlementPayout, plan: SettlementPlan, o:
 // The notice reaches the members of the payout's tenant who can re-plan the money (FOLLOW-15 §1: a loan batch's and a co-op run's money is
 // the tenant's). Resolved as kv_app UNDER RLS in the settling transaction (the T-3 way): no kv_relay grant, nothing cross-tenant.
 //   • loan disbursement → every live member who EFFECTIVELY holds `payout.approve` — the tenant plane's payout-approval permission (FOLLOW-15
-//     survey: it signs a loan run batch) — computed exactly as `RoleCacheService.resolveFromDb` grants it (role, minus denies, plus live
-//     grants, plus an active desk), never for a suspended member;
+//     survey: it signs a loan run batch) — OR `loan.manage` — the lending desk that runs the next disbursement (PC-56 FOLLOW-23 N-1, F22-6,
+//     lead-decided) — each computed exactly as `RoleCacheService.resolveFromDb` grants it, PER PERMISSION (role, plus live grants, plus an
+//     active desk, minus that permission's own live denies: a deny of one never hides the other), de-duplicated, never a suspended member;
 //   • co-op run → the co-operative's admins: its live, unsuspended `tenant_admin` holders (the FOLLOW-14 owners' definition);
 //   • unidentified → NOBODY in the tenant. Platform ops get the FOLLOW-19 ops signal instead: one audit row (actor system) + the outbox event.
-export type OwnerRecipientRule = { kind: 'permission'; code: string } | { kind: 'role'; code: string };
+/** `permission` → the effective holders of ANY of `codes` (each code resolved on its own, then the union, de-duplicated); `role` → the live
+ *  holders of that role. */
+export type OwnerRecipientRule = { kind: 'permission'; codes: readonly string[] } | { kind: 'role'; code: string };
 export const OWNER_RECIPIENTS: Readonly<Record<PayoutOwner, OwnerRecipientRule | null>> = {
-  tenant_lending_desk: { kind: 'permission', code: 'payout.approve' },
+  tenant_lending_desk: { kind: 'permission', codes: ['payout.approve', 'loan.manage'] },
   coop_admin: { kind: 'role', code: 'tenant_admin' },
   platform_ops: null,
 };
@@ -120,7 +123,15 @@ export const NOT_PAID: PayoutDisplayStatus = 'not_paid';
 /** `{ displayStatus, moneyReturned }` for one payout row. Only a member withdrawal's `reversed` returned money. */
 export function payoutDisplay(p: ProducerColumns & { status: string }): { displayStatus: string; moneyReturned: boolean } {
   if (p.status !== 'reversed') return { displayStatus: p.status, moneyReturned: false };
-  return producerOf(p) === 'member_withdrawal'
+  return displayForKnownProducer(producerOf(p), p.status);
+}
+
+/** PC-56 FOLLOW-23 N-5 (F22-1) · the same word for a row whose producer the CALLER already knows by construction (a co-op run's own lines,
+ *  read by `reference_type = 'coop_payout_run'`), so it need not read the columns `producerOf` checks. Only a member withdrawal's
+ *  `reversed` returned money; every other producer's `reversed` reads `not_paid`; every other status is itself. */
+export function displayForKnownProducer(producer: PayoutProducer, status: string): { displayStatus: string; moneyReturned: boolean } {
+  if (status !== 'reversed') return { displayStatus: status, moneyReturned: false };
+  return producer === 'member_withdrawal'
     ? { displayStatus: 'reversed', moneyReturned: true }
     : { displayStatus: NOT_PAID, moneyReturned: false };
 }
