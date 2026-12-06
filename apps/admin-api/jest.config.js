@@ -17,6 +17,7 @@ module.exports = {
       // guard while it RUNS.
       testMatch: ['<rootDir>/**/__tests__/**/*.spec.ts'],
       testPathIgnorePatterns: ['\\.integration\\.spec\\.ts$'],
+      setupFiles: ['<rootDir>/../test/no-provider-keys.js'],   // PC-56 FOLLOW-20 P-4: no real payment-provider key ever reaches a test
     },
     {
       displayName: 'integration',
@@ -24,6 +25,7 @@ module.exports = {
       testEnvironment: 'node',
       rootDir: 'src',
       testMatch: ['<rootDir>/modules/**/__tests__/**/*.integration.spec.ts'],
+      setupFiles: ['<rootDir>/../test/no-provider-keys.js'],   // PC-56 FOLLOW-20 P-4
     },
   ],
 };

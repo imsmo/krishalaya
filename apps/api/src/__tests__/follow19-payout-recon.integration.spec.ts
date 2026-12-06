@@ -36,6 +36,7 @@ import { SandboxPayoutGateway, type SandboxPayoutStatusMode } from '../modules/p
 import { PayoutReconciliationService } from '../modules/payments/services/payout-reconciliation.service';
 import { PayoutReconciliationClock, PAYOUT_RECONCILIATION_FLAG } from '../modules/payments/jobs/payout-reconciliation.job';
 import { PAYOUT_RECON_UNRESOLVED_EVENT } from '../modules/payments/domain/payout-recon';
+import { providerReferenceFor } from '../modules/payments/domain/payout-provider-reference';
 
 const APP_URL = process.env.DATABASE_URL;
 const ADMIN_URL = process.env.DATABASE_ADMIN_URL;
@@ -51,7 +52,7 @@ run('PC-56 FOLLOW-19 · payout reconciliation (integration, kv_relay login, kv_a
   let flagBefore: { is_enabled: boolean; rollout_pct: number; rules: unknown } | undefined;
   const T = randomUUID(); const seller = randomUUID(); const bank = randomUUID();
   const AMOUNT = 31415n;
-  /** What the sandbox provider answers, per payout reference (= idempotency_key). Anything not listed: unknown. */
+  /** What the sandbox provider answers, per payout reference (FOLLOW-20 P-1: providerReferenceFor = payouts.id). Anything not listed: unknown. */
   const answers = new Map<string, SandboxPayoutStatusMode>();
   const gateway = new SandboxPayoutGateway('success', (ref) => answers.get(ref.referenceId) ?? 'unknown');
   const statusCalls: string[] = [];
@@ -81,7 +82,7 @@ run('PC-56 FOLLOW-19 · payout reconciliation (integration, kv_relay login, kv_a
       await c.query(`UPDATE payouts SET gateway_payout_id = $2, updated_at = now() - make_interval(mins => $3) WHERE id = $1`, [id, o.gw ?? null, o.ageMin]);
       await c.query('COMMIT');
     } catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; } finally { c.release(); }
-    const key = (await admin.query(`SELECT idempotency_key FROM payouts WHERE id=$1`, [id])).rows[0].idempotency_key as string;
+    const key = providerReferenceFor({ id });   // PC-56 FOLLOW-20 P-1: the reference the provider was told (= payouts.id, not idempotency_key)
     answers.set(key, o.answer);
     return { id, key };
   };

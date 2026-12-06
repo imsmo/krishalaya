@@ -9,6 +9,7 @@
 //   • `not_found`: nothing changes — never failed, never re-sent; counted; once it has been processing 24 h, ONE ops alert (audit
 //     `payout.recon_escalated` + outbox `payments.payout_recon_unresolved`, no amount, no account), never repeated;
 //   • `unknown`: nothing changes.
+// PC-56 FOLLOW-20 P-1: the provider is asked about `providerReferenceFor(payout)` (= payouts.id), the SAME reference createPayout sent.
 // It NEVER calls createPayout: the only provider method it holds is the read. A webhook and reconciliation can never both settle a payout:
 // both lock the row and act only on `processing`, and the wallet legs are idempotent on the same keys.
 import { Inject, Injectable } from '@nestjs/common';
@@ -22,6 +23,7 @@ import {
   pastGrace, reconActionFor, reconFailureCode, shouldEscalate,
   PAYOUT_RECON_AUDIT_ESCALATED, PAYOUT_RECON_AUDIT_SETTLED, PAYOUT_RECON_UNRESOLVED_EVENT,
 } from '../domain/payout-recon';
+import { providerReferenceFor } from '../domain/payout-provider-reference';
 
 export type ReconOutcome = 'settled' | 'recorded_id' | 'still_pending' | 'not_found' | 'escalated' | 'unknown' | 'skipped';
 
@@ -43,7 +45,7 @@ export class PayoutReconciliationService {
       if (!locked || locked.payout.status !== 'processing' || !pastGrace(locked.ageMinutes)) return { outcome: 'skipped' as const };
       const p = locked.payout; const v = p.toProps();
 
-      const res = await this.gateway.getPayoutStatus({ gatewayPayoutId: v.gatewayPayoutId ?? undefined, referenceId: v.idempotencyKey });
+      const res = await this.gateway.getPayoutStatus({ gatewayPayoutId: v.gatewayPayoutId ?? undefined, referenceId: providerReferenceFor(v) });
       const act = reconActionFor(res);
 
       if (act.kind === 'settle') {

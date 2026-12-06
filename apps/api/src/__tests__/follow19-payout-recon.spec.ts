@@ -37,12 +37,12 @@ const REF = 'payout:00000000-0000-7000-8000-000000000019';
 const GW = 'pout_f19_test';
 
 describe('PC-56 FOLLOW-19 · (1) the flag is seeded OFF', () => {
-  it('payout_reconciliation: OFF (is_enabled false, rollout 100, no rules) in seed core/0009 — exactly one row; no migration names it', () => {
+  it('payout_reconciliation: OFF (is_enabled false, rollout 100, no rules) in seed core/0009 — exactly one row; only migration 0276 (FOLLOW-20 P-3) names it', () => {
     const rows = read('db/seeds/core/0009_feature_flags.sql').split('\n').filter((l) => l.trimStart().startsWith(`('${PAYOUT_RECONCILIATION_FLAG}',`));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatch(/,\s*false\s*,\s*100\s*,\s*'\{\}'\s*\)\s*,\s*$/);
     const migs = readdirSync(resolve(REPO, 'db/migrations')).filter((f) => read(`db/migrations/${f}`).includes(`'${PAYOUT_RECONCILIATION_FLAG}'`));
-    expect(migs).toEqual([]);
+    expect(migs).toEqual(['0276_follow20_payout_recon_flag_row.sql']);   // PC-56 FOLLOW-20 P-3 (F19-6): the same row, OFF
     expect(PAYOUT_RECONCILIATION_FLAG).toBe('payout_reconciliation');
   });
 });
@@ -117,7 +117,7 @@ describe('PC-56 FOLLOW-19 · (4) the RazorpayX status pull: GET only, its own br
     expect(runs).toEqual([{ dep: RAZORPAYX_STATUS_DEP, opts: { money: true } }]);
     expect(RAZORPAYX_STATUS_DEP).not.toBe('razorpayx');
   });
-  it('without one: GET /v1/payouts?account_number=…&reference_id=<the idempotency key>; an empty collection is not_found', async () => {
+  it('without one: GET /v1/payouts?account_number=…&reference_id=<the provider reference>; an empty collection is not_found', async () => {
     respond({ status: 200, json: async () => ({ entity: 'collection', count: 0, items: [] }) });
     expect(await gw().getPayoutStatus({ referenceId: REF })).toEqual({ outcome: 'not_found' });
     const u = new URL(calls[0].url);
@@ -221,7 +221,7 @@ describe('PC-56 FOLLOW-19 · (7) the service: lock → grace → read → the ta
   it('found processed, no gateway id → the id is recorded, settled as `processed` via the webhook path, one payout.reconciled audit row', async () => {
     const p = payout(null); const w = build({ p, age: PAST, res: { outcome: 'found', gatewayPayoutId: GW, status: 'processed' } });
     expect(await w.svc.reconcile(T, ID)).toEqual({ outcome: 'settled', status: 'success' });
-    expect(w.gateway.getPayoutStatus).toHaveBeenCalledWith({ gatewayPayoutId: undefined, referenceId: REF });
+    expect(w.gateway.getPayoutStatus).toHaveBeenCalledWith({ gatewayPayoutId: undefined, referenceId: ID });   // FOLLOW-20 P-1: payouts.id
     expect(w.settle.settleProcessing).toHaveBeenCalledWith(expect.anything(), T, p, 'processed', null, 'reconciliation');
     expect(p.toProps().gatewayPayoutId).toBe(GW);
     expect(w.audit.write).toHaveBeenCalledTimes(1);
@@ -233,7 +233,7 @@ describe('PC-56 FOLLOW-19 · (7) the service: lock → grace → read → the ta
     'found %s → settled as the webhook\'s `%s` (funds back through its reversal)', async (st, outcome, code) => {
       const p = payout(GW); const w = build({ p, age: PAST, res: { outcome: 'found', gatewayPayoutId: GW, status: st } });
       expect(await w.svc.reconcile(T, ID)).toEqual({ outcome: 'settled', status: 'reversed' });
-      expect(w.gateway.getPayoutStatus).toHaveBeenCalledWith({ gatewayPayoutId: GW, referenceId: REF });
+      expect(w.gateway.getPayoutStatus).toHaveBeenCalledWith({ gatewayPayoutId: GW, referenceId: ID });   // FOLLOW-20 P-1: payouts.id
       expect(w.settle.settleProcessing).toHaveBeenCalledWith(expect.anything(), T, p, outcome, code ?? 'recon_reversed', 'reconciliation');
     });
   it.each([['queued'], ['pending'], ['processing']] as const)('found %s: the missing id is stored, status unchanged; with an id, nothing is written', async (st) => {

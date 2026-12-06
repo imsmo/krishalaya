@@ -235,7 +235,7 @@ describe('tenant-guard allow-list', () => {
     // FOLLOW-17b: +33 — the follow17b-batch-expiry integration spec (+22) and the HARDEN-2 release matrix (+11) (maxReason)
     // FOLLOW-18: +39 — the follow18-stall-release integration spec (+32) and the HARDEN-2 attempts probes + stall release matrix (+7) (maxReason)
     // FOLLOW-19: +23 — the follow19-payout-recon integration spec (maxReason)
-    assert.equal(tests.max, 5442);
+    assert.equal(tests.max, 5457);
     assert.deepEqual(ALLOW.filter((e) => e.max !== undefined).map((e) => e.files[0]), ['**/__tests__/**']);
   });
   it('FOLLOW-6: no entry claims kv_relay holds "its own grants" — its privileges are per table, checked by the N-5 gate', () => {

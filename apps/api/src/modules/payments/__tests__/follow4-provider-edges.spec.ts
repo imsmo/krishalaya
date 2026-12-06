@@ -34,7 +34,7 @@ describe('FOLLOW-4 M-1 · provider bodies are byte-identical for valid amounts',
   it.each(VALID.map((v) => [v]))('createOrder / refund / createPayout send amount %s exactly as Number(x) did', async (v) => {
     await rzp.createOrder({ amountMinor: v, currencyCode: 'INR', receipt: 'r1' });
     await rzp.refund({ gatewayPaymentId: 'pay_1', amountMinor: v, currencyCode: 'INR', receipt: 'r2' });
-    await rzpx.createPayout({ amountMinor: v, currencyCode: 'INR', fundAccountRef: 'fa_1', idempotencyKey: 'k1' } as any);
+    await rzpx.createPayout({ amountMinor: v, currencyCode: 'INR', fundAccountRef: 'fa_1', tenantId: 't1', payoutId: 'k1', providerReference: 'k1' } as any);
     expect(bodies).toHaveLength(3);
     for (const b of bodies) {
       expect(b).toContain(legacyAmount(v));
@@ -49,7 +49,7 @@ describe('FOLLOW-4 M-1 · a refused amount is never sent and never touches the c
   it.each(INVALID.map((v) => [v]))('amount %s → MINOR_UNITS_UNSAFE before fetch / resilience.run', async (v) => {
     await expect(rzp.createOrder({ amountMinor: v, currencyCode: 'INR', receipt: 'r' })).rejects.toBeInstanceOf(MinorUnitsUnsafeError);
     await expect(rzp.refund({ gatewayPaymentId: 'p', amountMinor: v, currencyCode: 'INR', receipt: 'r' })).rejects.toBeInstanceOf(MinorUnitsUnsafeError);
-    await expect(rzpx.createPayout({ amountMinor: v, currencyCode: 'INR', fundAccountRef: 'fa', idempotencyKey: 'k' } as any)).rejects.toBeInstanceOf(MinorUnitsUnsafeError);
+    await expect(rzpx.createPayout({ amountMinor: v, currencyCode: 'INR', fundAccountRef: 'fa', tenantId: 't', payoutId: 'k', providerReference: 'k' } as any)).rejects.toBeInstanceOf(MinorUnitsUnsafeError);
     expect(global.fetch).not.toHaveBeenCalled();
     expect(runs).toBe(0);
   });

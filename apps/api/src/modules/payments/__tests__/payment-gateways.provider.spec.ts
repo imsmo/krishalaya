@@ -102,7 +102,7 @@ describe('payoutGatewayProvider (money-OUT: sandbox vs RazorpayX, config-driven)
 
     let captured: { url: string; headers: any; body: string } | null = null;
     global.fetch = (async (url: string, init: any) => { captured = { url, headers: init.headers, body: init.body }; return { ok: true, status: 200, json: async () => ({ id: 'pout_1' }) }; }) as any;
-    await gw.createPayout({ idempotencyKey: 'idem-1', amountMinor: 5000n, currencyCode: 'INR', fundAccountRef: 'fa_1' });
+    await gw.createPayout({ tenantId: 't-1', payoutId: 'idem-1', providerReference: 'idem-1', amountMinor: 5000n, currencyCode: 'INR', fundAccountRef: 'fa_1' });
     expect(captured!.url).toBe('https://razorpayx.example.test/v1/payouts');
     expect(captured!.headers.authorization).toBe('Basic ' + Buffer.from('test-rzpx-keyid-unset:test-rzpx-keysecret-unset').toString('base64'));
     expect(captured!.headers['x-payout-idempotency']).toBe('idem-1');

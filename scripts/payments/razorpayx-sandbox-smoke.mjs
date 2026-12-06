@@ -12,7 +12,8 @@
 //   • The list call needs the RazorpayX SOURCE account number; it REFUSES one that fails the app's own rule (^[0-9A-Za-z]{6,30}$, the
 //     same rule AppConfig applies) — for example a Razorpay `acc_…` account id, which is not an account number. The refusal names no value.
 // It makes at most TWO calls, both GET, to api.razorpay.com only:
-//   1. GET /v1/payouts?account_number=<source>&reference_id=<a fresh synthetic reference>   (the reconciliation's by-reference lookup);
+//   1. GET /v1/payouts?account_number=<source>&reference_id=<a fresh synthetic reference>   (the reconciliation's by-reference lookup;
+//      PC-56 FOLLOW-20 P-5: the reference is a bare uuid, 36 characters — the shape `providerReferenceFor` sends, = payouts.id);
 //   2. only with --payout-id: GET /v1/payouts/<id>                                          (the by-id lookup).
 // It never POSTs, never retries, and prints SHAPE ONLY: the HTTP status, the field names present, and the payout `status` value. It prints no
 // id, no account number, no amount, no key and nothing derived from one.
@@ -52,13 +53,17 @@ const account = read('RAZORPAYX_ACCOUNT_NUMBER');
 if (!account || !ACCOUNT_RULE.test(account)) {
   console.log('list call refused: the RazorpayX source account number is missing or fails the app rule ^[0-9A-Za-z]{6,30}$ (a Razorpay account id is not an account number)');
 } else {
-  const ref = `payout:${randomUUID()}`;
+  const ref = randomUUID();   // PC-56 FOLLOW-20 P-1 / P-5: the real reference shape (payouts.id), within RazorpayX's 40-character limit
   const q = new URLSearchParams({ account_number: account, reference_id: ref }).toString();
   const r = await get(`/v1/payouts?${q}`);
   console.log(`list: HTTP ${r.status}; envelope fields: ${shape(r.body)}`);
   const items = Array.isArray(r.body?.items) ? r.body.items : null;
   console.log(`list: items ${items === null ? 'absent' : `array of ${items.length}`}; entity=${typeof r.body?.entity === 'string' ? r.body.entity : typeof r.body?.entity}`);
   if (items && items[0]) console.log(`list: item fields: ${shape(items[0])}; status=${items[0].status}`);
+  // PC-56 FOLLOW-20 P-5: on a refusal, the NAME of the parameter RazorpayX names in `error.field` (never its value, never the description);
+  // printed only when it is a plain parameter name.
+  const f = r.body?.error?.field;
+  if (f !== undefined) console.log(`list: error.field ${typeof f === 'string' && /^[a-z_]{1,40}$/.test(f) ? `names the parameter "${f}"` : '(not a plain parameter name; not printed)'}`);
 }
 
 if (payoutId) {

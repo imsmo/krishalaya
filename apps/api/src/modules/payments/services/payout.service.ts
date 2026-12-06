@@ -30,6 +30,7 @@ import { BadRequestError, ForbiddenError } from '../../../shared/errors/app-erro
 import { BankAccountNotVerifiedError, RoleKycRequiredError } from '../domain/payments.errors';
 import { kycVerdictFor } from '../domain/payout-kyc';
 import { destinationVerdict, DESTINATION_REFUSED_FAILURE_CODE } from '../domain/payout-destination';
+import { providerReferenceFor } from '../domain/payout-provider-reference';
 
 export interface PayoutActor { userId: string; canModerate: boolean; }
 
@@ -148,7 +149,9 @@ export class PayoutService {
         const fundRef = await this.repo.fundAccountRef(tx, tenantId, v.bankAccountId);
         if (!fundRef) throw new BadRequestError('payout bank account missing fund-account token');
 
-        const res = await this.gateway.createPayout({ amountMinor: v.amountMinor, currencyCode: v.currencyCode, fundAccountRef: fundRef, idempotencyKey: v.idempotencyKey });
+        // PC-56 FOLLOW-20: the provider is told ONE reference, `providerReferenceFor` (= payouts.id; P-1), as both `reference_id` and the
+        // idempotency header, and the payout's tenant and id as its only notes (P-2: the webhook finds the tenant through notes.tenant_id).
+        const res = await this.gateway.createPayout({ tenantId, payoutId, amountMinor: v.amountMinor, currencyCode: v.currencyCode, fundAccountRef: fundRef, providerReference: providerReferenceFor(v) });
         if (v.status === 'queued') p.startProcessing(res.gatewayPayoutId); else p.recordGatewayId(res.gatewayPayoutId);
 
         if (res.status === 'success') {

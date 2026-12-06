@@ -3,14 +3,20 @@
 // createPayout returns a DEFINITIVE outcome — never throws for a business rejection (so we can
 // safely reverse the reservation); it only throws InfraError for ambiguous transport failures
 // (timeout/5xx), in which case the caller leaves the payout QUEUED and retries (idempotent on the
-// payout's idempotency key) — we must NEVER auto-reverse an ambiguous disbursement (double-pay risk).
+// payout's provider reference, = payouts.id since PC-56 FOLLOW-20 P-1) — we must NEVER auto-reverse an ambiguous disbursement (double-pay risk).
 export const PAYOUT_GATEWAY = Symbol('PAYOUT_GATEWAY');
 
 export interface CreatePayoutInput {
+  /** PC-56 FOLLOW-20 P-2: the payout's tenant, sent as `notes.tenant_id` — the key the payout webhook's `parse` reads to find the tenant. */
+  tenantId: string;
+  /** PC-56 FOLLOW-20 P-2: the payout's id, sent as `notes.payout_id`. No other note is ever sent (no name, phone, account or amount). */
+  payoutId: string;
   amountMinor: bigint;
   currencyCode: string;
   fundAccountRef: string;      // gateway fund-account/vault token (bank_accounts.vault_ref) — never raw bank details
-  idempotencyKey: string;      // = the payout's idempotency key; the PSP dedups on it
+  /** PC-56 FOLLOW-20 P-1: `providerReferenceFor(payout)` (= payouts.id, 36 characters). Sent as BOTH the body's `reference_id` and the
+   *  `x-payout-idempotency` header; the PSP dedups on it. Never `payouts.idempotency_key` (too long for RazorpayX's documented rules). */
+  providerReference: string;
   purpose?: string;
 }
 
@@ -30,7 +36,8 @@ export function isProviderPayoutStatus(s: unknown): s is ProviderPayoutStatus {
   return typeof s === 'string' && (PROVIDER_PAYOUT_STATUSES as readonly string[]).includes(s);
 }
 
-/** What the provider was told about a payout: its own id when we hold one, and always the reference we sent (= payouts.idempotency_key). */
+/** What the provider was told about a payout: its own id when we hold one, and always the reference we sent
+ *  (PC-56 FOLLOW-20 P-1: `providerReferenceFor(payout)` = payouts.id — the same value createPayout sent). */
 export interface PayoutStatusRef { gatewayPayoutId?: string; referenceId: string; }
 
 /** PC-56 FOLLOW-19 R-1 · a READ-ONLY status pull. Exactly one of three answers, never a guess:

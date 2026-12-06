@@ -2,7 +2,7 @@
 // RazorpayX adapter for money-OUT. The create-payout call is resilience-wrapped (timeout +
 // circuit-breaker; money: NO auto-retry without the idempotency key, NO fallback). A transport
 // failure throws InfraError (caller keeps the payout queued + retries — RazorpayX dedups on the
-// idempotency key). A definitive PSP rejection is returned as status:'failed' (safe to reverse).
+// provider reference = payouts.id, sent as the idempotency header; PC-56 FOLLOW-20 P-1). A definitive PSP rejection is returned as status:'failed' (safe to reverse).
 import { ResilienceService } from '../../../core/resilience/resilience.service';
 import { InfraError } from '../../../shared/errors/app-error';
 import { minorToProviderNumber } from '../../../shared/utils/money';
@@ -28,14 +28,17 @@ export class RazorpayXGateway implements PayoutGateway {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-payout-idempotency': input.idempotencyKey,        // RazorpayX idempotency header
+          // PC-56 FOLLOW-20 P-1: the header and `reference_id` carry the SAME provider reference (payouts.id, 36 characters).
+          'x-payout-idempotency': input.providerReference,     // RazorpayX idempotency header (documented: 4–36 characters)
           authorization: 'Basic ' + Buffer.from(`${this.cfg.keyId}:${this.cfg.keySecret}`).toString('base64'),
         },
         body: JSON.stringify({
           account_number: this.cfg.accountNumber, fund_account_id: input.fundAccountRef,
           amount, currency: input.currencyCode, mode: 'IMPS',
           purpose: input.purpose ?? 'payout', queue_if_low_balance: true,
-          reference_id: input.idempotencyKey,
+          reference_id: input.providerReference,               // documented: at most 40 characters
+          // PC-56 FOLLOW-20 P-2: exactly the two keys the payout webhook needs (`parse` reads notes.tenant_id). Nothing else, ever.
+          notes: { tenant_id: input.tenantId, payout_id: input.payoutId },
         }),
       });
       const body = (await res.json().catch(() => ({}))) as any;

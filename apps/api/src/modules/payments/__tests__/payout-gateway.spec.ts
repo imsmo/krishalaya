@@ -2,7 +2,7 @@
 import { SandboxPayoutGateway } from '../gateway/sandbox-payout.gateway';
 import { InfraError } from '../../../shared/errors/app-error';
 
-const input = { amountMinor: 1000n, currencyCode: 'INR', fundAccountRef: 'fa_1', idempotencyKey: 'payout:1' };
+const input = { amountMinor: 1000n, currencyCode: 'INR', fundAccountRef: 'fa_1', tenantId: 't-1', payoutId: 'p-1', providerReference: 'p-1' };
 
 describe('SandboxPayoutGateway', () => {
   it('returns success by default', async () => {

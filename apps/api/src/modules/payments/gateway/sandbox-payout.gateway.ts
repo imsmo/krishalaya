@@ -22,8 +22,9 @@ export class SandboxPayoutGateway implements PayoutGateway {
 
   async createPayout(input: CreatePayoutInput): Promise<CreatePayoutResult> {
     if (this.mode === 'infra') throw new InfraError('SANDBOX_PAYOUT_INFRA', 'simulated transport failure', {});
-    if (this.mode === 'failed') return { gatewayPayoutId: `sbx_payout_${input.idempotencyKey}`, status: 'failed', failureCode: 'account_invalid', failureReason: 'sandbox forced failure' };
-    return { gatewayPayoutId: `sbx_payout_${input.idempotencyKey}`, status: 'success' };
+    // PC-56 FOLLOW-20 P-1: the id is made from the provider reference, so getPayoutStatus below rebuilds the same id from the same reference.
+    if (this.mode === 'failed') return { gatewayPayoutId: `sbx_payout_${input.providerReference}`, status: 'failed', failureCode: 'account_invalid', failureReason: 'sandbox forced failure' };
+    return { gatewayPayoutId: `sbx_payout_${input.providerReference}`, status: 'success' };
   }
 
   async getPayoutStatus(ref: PayoutStatusRef): Promise<PayoutStatusResult> {
