@@ -1,11 +1,12 @@
 // modules/payments/events/handlers/razorpay-webhook.handler.ts
 // Async PAYOUT confirmation from RazorpayX (the disbursement leg PayoutService.execute leaves in
 // 'processing' when the gateway returns asynchronously). RazorpayX later POSTs a signed webhook:
-//   payout.processed → the money actually left → post the ledger move (platform Payouts → Gateway),
-//                       flip the payout to 'success', emit payments.payout_succeeded.
-//   payout.failed / payout.reversed → the disbursement did NOT happen → REVERSE the reservation
-//                       (platform Payouts → user main, funds returned), payout 'reversed',
-//                       emit payments.payout_failed.
+//   payout.processed → the money actually left → post the producer's success legs (a member withdrawal:
+//                       platform Payouts → Gateway), flip the payout to 'success', emit payments.payout_succeeded.
+//   payout.failed / payout.reversed → the disbursement did NOT happen → REVERSE the reservation where one was
+//                       taken (a member withdrawal: platform Payouts → that member's main wallet; a loan / co-op
+//                       payout took none, so nothing is posted and its owner is told), payout 'reversed',
+//                       emit payments.payout_failed. The legs come from domain/payout-settlement.ts (PC-56 FOLLOW-21).
 //
 // Trust model mirrors the payment webhook: UNAUTHENTICATED ingress, trusted ONLY by the HMAC over the
 // raw body; the tenant comes from the signature-verified payout `notes.tenant_id`. Idempotent on the
@@ -20,7 +21,7 @@ import { IDEMPOTENCY_SERVICE, IdempotencyService } from '../../../../core/idempo
 import { METRICS, Metrics, timed } from '../../../../core/observability/metrics';
 import { AuditWriter } from '../../../../core/audit/audit.writer';
 import { WALLET_SERVICE, WalletPort } from '../../../../core/wallet/wallet.port';
-import { userMain, platform, PlatformAccount } from '../../../../core/wallet/account-codes';
+import { settlementLegsFor, ownerReplanPayload } from '../../domain/payout-settlement';
 import { PayoutRepository } from '../../repositories/payout.repository';
 import { PaymentsPublisher } from '../payments.publisher';
 import { PayoutWebhookSignatureError } from '../../domain/payments.errors';
@@ -99,29 +100,39 @@ export class RazorpayPayoutWebhookHandler {
   /** THE ONE SETTLE PATH for a `processing` payout the provider has decided (PC-56 FOLLOW-19 R-2 lifted it, byte for byte, out of
    *  `confirm` so reconciliation can re-use it — the webhook's money behaviour is unchanged; only the audit row's `via` is a parameter).
    *  The caller holds the row lock (FOR UPDATE) and has checked `p.status === 'processing'`.
-   *    processed          → wallet `payout-exec:<id>` (platform Payouts → Gateway), success, payments.payout_succeeded;
-   *    failed / reversed  → wallet `payout-reverse:<id>` (platform Payouts → the payee's main wallet), failed → reversed in one persist,
-   *                         payments.payout_failed, audit payout.reversed (actor system, `via`).
+   *    processed          → the legs of `settlementLegsFor(payout, 'success')` (a member withdrawal: wallet `payout-exec:<id>`, platform
+   *                         Payouts → Gateway in the payout's currency; a loan / co-op payout: none), success, payments.payout_succeeded;
+   *    failed / reversed  → the legs of `settlementLegsFor(payout, 'failure')` (a member withdrawal: wallet `payout-reverse:<id>`, platform
+   *                         Payouts → that member's main wallet in the payout's currency; a loan / co-op payout: NONE, and the owner is told
+   *                         through `payments.payout_owner_replan`), failed → reversed in one persist, payments.payout_failed, audit
+   *                         payout.reversed (actor system, `via`).
+   *  (PC-56 FOLLOW-21 L-1 / L-2.)
    *  Idempotent twice over: the status guard under the lock, and the wallet's own idempotency keys. */
   async settleProcessing(tx: TxContext, tenantId: string, p: Payout, outcome: PayoutOutcome, failureCode: string | null, via: 'webhook' | 'reconciliation'): Promise<void> {
     const v = p.toProps();
+    // PC-56 FOLLOW-21 L-1 / L-2: the legs are `settlementLegsFor`'s — the producer's mirror (success) or exact inverse (failure), every leg
+    // in the payout's own currency (they used to carry none, so an AED payout settled in INR: F19-3). A loan / co-op payout has no reservation:
+    // no legs, and on failure its owner is told (F19-4: the payee's wallet used to be credited with money nobody had debited).
+    const settleOutcome = outcome === 'processed' ? 'success' as const : 'failure' as const;
+    const code = settleOutcome === 'success' ? null : (failureCode ?? 'gateway_failed');
+    const plan = settlementLegsFor(v, settleOutcome);
+    if (plan.legs.length > 0) {
+      await this.wallet.post(tx, { tenantId, txnType: 'payout', idempotencyKey: plan.idempotencyKey, referenceType: 'payout', referenceId: p.id, initiatedBy: 'system', legs: plan.legs });
+    }
 
-    if (outcome === 'processed') {
-      await this.wallet.post(tx, { tenantId, txnType: 'payout', idempotencyKey: `payout-exec:${p.id}`, referenceType: 'payout', referenceId: p.id, initiatedBy: 'system',
-        legs: [ { account: platform(PlatformAccount.Payouts), amountMinor: -v.amountMinor }, { account: platform(PlatformAccount.Gateway), amountMinor: v.amountMinor } ] });
+    if (settleOutcome === 'success') {
       p.markSuccess();
       await this.repo.update(tx, p);
       await this.publisher.payoutSucceeded(tx, tenantId, p.id, v.amountMinor);
     } else {
-      // failed / reversed → return the reserved funds to the user wallet (payouts → user main)
-      await this.wallet.post(tx, { tenantId, txnType: 'payout', idempotencyKey: `payout-reverse:${p.id}`, referenceType: 'payout', referenceId: p.id, initiatedBy: 'system',
-        legs: [ { account: platform(PlatformAccount.Payouts), amountMinor: -v.amountMinor }, { account: userMain(v.userId ?? ''), amountMinor: v.amountMinor } ] });
-      p.markFailed(failureCode ?? 'gateway_failed', null);
+      // failed / reversed → the disbursement did not happen: payout failed → reversed (money back only where a reservation was taken)
+      p.markFailed(code, null);
       p.reverse();
       await this.repo.update(tx, p);
-      await this.publisher.payoutFailed(tx, tenantId, p.id, failureCode ?? 'gateway_failed');
-      await this.audit.write(tx, { tenantId, actorUserId: 'system', action: 'payout.reversed', entityType: 'payout', entityId: p.id, newValue: { failureCode: failureCode ?? 'gateway_failed', via }, ip: null });
+      await this.publisher.payoutFailed(tx, tenantId, p.id, code as string);
+      await this.audit.write(tx, { tenantId, actorUserId: 'system', action: 'payout.reversed', entityType: 'payout', entityId: p.id, newValue: { failureCode: code, via }, ip: null });
     }
+    if (plan.ownerNotice) await this.publisher.payoutOwnerReplan(tx, tenantId, p.id, ownerReplanPayload(v, plan, { outcome: settleOutcome, failureCode: code, via }));
   }
 
   /** Parse the RazorpayX payout webhook envelope. Defensive: any shape mismatch → null (ignored). */

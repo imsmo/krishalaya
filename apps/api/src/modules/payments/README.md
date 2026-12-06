@@ -179,6 +179,12 @@ The money-OUT pipeline now has its batching, async-confirmation, and reconciliat
   funds returned) + `payments.payout_failed`. Same trust model as the payment webhook: unauthenticated,
   HMAC over the raw body, tenant from the signature-verified `notes`. Idempotent on the gateway event id
   AND the wallet idempotency keys (`payout-exec:` / `payout-reverse:`) — a replay can never double-move money.
+- **Settlement legs** (`domain/payout-settlement.ts`, PC-56 FOLLOW-21) — the ONE source of the wallet legs a payout settles
+  with, called by the executor and by `settleProcessing` (webhook and reconciliation). `settlementLegsFor(payout, outcome)`
+  recognises the producer from durable columns (`idempotency_key` shape + reference / ledger_txn_id cross-checks): a member
+  withdrawal settles Payouts → Gateway (success) or the exact inverse of its reservation (failure), every leg in the payout's
+  currency; a loan-disbursement or co-op-run payout was never reserved, so it posts NO legs, and on failure its owner gets
+  `payments.payout_owner_replan` (outbox) to re-plan the money. No outcome credits a user wallet whose debit is not identified.
 - **Monitoring + recon jobs** — live in **apps/worker** (PC-56 PAY-9; the copies that used to sit here were never
   scheduled by anything): `payout-queue-monitor` (every 5 min) gauges payouts the executor may claim that waited >15 min,
   and payouts 'processing' >2 h without a gateway confirmation; `payout-gateway-recon` (once per UTC day) records a

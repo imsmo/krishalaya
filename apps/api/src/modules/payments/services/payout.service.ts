@@ -13,7 +13,7 @@
 // now resolves the payout's PURPOSE first, reads the roles that purpose accepts (0125's declared map), and requires a
 // verified status on one of THOSE — with an unmapped purpose requiring every active role verified rather than any.
 import { Inject, Injectable } from '@nestjs/common';
-import { UNIT_OF_WORK, UnitOfWork } from '../../../core/database/unit-of-work';
+import { UNIT_OF_WORK, UnitOfWork, TxContext } from '../../../core/database/unit-of-work';
 import { OUTBOX_WRITER, OutboxWriter } from '../../../core/outbox/outbox.writer';
 import { IDEMPOTENCY_SERVICE, IdempotencyService } from '../../../core/idempotency/idempotency.service';
 import { METRICS, Metrics, timed } from '../../../core/observability/metrics';
@@ -21,7 +21,8 @@ import { AuditWriter } from '../../../core/audit/audit.writer';
 import { WALLET_SERVICE, WalletPort } from '../../../core/wallet/wallet.port';
 import { userMain, platform, PlatformAccount } from '../../../core/wallet/account-codes';
 import { uuidv7 } from '../../../core/database/uuid.util';
-import { Payout } from '../domain/payout.entity';
+import { Payout, PayoutProps } from '../domain/payout.entity';
+import { settlementLegsFor, ownerReplanPayload, PAYOUT_OWNER_REPLAN_EVENT, SettlementOutcome } from '../domain/payout-settlement';
 import { mapProviderFailureCode, PAYOUT_FAILURE_REASON_FALLBACK } from '../domain/payout-failure-reason.map';
 import { PayoutRepository } from '../repositories/payout.repository';
 import { PAYOUT_GATEWAY, PayoutGateway } from '../gateway/payout-gateway.port';
@@ -116,8 +117,11 @@ export class PayoutService {
    *  (one payout per tx). Single-row lock is held during a BOUNDED gateway call (resilience timeout)
    *  — acceptable since nothing else touches this payout; at very high volume split into
    *  claim→call→finalize. Idempotent: a payout already success/reversed is skipped.
-   *    • gateway success  → debit platform payouts, credit platform gateway (money exits, zero-sum);
-   *    • DEFINITIVE failure → REVERSE: debit payouts, credit the user's wallet (funds returned);
+   *  The wallet legs of both outcomes come from `settlementLegsFor` (PC-56 FOLLOW-21 L-2), by the payout's PRODUCER:
+   *    • gateway success  → a member withdrawal: debit platform payouts, credit platform gateway (money exits, zero-sum);
+   *                         a loan / co-op payout (no reservation): no legs;
+   *    • DEFINITIVE failure → a member withdrawal: REVERSE (debit payouts, credit the member's wallet, funds returned);
+   *                         a loan / co-op payout: no legs, the owner is told (`payments.payout_owner_replan`);
    *    • ambiguous transport error → throw ⇒ tx rolls back ⇒ payout stays claimed/queued ⇒ retried
    *      (the PSP dedups on the idempotency key — NEVER auto-reverse an ambiguous disbursement). */
   async execute(tenantId: string, payoutId: string) {
@@ -137,10 +141,11 @@ export class PayoutService {
         if (!dest.allowed) {
           this.metrics.inc('payments.payout.destination_refused', { tenant: tenantId, stage: 'execute', reason: dest.reason });
           if (v.status === 'queued') return { skipped: true, status: 'queued', refusedReason: dest.reason };
-          await this.wallet.post(tx, { tenantId, txnType: 'payout', idempotencyKey: `payout-reverse:${payoutId}`, referenceType: 'payout', referenceId: payoutId, initiatedBy: 'system',
-            legs: [ { account: platform(PlatformAccount.Payouts, v.currencyCode), amountMinor: -v.amountMinor }, { account: userMain(v.userId ?? '', v.currencyCode), amountMinor: v.amountMinor } ] });
+          // PC-56 FOLLOW-21 L-2: the legs are the producer's (`settlementLegsFor`): a member's reservation is returned to that member; a loan
+          // or co-op payout (no reservation) posts NO legs and its owner is told.
+          await this.settleLegs(tx, tenantId, v, 'failure', DESTINATION_REFUSED_FAILURE_CODE);
           p.markFailed(DESTINATION_REFUSED_FAILURE_CODE, `destination ${dest.reason}: refused before the gateway (₹1 gate, 0257)`);
-          p.reverse();                                  // funds returned to the user wallet
+          p.reverse();                                  // the disbursement did not happen (money back only where a reservation was taken)
           await this.repo.update(tx, p);
           await this.outbox.write(tx, { tenantId, aggregateType: 'payout', aggregateId: payoutId, eventType: 'payments.payout_failed', payload: { v: 1, payoutId, failureCode: DESTINATION_REFUSED_FAILURE_CODE } });
           await this.audit.write(tx, { tenantId, actorUserId: 'system', action: 'payout.reversed', entityType: 'payout', entityId: payoutId, newValue: { failureCode: DESTINATION_REFUSED_FAILURE_CODE, reason: dest.reason }, ip: null });
@@ -155,8 +160,7 @@ export class PayoutService {
         if (v.status === 'queued') p.startProcessing(res.gatewayPayoutId); else p.recordGatewayId(res.gatewayPayoutId);
 
         if (res.status === 'success') {
-          await this.wallet.post(tx, { tenantId, txnType: 'payout', idempotencyKey: `payout-exec:${payoutId}`, referenceType: 'payout', referenceId: payoutId, initiatedBy: 'system',
-            legs: [ { account: platform(PlatformAccount.Payouts, v.currencyCode), amountMinor: -v.amountMinor }, { account: platform(PlatformAccount.Gateway, v.currencyCode), amountMinor: v.amountMinor } ] });
+          await this.settleLegs(tx, tenantId, v, 'success', null);   // PC-56 FOLLOW-21 L-2
           p.markSuccess();
           await this.repo.update(tx, p);
           // PC-56 ADMIN-6b — THE PAYLOAD GAINS A RECIPIENT, WHICH IS WHAT MADE THIS EVENT UNNOTIFIABLE. `payout.credited`
@@ -177,10 +181,9 @@ export class PayoutService {
             },
           });
         } else if (res.status === 'failed') {
-          await this.wallet.post(tx, { tenantId, txnType: 'payout', idempotencyKey: `payout-reverse:${payoutId}`, referenceType: 'payout', referenceId: payoutId, initiatedBy: 'system',
-            legs: [ { account: platform(PlatformAccount.Payouts, v.currencyCode), amountMinor: -v.amountMinor }, { account: userMain(v.userId ?? '', v.currencyCode), amountMinor: v.amountMinor } ] });
+          await this.settleLegs(tx, tenantId, v, 'failure', res.failureCode ?? 'gateway_failed');   // PC-56 FOLLOW-21 L-2
           p.markFailed(res.failureCode ?? 'gateway_failed', res.failureReason ?? null);
-          p.reverse();                                  // funds returned to the user wallet
+          p.reverse();                                  // the disbursement did not happen (money back only where a reservation was taken)
           await this.repo.update(tx, p);
           await this.outbox.write(tx, { tenantId, aggregateType: 'payout', aggregateId: payoutId, eventType: 'payments.payout_failed', payload: { v: 1, payoutId, failureCode: res.failureCode ?? 'gateway_failed' } });
           await this.audit.write(tx, { tenantId, actorUserId: 'system', action: 'payout.reversed', entityType: 'payout', entityId: payoutId, newValue: { failureCode: res.failureCode ?? 'gateway_failed' }, ip: null });
@@ -190,6 +193,19 @@ export class PayoutService {
         }
         return { payoutId, status: p.status };
       }, { userId: 'system' }));
+  }
+
+  /** PC-56 FOLLOW-21 L-2 · post what `settlementLegsFor` says — nothing else, no leg written here. No legs → no wallet call; an owner notice →
+   *  one outbox event (`payments.payout_owner_replan`) in this same transaction. */
+  private async settleLegs(tx: TxContext, tenantId: string, v: Readonly<PayoutProps>, outcome: SettlementOutcome, failureCode: string | null): Promise<void> {
+    const plan = settlementLegsFor(v, outcome);
+    if (plan.legs.length > 0) {
+      await this.wallet.post(tx, { tenantId, txnType: 'payout', idempotencyKey: plan.idempotencyKey, referenceType: 'payout', referenceId: v.id, initiatedBy: 'system', legs: plan.legs });
+    }
+    if (plan.ownerNotice) {
+      await this.outbox.write(tx, { tenantId, aggregateType: 'payout', aggregateId: v.id, eventType: PAYOUT_OWNER_REPLAN_EVENT,
+        payload: ownerReplanPayload(v, plan, { outcome, failureCode, via: 'executor' }) });
+    }
   }
 
   /** KV-BL-023 (03_API_CONTRACT_DELTA.md §payouts, PILOT-BLOCKING, screens 442/516): `lang` defaults to 'en' for

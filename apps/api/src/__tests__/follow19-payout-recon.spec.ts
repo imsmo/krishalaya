@@ -314,7 +314,9 @@ describe('PC-56 FOLLOW-19 · (8) the constants, the SQL, and who may call the pr
   it('the webhook settles through the same method reconciliation calls (one settle path)', () => {
     const h = read('apps/api/src/modules/payments/events/handlers/razorpay-webhook.handler.ts');
     expect(h).toContain("await this.settleProcessing(tx, ev.tenantId, p, ev.outcome, ev.failureCode, 'webhook');");
-    expect((h.match(/this\.wallet\.post\(/g) ?? []).length).toBe(2);
+    // PC-56 FOLLOW-21 L-2: ONE wallet call, posting the legs `settlementLegsFor` derived (it was two hand-written arrays)
+    expect((h.match(/this\.wallet\.post\(/g) ?? []).length).toBe(1);
+    expect(h).toContain('settlementLegsFor(v, settleOutcome)');
     expect(read('apps/api/src/modules/payments/services/payout-reconciliation.service.ts')).toContain("this.settle.settleProcessing(tx, tenantId, p, act.outcome, failureCode, 'reconciliation')");
   });
 });
