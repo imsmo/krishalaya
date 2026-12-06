@@ -6,6 +6,7 @@ export const MembershipEventType = {
   Renewed:      'memberships.renewed',
   Cancelled:    'memberships.cancelled',
   Expired:      'memberships.expired',
+  PastDue:      'memberships.past_due',      // PC-56 FOLLOW-11 R-1: the paid period ended; the grace period runs (membership_auto_lapse)
   PaymentConfirmed: 'memberships.payment_confirmed',   // a card/gateway payment for this subscription settled (payments.payment_succeeded, referenceType 'membership')
 } as const;
 export type DomainEvent = { type: string; payload: Record<string, unknown> };

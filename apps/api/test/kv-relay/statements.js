@@ -236,7 +236,7 @@ module.exports = {
   ],
   "apps/api/src/modules/memberships/jobs/membership-renewals.job.ts": [
     "'BEGIN'",
-    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to MembershipRepository.findDueToExpire: those statements are the callee's, not this file's", follows: "apps/api/src/modules/memberships/jobs/membership-renewals.job.ts#MembershipRenewalsJob.run(tx)" },
+    { src: "sql", handoff: "TxContext adapter over the kv_relay client, handed to UserMembershipRepository.findDueForLapse (FOLLOW-11 R-1, behind membership_auto_lapse): those statements are the callee's, not this file's", follows: "apps/api/src/modules/memberships/jobs/membership-renewals.job.ts#MembershipRenewalsJob.run(tx)" },
     "'COMMIT'",
     "'ROLLBACK'",
   ],
@@ -430,7 +430,7 @@ module.exports = {
   "apps/worker/src/jobs/retention-enforcer.job.ts": [
     "`SELECT table_name, active_months, active_days, action FROM data_retention_policies WHERE is_active = true AND action = 'delete' AND deleted_at IS NULL`",
     "`SELECT EXISTS ( SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=$1 AND column_name='created_at') AS ok`",
-    { src: "`DELETE FROM \"${p.table_name}\" WHERE (tableoid, ctid) IN ( SELECT tableoid, ctid FROM \"${p.table_name}\" WHERE created_at < now() - $1::interval LIMIT 5000)`", sql: ["DELETE FROM \"webhook_deliveries\" WHERE (tableoid, ctid) IN ( SELECT tableoid, ctid FROM \"webhook_deliveries\" WHERE created_at < now() - $1::interval LIMIT 5000)"], refused: [{"sql":"DELETE FROM \"notifications\" WHERE (tableoid, ctid) IN ( SELECT tableoid, ctid FROM \"notifications\" WHERE created_at < now() - $1::interval LIMIT 5000)","why":"N-3 (FOLLOW-6): the 6-month DPDP purge of notifications is refused — kv_relay holds no DELETE there. A data-deletion privilege is a founder question (recommendation: move the rule to partition drops), so it is NOT granted; the gate pins the refusal so it stays visible."}], note: "one DELETE per active delete policy with a window (0004 seeds: webhook_deliveries 3 months, notifications 6 months; the three erasure-scoped ones, window 0, are skipped by the job)" },
+    { src: "`DELETE FROM \"${p.table_name}\" WHERE (tableoid, ctid) IN ( SELECT tableoid, ctid FROM \"${p.table_name}\" WHERE created_at < now() - $1::interval LIMIT 5000)`", sql: ["DELETE FROM \"webhook_deliveries\" WHERE (tableoid, ctid) IN ( SELECT tableoid, ctid FROM \"webhook_deliveries\" WHERE created_at < now() - $1::interval LIMIT 5000)"], note: "one DELETE per active delete policy with a window (webhook_deliveries 90 days; the three erasure-scoped ones, window 0, are skipped by the job). PC-56 FOLLOW-11 R-2: notifications (6 months) is SKIPPED by name — its retention is the whole-partition drop in db/scripts/archive-partitions.js behind notification_retention — so N-3's refused DELETE is gone, not granted" },
   ],
   "apps/worker/src/jobs/scheduled-reports.job.ts": [
     "`SELECT id, report, cadence::text AS cadence, hour_ist, weekday_iso, recipients FROM scheduled_reports WHERE is_active AND deleted_at IS NULL AND next_run_at IS NOT NULL AND next_run_at <= now() ORDER BY next_run_at LIMIT $1 FOR UPDATE SKIP LOCKED`",

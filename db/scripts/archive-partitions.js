@@ -15,12 +15,26 @@
 //   • 'archive' DETACHes (leaving a standalone table for the exporter, see
 //     ARCHIVE_S3_BUCKET) and never drops un-exported data; 'delete' drops; 'anonymise'
 //     is delegated to a per-table PII job (logged, not performed here).
+//
+// PC-56 FOLLOW-11 R-2 (FOLLOW-6 N-3) · NOTIFICATION RETENTION BY WHOLE MONTHLY PARTITIONS, DARK BEHIND `notification_retention` (0269, OFF).
+//   • `notifications` is PARTITIONED BY RANGE (created_at), one partition per month (0012; ensure_partitions(), 0014). Its 6-month rule
+//     is enforced here by DROPPING whole monthly partitions older than --retain-months (default 6): cheap, no row DELETE, no vacuum storm.
+//     The worker's retention-enforcer no longer tries a row DELETE on it (kv_relay was refused it — N-3 — and gets no DELETE).
+//   • NEVER the current or the previous month, whatever --retain-months says (lib/partitions.js isProtectedMonth; re-checked right before
+//     each DROP). The DEFAULT partition is never dropped.
+//   • OFF (as seeded) ⇒ the step lists nothing and drops nothing, and the policy loop below no longer drops notifications partitions
+//     either: the flag is the one owner of that drop. ON ⇒ dry-run lists the partitions; --apply drops them (owner role, lock_timeout).
 'use strict';
 const { withClient } = require('./lib/db');
 const { runJob } = require('./lib/job');
 const { parse, helpAndExit } = require('./lib/args');
 const { makeLogger } = require('./lib/log');
-const { parsePartitionBound, isCold } = require('./lib/partitions');
+const { parsePartitionBound, isCold, isProtectedMonth, retentionDropCandidates } = require('./lib/partitions');
+
+/** PC-56 FOLLOW-11 R-2: the tables whose retention is the flag-gated whole-partition drop below, not the policy loop. */
+const NOTIFICATION_RETENTION_FLAG = 'notification_retention';
+const NOTIFICATION_TABLE = 'notifications';
+const DEFAULT_RETAIN_MONTHS = 6;
 
 const HELP = `
 archive-partitions — retire cold partitions per data_retention_policies.
@@ -28,6 +42,8 @@ archive-partitions — retire cold partitions per data_retention_policies.
 Usage: node db/scripts/archive-partitions.js [options]
   --apply         actually detach/drop (default: dry-run preview)
   --batch <n>     max partitions to act on this run (default 50)
+  --retain-months <n>  notifications: months of WHOLE monthly partitions kept (default 6). Acts only while the
+                  feature flag notification_retention is ON; never the current or previous month.
   --json          emit JSON summary
   --help
 Env: MIGRATION_DATABASE_URL | DATABASE_URL, ARCHIVE_S3_BUCKET (optional, for 'archive')`;
@@ -39,6 +55,8 @@ async function coldCandidates(client) {
   const out = [];
   const unknownTables = [];
   for (const p of policies) {
+    // FOLLOW-11 R-2: notifications' retention is the flag-gated step (notificationRetention) — one owner of that drop.
+    if (p.table_name === NOTIFICATION_TABLE) continue;
     // **AN UNKNOWN TABLE IS SKIPPED AND REPORTED, NOT FATAL (PC-56 TENANT-4d-5 CHAIN REPAIR).**
     // `data_retention_policies.table_name` is free text and cannot be foreign-keyed to a catalogue, so a
     // typo is undetectable by the database. `$1::regclass` on a missing relation THROWS, and this loop had
@@ -71,11 +89,50 @@ async function coldCandidates(client) {
   return out;
 }
 
+/** PC-56 FOLLOW-11 R-2 · is `notification_retention` ON? Platform-wide, like the worker's flags: ON only when enabled at 100 % with no
+ *  targeting rules (a partial rollout reads as OFF — a drop has no tenant to target). A missing row is OFF. */
+async function notificationRetentionOn(client) {
+  const r = await client.query(
+    `SELECT (is_enabled AND rollout_pct >= 100 AND rules = '{}'::jsonb) AS on FROM feature_flags WHERE key = $1 AND deleted_at IS NULL`,
+    [NOTIFICATION_RETENTION_FLAG]);
+  return r.rows[0]?.on === true;
+}
+
+/** PC-56 FOLLOW-11 R-2 · the notifications step. Returns what it listed / dropped; never a row DELETE. */
+async function notificationRetention(client, { retainMonths, apply, log, now = new Date() }) {
+  if (!(await notificationRetentionOn(client))) {
+    log.info('notification retention skipped: notification_retention OFF');
+    return { status: 'switched_off', retainMonths, candidates: [], dropped: [], protectedCold: [] };
+  }
+  const parts = (await client.query(`
+    SELECT i.inhrelid::regclass::text AS child, pg_get_expr(c.relpartbound, c.oid) AS bound
+      FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
+     WHERE i.inhparent = $1::regclass`, [NOTIFICATION_TABLE])).rows;
+  const { drop, protectedCold } = retentionDropCandidates(parts, retainMonths, now);
+  const dropped = [];
+  if (apply) {
+    for (const c of drop) {
+      // the guard again, right before the irreversible act — a candidate list is never trusted on its own
+      if (isProtectedMonth(c.from, now)) throw new Error(`refusing to drop ${c.child}: the current and previous month are never dropped`);
+      try {
+        await client.query(`DROP TABLE IF EXISTS ${c.child}`);
+        dropped.push(c.child);
+        log.info('notifications partition dropped', { child: c.child, upper: c.to });
+      } catch (err) {
+        log.warn('notifications partition skipped (will retry next run)', { child: c.child, error: err.message });
+      }
+    }
+  }
+  return { status: apply ? 'applied' : 'dry_run', retainMonths, candidates: drop.map((c) => c.child), dropped,
+    protectedCold: protectedCold.map((c) => c.child) };
+}
+
 async function main() {
   const args = parse();
   if (args.has('help')) helpAndExit(HELP);
   const apply = args.bool('apply');
   const batch = args.int('batch', 50);
+  const retainMonths = args.int('retain-months', DEFAULT_RETAIN_MONTHS);
   const log = makeLogger('archive-partitions', { mode: apply ? 'apply' : 'dry-run' });
   const s3 = process.env.ARCHIVE_S3_BUCKET || null;
 
@@ -105,10 +162,12 @@ async function main() {
           done.push({ ...c, performed: 'skipped_error', error: err.message });
         }
       }
+      const notificationsStep = await notificationRetention(client, { retainMonths, apply, log });
+      recordDetail('notification_retention', notificationsStep);
       recordDetail('total_cold', all.length);
       recordDetail('acted', done.length);
       recordDetail('applied', apply);
-      return { totalCold: all.length, batch, acted: done, remaining: Math.max(0, all.length - candidates.length) };
+      return { totalCold: all.length, batch, acted: done, remaining: Math.max(0, all.length - candidates.length), notificationRetention: notificationsStep };
     }),
   );
 

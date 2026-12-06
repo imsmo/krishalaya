@@ -2,8 +2,8 @@
 
 Subscription **tiers** (free or wallet-paid) with a benefits bundle (free delivery, credit terms, a
 sliding `platform_fee_bps_override`), and user **memberships**. A tenant admin defines tiers; a user
-self-serves: **subscribe** (wallet-debited for paid tiers), **renew**, **cancel**; an expiry worker
-lapses memberships past their paid period. Built to the `listings`/`identity` bar. Gated by the
+self-serves: **subscribe** (wallet-debited for paid tiers), **renew**, **cancel**; a lapse clock (dark
+behind `membership_auto_lapse`, OFF) moves memberships past their paid period to past_due, then expired. Built to the `listings`/`identity` bar. Gated by the
 `memberships` feature flag (default OFF).
 
 ## What it owns
@@ -20,9 +20,14 @@ lapses memberships past their paid period. Built to the `listings`/`identity` ba
   tiers move no money. Sets `current_period_end` one cycle out.
 - **renew** — member-initiated: extends `current_period_end` by a cycle and charges the wallet again
   (idempotent per period). **cancel** — member or admin; ends the membership.
-- **Expiry** — `membership-renewals` worker lapses live memberships past `current_period_end` (kv_relay
-  pool, `FOR UPDATE SKIP LOCKED`, idempotent). It does NOT auto-charge (auto-renew needs a stored mandate
-  — deferred).
+- **Lapse (PC-56 FOLLOW-11 R-1, FOLLOW-7 S-4)** — `MembershipLapseClock` (jobs/membership-renewals.job.ts) is
+  a ScheduledJob registered by this module (cadence `membership-lapse`, hourly) — NOT apps/worker, which never
+  ran it. DARK behind `membership_auto_lapse` (0269, OFF: no query at all). ON: the day after
+  `current_period_end` an active membership moves to `past_due`; after a 7-day grace (`MEMBERSHIP_GRACE_DAYS`,
+  TODO setting `memberships.grace_days`) it moves to `expired`; a renewal during grace returns it to `active`.
+  One notice per move (`membership.past_due`, `membership.lapsed`; en/hi/gu). The claim runs as kv_relay
+  (0269: SELECT on five columns, no lock); each move is `UserMembershipService.lapse` as kv_app through the
+  state machine. It does NOT auto-charge (auto-renew needs a stored mandate — deferred).
 - **benefits** — `GET /v1/memberships/me` returns the live membership + its tier's benefits (the charge
   engine reading `platform_fee_bps_override` for a member discount is the documented integration point).
 
@@ -51,15 +56,17 @@ lapses memberships past their paid period. Built to the `listings`/`identity` ba
 ## Tests
 Unit (`membership-tier.service.spec.ts`): state machine + aggregates (tier fee/benefits parsing,
 subscribe/renew/cancel/expire). `tenant-isolation.spec.ts`: SQL contract (tenant_id everywhere, the
-tenant-owned vs NULL-tier split, FOR UPDATE, no version, keyset, SKIP LOCKED). Integration
+tenant-owned vs NULL-tier split, FOR UPDATE, no version, keyset; the lapse claim `findDueForLapse` takes no row
+lock — FOLLOW-11). Integration
 (`memberships.integration.spec.ts`, real Postgres + RLS + wallet): create paid + free tiers → subscribe
 (wallet debited, zero-sum) → one-live guard → free subscribe (no debit) → cancel + re-subscribe →
-expiry → cross-tenant RLS denial.
+the lapse step (past_due the day after, expired after the grace) → cross-tenant RLS denial. The lapse clock itself, on a
+kv_relay login, flag OFF and ON: `src/__tests__/follow11-founder-rules.integration.spec.ts`.
 
 ## Deferred (flagged, not faked) — later wave
 - **Card-payment activation** — the alternative to wallet-debit (payment intent → `payments.payment_succeeded`
   → activate the membership) is left as a documented stub (`events/handlers/payment-succeeded.handler.ts`).
-- **Auto-renew** — the expiry job lapses memberships but does NOT auto-charge; auto-debit needs a stored
+- **Auto-renew** — the lapse clock moves memberships but does NOT auto-charge; auto-debit needs a stored
   mandate/consent (deferred).
 - **Member fee override at checkout (DONE)** — orders' `CheckoutService` calls
   `UserMembershipService.checkoutBenefits(tx, …)` and, behind the `memberships` flag, overrides the

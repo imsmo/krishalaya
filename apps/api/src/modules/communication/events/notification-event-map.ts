@@ -114,6 +114,10 @@ export const NOTIFICATION_EVENT_MAP: readonly NotificationMapEntry[] = [
   // A map row registers ONE more `DomainEventFanoutHandler` instance (the relay gate's class-wide case covers it).
   { outboxType: 'reviews.review_reminder',      eventCode: 'review.reminder',      recipientKeys: ['recipientUserIds'] },
   { outboxType: 'memberships.payment_confirmed', eventCode: 'payment.success',     recipientKeys: ['userId'] },
+  // PC-56 FOLLOW-11 R-1 (FOLLOW-7 S-4): the lapse clock's two moves, ONE notice each to the member (catalogue 0269, copy ×3 in seed
+  // core/0007). Only the clock emits them, and it is dark behind `membership_auto_lapse` (OFF), so nothing sends until it is ON.
+  { outboxType: 'memberships.past_due',         eventCode: 'membership.past_due',  recipientKeys: ['userId'] },
+  { outboxType: 'memberships.expired',          eventCode: 'membership.lapsed',    recipientKeys: ['userId'] },
   // PC-55 A6 · ops alerting rides the SAME spine as everything else — no private channel for urgency.
   { outboxType: 'ops.alert_fired',              eventCode: 'ops.alert_fired',      recipientKeys: ['recipientUserIds'] },
   // PC-56 TENANT-6d-5 · **EVERY CRITICAL OPS ALERT WAS SILENT DURING SOMEBODY'S QUIET HOURS.** `resolveChannels()`

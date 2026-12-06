@@ -47,4 +47,35 @@ function isCold(toISO, activeMonths, now = new Date()) {
   return new Date(toISO + 'T00:00:00Z') <= cutoffDate(activeMonths, now);
 }
 
-module.exports = { parsePartitionBound, cutoffDate, monthStart, monthsRunway, partitionName, isCold };
+/**
+ * PC-56 FOLLOW-11 R-2 · THE MONTHS THAT ARE NEVER DROPPED: the current month and the previous one, whatever --retain-months says. A
+ * partition is protected when its lower bound is on or after the first day of the PREVIOUS month (UTC) — that covers both, and any
+ * future month. A partition with no parseable lower bound is protected too (we cannot prove it is old).
+ */
+function isProtectedMonth(fromISO, now = new Date()) {
+  if (!fromISO) return true;
+  return new Date(fromISO + 'T00:00:00Z') >= monthStart(-1, now);
+}
+
+/**
+ * PC-56 FOLLOW-11 R-2 · which monthly partitions of a table a retention of `retainMonths` would DROP (whole partitions — never rows).
+ * `parts` are `{ child, bound }` (bound = pg_get_expr(relpartbound)). A partition is a candidate when its upper bound is on or before the
+ * first of the month `retainMonths` back (isCold) AND it is not protected (isProtectedMonth). DEFAULT and unparseable partitions are never
+ * candidates. Returns `{ drop, protectedCold }` — protectedCold names any cold-by-arithmetic partition the guard refused (only possible
+ * when retainMonths < 2), oldest first.
+ */
+function retentionDropCandidates(parts, retainMonths, now = new Date()) {
+  if (!Number.isInteger(retainMonths) || retainMonths < 0) throw new Error(`retainMonths must be a whole number of months ≥ 0 (got ${retainMonths})`);
+  const drop = []; const protectedCold = [];
+  for (const p of parts) {
+    const b = parsePartitionBound(p.bound);
+    if (b.isDefault || b.unparsed || !b.to) continue;
+    if (!isCold(b.to, retainMonths, now)) continue;
+    if (isProtectedMonth(b.from, now)) { protectedCold.push({ child: p.child, from: b.from, to: b.to }); continue; }
+    drop.push({ child: p.child, from: b.from, to: b.to });
+  }
+  const byTo = (a, b) => a.to.localeCompare(b.to);
+  return { drop: drop.sort(byTo), protectedCold: protectedCold.sort(byTo) };
+}
+
+module.exports = { parsePartitionBound, cutoffDate, monthStart, monthsRunway, partitionName, isCold, isProtectedMonth, retentionDropCandidates };

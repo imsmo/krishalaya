@@ -15,7 +15,8 @@ import { userMain, platform, PlatformAccount } from '../../../core/wallet/accoun
 import { uuidv7 } from '../../../core/database/uuid.util';
 import { UserMembership } from '../domain/user-membership.entity';
 import { DomainEvent, BillingCycle } from '../domain/memberships.events';
-import { isLive } from '../domain/user-membership.state';
+import { isLive, MEMBERSHIP_GRACE_DAYS, type MembershipStatus } from '../domain/user-membership.state';
+import { pgDateOrNull } from '../../../core/database/pg-date';
 import { TierNotFoundError, MembershipNotFoundError, MembershipForbiddenError, TierNotSubscribableError, AlreadySubscribedError } from '../domain/memberships.errors';
 import { MembershipTierRepository } from '../repositories/membership-tier.repository';
 import { UserMembershipRepository } from '../repositories/user-membership.repository';
@@ -94,14 +95,19 @@ export class UserMembershipService {
     }, { userId: actor.userId });
   }
 
-  /** Worker job: lapse a membership past its paid period. Idempotent (skips non-live / not-yet-due). */
-  async expire(tenantId: string, id: string): Promise<void> {
-    await this.uow.run(tenantId, async (tx) => {
+  /** PC-56 FOLLOW-11 R-1 · the lapse clock's act on ONE membership, as kv_app in the organisation's own unit of work (RLS): re-read
+   *  FOR UPDATE, make the day's ONE move (user-membership.state.ts `lapseStepFor`: active → past_due the day after the period ends,
+   *  → expired after MEMBERSHIP_GRACE_DAYS), persist it and its notice in the SAME transaction (Law 4). Idempotent: a row with no move
+   *  today (already moved, renewed in grace, cancelled) returns null and writes nothing. Moves no money — there is no auto-charge. */
+  async lapse(tenantId: string, id: string, todayIso: string): Promise<MembershipStatus | null> {
+    return this.uow.run(tenantId, async (tx) => {
       const membership = await this.repo.getForUpdate(tx, tenantId, id);
-      if (!membership) return;
-      if (!membership.expire(new Date())) return;
+      if (!membership) return null;
+      const to = membership.lapse(todayIso, pgDateOrNull(membership.currentPeriodEnd), MEMBERSHIP_GRACE_DAYS);
+      if (!to) return null;
       await this.repo.update(tx, membership);
       await this.flush(tx, tenantId, id, membership.pullEvents());
+      return to;
     }, { userId: 'system' });
   }
 

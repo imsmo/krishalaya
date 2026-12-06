@@ -39,9 +39,13 @@ import { RegisterImportRepository } from './repositories/register-import.reposit
 import { AgmPackDataset } from './exports/agm-pack.dataset';
 import { AgmPackRenderJob } from './jobs/agm-pack-render.job';
 import { RegisterImportApplyJob } from './jobs/register-import-apply.job';
+import { MembershipLapseClock } from './jobs/membership-renewals.job';
+import { FlagsService } from '../../core/feature-flags/flags.service';
+import { cadenceOf } from '../../core/jobs/clock-cadence';
 
-// The expiry worker job (jobs/membership-renewals.job.ts) is instantiated by apps/worker with a
-// privileged kv_relay Pool — not a DI provider (it takes a Pool), mirroring the other expiry jobs.
+// PC-56 FOLLOW-11 R-1 (FOLLOW-7 S-4): the lapse clock (jobs/membership-renewals.job.ts). This comment used to say apps/worker
+// instantiates it — nothing ever did. It is now a provider-registered ScheduledJob at the cadence table's `membership-lapse` row, on
+// the runner's kv_relay pool, DARK behind `membership_auto_lapse` (0269, OFF).
 @Module({
   imports: [MediaModule],
   controllers: [MembershipTiersController, MembershipsController, GovernanceController, AgmPacksController, VerifyAgmController, RegisterImportsController],
@@ -52,7 +56,11 @@ import { RegisterImportApplyJob } from './jobs/register-import-apply.job';
     // PC-56 TENANT-SW-d
     AgmPackService, AgmPackRepository, RegisterImportService, RegisterImportRepository, AgmPackDataset,
     { provide: AgmPackRenderJob, inject: [AgmPackService], useFactory: (s: AgmPackService) => new AgmPackRenderJob(60_000, s) },
-    { provide: RegisterImportApplyJob, inject: [RegisterImportService], useFactory: (s: RegisterImportService) => new RegisterImportApplyJob(60_000, s) }],
+    { provide: RegisterImportApplyJob, inject: [RegisterImportService], useFactory: (s: RegisterImportService) => new RegisterImportApplyJob(60_000, s) },
+    // PC-56 FOLLOW-11 R-1: the lapse clock, at the table's cadence (`membership-lapse`, hourly), DARK behind `membership_auto_lapse`
+    // (0269, OFF) — it reads the flag before anything else and runs no query while it is OFF
+    { provide: MembershipLapseClock, inject: [UserMembershipRepository, UserMembershipService, FlagsService],
+      useFactory: (repo: UserMembershipRepository, svc: UserMembershipService, flags: FlagsService) => new MembershipLapseClock(cadenceOf('membership-lapse'), repo, svc, flags) }],
   exports: [MembershipTierService, UserMembershipService],
 })
 export class MembershipsModule implements OnModuleInit {
@@ -64,6 +72,7 @@ export class MembershipsModule implements OnModuleInit {
     private readonly agmRender: AgmPackRenderJob,
     private readonly importApply: RegisterImportApplyJob,
     private readonly agmDataset: AgmPackDataset,
+    private readonly lapseClock: MembershipLapseClock,
   ) {}
   // activate/confirm a gateway-paid subscription when its payment settles (payments.payment_succeeded)
   onModuleInit(): void {
@@ -72,6 +81,7 @@ export class MembershipsModule implements OnModuleInit {
     // registered unconditionally (a confirmed pack sitting "issuing" for ever would make the console's "being issued" false).
     this.jobs.register(this.agmRender);
     this.jobs.register(this.importApply);
+    this.jobs.register(this.lapseClock);   // FOLLOW-11 R-1: active → past_due → expired — hourly, OFF until `membership_auto_lapse` is ON
     this.datasets.register(this.agmDataset);
   }
 }

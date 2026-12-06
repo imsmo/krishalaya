@@ -2908,6 +2908,7 @@ export const hi: Messages = {
   'stl.err.checkerIsRequester': 'Aapne yeh maang ki thi. Manzoori doosre vyakti ko deni hogi.',
   'stl.err.noteShort': 'Asweekar ke liye kam se kam 20 akshar ka kaaran chahiye.',
   'stl.err.notClosing': 'Statement tabhi bante hain jab band karna manzoor ho chuka ho.',
+  'stl.err.cyclesOff': 'Aapki sanstha ke liye settlement cycle band hain — statement har raat bante hain. Kuch nahin badla gaya.',
   'stl.err.notFound': 'Woh cycle nahin mila.',
   'stl.err.illegalTransition': 'Is sthiti se yeh badlaav sambhav nahin hai.',
   'stl.err.monthOpen': 'Woh maheena abhi poora nahin hua.',
@@ -6101,6 +6102,7 @@ export const hi: Messages = {
   'notif.module.exports': 'निर्यात फ़ाइलें',
   'notif.module.impersonation': 'सहायता पहुँच',
   'notif.module.member': 'सदस्य',
+  'notif.module.membership': 'सदस्यता',   // PC-56 FOLLOW-11 R-1: membership.past_due / membership.lapsed
   'notif.module.moderation': 'मॉडरेशन',
   'notif.module.offer': 'ऑफ़र',
   'notif.module.ops': 'संचालन',

@@ -67,8 +67,10 @@ describe('PC-56 FOLLOW-6 N-5 · the kv_relay statement registry matches the job 
 
   // PC-56 FOLLOW-10b P-1: M-1 is no longer STOPPED. 0267 grants kv_relay exactly what the plan-change UPDATE needs (SELECT on its four WHERE
   // columns, UPDATE (applied_at)), and the job reads `plan_downgrade_apply` (seeded OFF) before anything else — so the statement left the
-  // STOP list and the gate EXPLAINs it as kv_relay like any other. N-3 stays a founder question (deletion is not in this wave).
-  it('the known refusals are named: N-3 a founder question — nothing is STOPPED any more (M-1 resolved by 0267, dark) — and nothing else is excused', () => {
+  // STOP list and the gate EXPLAINs it as kv_relay like any other.
+  // PC-56 FOLLOW-11 R-2: N-3 is resolved WITHOUT a grant — the worker job no longer tries the notifications row DELETE (notifications retire
+  // by whole-partition drops in the owner-run archive script, behind `notification_retention`), so the registry names no refusal at all.
+  it('nothing is refused and nothing is STOPPED any more (M-1 resolved by 0267, N-3 by FOLLOW-11 R-2) — and nothing is excused', () => {
     const stopped: string[] = []; const refused: string[] = [];
     for (const [file, entries] of Object.entries(REGISTRY)) {
       for (const e of entries) {
@@ -78,7 +80,7 @@ describe('PC-56 FOLLOW-6 N-5 · the kv_relay statement registry matches the job 
       }
     }
     expect(stopped).toEqual([]);
-    expect(refused).toEqual(['apps/worker/src/jobs/retention-enforcer.job.ts N-3 (FOLLOW-6)']);
+    expect(refused).toEqual([]);
   });
 });
 
@@ -155,7 +157,7 @@ describe('PC-56 FOLLOW-7 H-1 · every hand-off is followed into its callees, and
     expect(Object.entries(counts).filter(([at, n]) => n === 0 && !at.startsWith('apps/api/src/core/outbox/')).map(([at]) => at)).toEqual([]);
   });
 
-  it('the callee refusals are named: FOLLOW-7 S-4, STOPPED for the founder — and nothing else is excused', () => {
+  it('no callee is refused or STOPPED any more (S-4 resolved by FOLLOW-11 R-1, dark behind membership_auto_lapse) — nothing is excused', () => {
     // PC-56 FOLLOW-10b P-2 / P-3: S-2 (findExpiringSoon) and S-3 (findDueToTimeout) left this list BY A GRANT (0267: SELECT on exactly the
     // columns each claim reads) and by dropping each claim's FOR UPDATE (released at the claim's own COMMIT, it guarded nothing). Both jobs
     // are registered clocks now, dark behind `batch_expiry_alerts` / `equipment_booking_timeout` (seeded OFF). S-4 — the membership lapse and
@@ -172,9 +174,8 @@ describe('PC-56 FOLLOW-7 H-1 · every hand-off is followed into its callees, and
         if (e.refused) stopped.push(`${k} REFUSED (unexpected)`);
       }
     }
-    expect(stopped.sort()).toEqual([
-      'apps/api/src/modules/memberships/repositories/user-membership.repository.ts#UserMembershipRepository.findDueToExpire(tx) STOPPED for the founder (FOLLOW-7 S-4)',
-    ]);
+    // PC-56 FOLLOW-11 R-1: S-4 left the list — findDueForLapse is granted exactly (0269) and EXPLAINed like any callee statement.
+    expect(stopped.sort()).toEqual([]);
   });
 
   it('the money hand-offs are followed into their callees (read and EXPLAINed only, never edited)', () => {

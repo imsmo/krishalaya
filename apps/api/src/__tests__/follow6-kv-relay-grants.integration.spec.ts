@@ -200,10 +200,32 @@ run('PC-56 FOLLOW-6 N-5 · every kv_relay job statement is EXPLAINable as kv_rel
     expect(flags).toEqual([{ key: 'batch_expiry_alerts', is_enabled: false }, { key: 'equipment_booking_timeout', is_enabled: false }, { key: 'plan_downgrade_apply', is_enabled: false }]);
   });
 
+  // PC-56 FOLLOW-11 R-1 · WHAT 0269 GRANTED, EXACTLY — the guard S-4's "still refused" pin used to be. kv_relay may READ five columns of
+  // user_memberships (the lapse claim's select list and WHERE) and nothing else: no table-wide grant, no UPDATE (each move is kv_app's), no
+  // INSERT, no DELETE. This supersedes 0195's deliberate "kv_relay stays off user_memberships" with the narrowest grant the job needs.
+  // R-2 needs no grant (the drop is the owner's) and kv_relay holds no DELETE on notifications; R-3 none (kv_relay may not write
+  // settlement_cycles, 0248). The three flags this wave reads are OFF.
+  it('FOLLOW-11 · kv_relay holds exactly 0269\'s five SELECT columns on user_memberships, no DELETE on notifications, no write on settlement_cycles; the flags are OFF', async () => {
+    const cols = async (table: string, priv: string) => (await relay.query(
+      `SELECT has_table_privilege($1::text, $2::text) AS whole,
+              (SELECT array_agg(a.attname::text ORDER BY a.attname) FROM pg_attribute a
+                WHERE a.attrelid = $1::text::regclass AND a.attnum > 0 AND NOT a.attisdropped AND has_column_privilege($1::text, a.attnum, $2::text)) AS cols`,
+      [table, priv])).rows[0];
+    expect(await cols('user_memberships', 'SELECT')).toEqual({ whole: false, cols: ['current_period_end', 'deleted_at', 'id', 'status', 'tenant_id'] });
+    for (const p of ['UPDATE', 'INSERT']) expect([p, await cols('user_memberships', p)]).toEqual([p, { whole: false, cols: null }]);
+    for (const p of ['UPDATE', 'INSERT']) expect([p, await cols('settlement_cycles', p)]).toEqual([p, { whole: false, cols: null }]);
+    const del = (await relay.query(`SELECT has_table_privilege('user_memberships', 'DELETE') AS m, has_table_privilege('notifications', 'DELETE') AS n`)).rows[0];
+    expect(del).toEqual({ m: false, n: false });
+    const flags = (await admin.query(`SELECT key, is_enabled FROM feature_flags WHERE key = ANY($1::text[]) AND deleted_at IS NULL ORDER BY key`,
+      [['membership_auto_lapse', 'notification_retention', 'settlement_cycles']])).rows;
+    expect(flags).toEqual([{ key: 'membership_auto_lapse', is_enabled: false }, { key: 'notification_retention', is_enabled: false }, { key: 'settlement_cycles', is_enabled: false }]);
+  });
+
   // FOLLOW-7 STOP items: callee statements REFUSED as kv_relay, STOPPED for the founder (nothing granted). Each is pinned here with its
   // reason, expecting the state a grant (or a code change) would bring; the per-file case above asserts each is STILL refused today.
   // PC-56 FOLLOW-10b: S-2 and S-3 are UN-SKIPPED (0267's grants; each claim's FOR UPDATE dropped) — their statements are EXPLAINed as
-  // kv_relay by the per-file case. Only S-4 (memberships, the founder's lapse and grace rule) is still pinned here.
+  // kv_relay by the per-file case. PC-56 FOLLOW-11 R-1: S-4 is UN-SKIPPED too (0269's grant; the claim is findDueForLapse, no lock), so
+  // no STOP item is left and this loop pins nothing — kept so a future STOP entry in callees.js is pinned here the same way.
   for (const [key, node] of Object.entries(CALLEES)) {
     node.statements.forEach((e, j) => {
       if (typeof e === 'string' || !e.stopped) return;
@@ -250,16 +272,16 @@ run('PC-56 FOLLOW-6 N-5 · every kv_relay job statement is EXPLAINable as kv_rel
     // eslint-disable-next-line no-console
     console.log(`[N-5] kv_relay gate: ${JSON.stringify(tally)}`);
     expect(tally.explained).toBeGreaterThanOrEqual(150);   // 153 SQL shapes at FOLLOW-6 (the rest of the 268 are BEGIN/COMMIT/ROLLBACK)
-    expect(tally.refused).toBe(1);                   // N-3, the notifications retention DELETE
+    expect(tally.refused).toBe(0);                   // FOLLOW-11 R-2: N-3's notifications DELETE left the worker job (partition drops) — was 1
     expect(tally.stopped).toBe(0);                   // FOLLOW-10b: M-1 is EXPLAINed now (0267, dark behind plan_downgrade_apply) — was 1
     expect(tally.notExplainable).toBe(2);            // the worker's SET statement_timeout, and CALL ensure_partitions()
     expect(tally.executes).toBe(1);                  // … whose EXECUTE privilege is checked instead
     expect(tally.handoff).toBe(24);
     // FOLLOW-7 H-1: every callee function reachable from a hand-off was visited, and its statements EXPLAINed as kv_relay
     expect(tally.calleeNodes).toBe(Object.keys(CALLEES).length);
-    expect(tally.calleeExplained).toBeGreaterThanOrEqual(57);   // 57 of the 58 at FOLLOW-10b (55 at FOLLOW-8 + S-2 and S-3); the other 1 is STOPPED (S-4)
+    expect(tally.calleeExplained).toBeGreaterThanOrEqual(58);   // all 58 at FOLLOW-11 (57 at FOLLOW-10b + S-4's claim, findDueForLapse, granted by 0269)
     expect(tally.unfollowed).toBe(1);                           // the outbox dispatcher's registered handlers (HOTFIX-2's gate)
     expect(tally.calleeRefused).toBe(0);
-    expect(tally.calleeStopped).toBe(1);                        // FOLLOW-7 S-4 only (callees.js); S-1 resolved in code by FOLLOW-8, S-2 and S-3 by FOLLOW-10b (0267)
+    expect(tally.calleeStopped).toBe(0);                        // none: S-1 resolved in code by FOLLOW-8, S-2 and S-3 by FOLLOW-10b (0267), S-4 by FOLLOW-11 (0269)
   });
 });

@@ -45,9 +45,9 @@ run('PC-56 FOLLOW-4 T-1 · tenant reads moved off the raw pool (integration, kv_
     usageRepo = new PlanUsageRepository(replica);
     const flags = { isEnabled: async () => false } as never;   // plan_limit_enforcement stays OFF (Law 10); nothing is switched on
     usage = new PlanUsageService(new PgUnitOfWork(pools, shards), usageRepo, flags);
-    cycles = new SettlementCycleRepository(pools, replica);
+    cycles = new SettlementCycleRepository(replica);   // FOLLOW-11 R-3: no raw pool left in this repository
     // ensureLive touches only the UoW and the repository; the rest are never called on that path.
-    cycleSvc = new SettlementCycleService(new PgUnitOfWork(pools, shards), { inc: () => undefined } as never, {} as never, cycles, {} as never);
+    cycleSvc = new SettlementCycleService(new PgUnitOfWork(pools, shards), { inc: () => undefined } as never, {} as never, cycles, {} as never, {} as never);
 
     // The premise: the api's pool logs in as kv_app, which does NOT bypass RLS — otherwise none of this would prove anything.
     const who = (await pools.replica(0).query(`SELECT current_user AS u, (SELECT rolbypassrls FROM pg_roles WHERE rolname = current_user) AS b`)).rows[0];

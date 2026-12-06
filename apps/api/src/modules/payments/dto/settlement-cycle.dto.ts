@@ -13,3 +13,10 @@ export const DecideCycleCloseSchema = z.object({
   { path: ['note'], message: `a rejected close needs a reason of at least ${NOTE_FLOOR} characters` },
 );
 export type DecideCycleCloseDto = z.infer<typeof DecideCycleCloseSchema>;
+
+/** PC-56 FOLLOW-11 R-3 · returning a `closing` cycle to approval: the reason is required at the same floor (the audit row's sentence).
+ *  The service refuses a short one by name as well (SETTLEMENT_CYCLE_NOTE_TOO_SHORT), so a caller that skips this schema learns why. */
+export const ReturnCycleToApprovalSchema = z.object({
+  reason: z.string().trim().min(NOTE_FLOOR).max(2000),
+}).strict();
+export type ReturnCycleToApprovalDto = z.infer<typeof ReturnCycleToApprovalSchema>;

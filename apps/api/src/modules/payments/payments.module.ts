@@ -9,6 +9,7 @@ import { OUTBOX_HANDLER_REGISTRY } from '../../core/outbox/event-envelope';
 import { OutboxHandlerRegistry } from '../../core/outbox/outbox.dispatcher';
 import { SCHEDULED_JOB_REGISTRY, ScheduledJobRegistry } from '../../core/jobs/scheduled-job.registry';
 import { SettlementStatementsCadenceJob } from './jobs/settlement-statements.cadence-job';
+import { FlagsService } from '../../core/feature-flags/flags.service';
 import { PayoutExecutionCadenceJob } from './jobs/payout-execution.cadence-job';
 import { PaymentsController } from './controllers/v1/payments.controller';
 import { PaymentWebhooksController } from './controllers/v1/payment-webhooks.controller';
@@ -176,9 +177,10 @@ import { AutopayController } from './controllers/v1/autopay.controller';
       // KV-BL-P0-9-follow-on: the nightly settlement-statements cadence job (core/jobs/jobs.runner.ts
       // hosts it; this factory just supplies the configured interval — see AppConfig.jobs.settlementStatements).
       provide: SettlementStatementsCadenceJob,
-      useFactory: (config: AppConfig, lines: SettlementLineRepository, statements: SettlementStatementService) =>
-        new SettlementStatementsCadenceJob(config.jobs.settlementStatements.intervalMs, lines, statements),
-      inject: [AppConfig, SettlementLineRepository, SettlementStatementService],
+      // PC-56 FOLLOW-11 R-3: FlagsService so the run skips a tenant whose `settlement_cycles` is ON (one owner per line).
+      useFactory: (config: AppConfig, lines: SettlementLineRepository, statements: SettlementStatementService, flags: FlagsService) =>
+        new SettlementStatementsCadenceJob(config.jobs.settlementStatements.intervalMs, lines, statements, flags),
+      inject: [AppConfig, SettlementLineRepository, SettlementStatementService, FlagsService],
     },
     {
       // S5 REVIEW P0: the (previously-registered-nowhere) payout-disbursement cadence job — every 5 min

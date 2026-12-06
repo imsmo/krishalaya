@@ -1,6 +1,6 @@
 // modules/memberships/repositories/user-membership.repository.ts
 // All SQL for user_memberships. tenant_id in EVERY query (Law 1) + RLS. No version column → mutations
-// lock the row FOR UPDATE. Reads on the replica; the expiry job uses SKIP LOCKED.
+// lock the row FOR UPDATE. Reads on the replica; the lapse clock's claim (kv_relay) is exact and takes no lock (FOLLOW-11 R-1).
 import { Inject, Injectable } from '@nestjs/common';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
 import { TxContext } from '../../../core/database/unit-of-work';
@@ -57,11 +57,17 @@ export class UserMembershipRepository {
     const r = await this.replica.forTenant(tenantId).query(`SELECT ${COLS} FROM user_memberships WHERE ${where} ORDER BY created_at DESC, id DESC LIMIT ${lp}`, params);
     return r.rows.map(toDomain);
   }
-  /** Worker finder (cross-tenant; kv_relay). Bounded + SKIP LOCKED; live memberships past their period end. */
-  async findDueToExpire(tx: TxContext, now: Date, limit: number): Promise<UserMembership[]> {
+  /** PC-56 FOLLOW-11 R-1 · the lapse clock's claim (cross-tenant; kv_relay, which holds SELECT on exactly these five columns — 0269).
+   *  EXACT, so a tick visits only rows with a move to make: an `active` row past its period end, or a `past_due` row past its grace
+   *  (current_period_end < today − grace ⇔ today > period end + grace, user-membership.state.ts `lapseStepFor`). Bounded. NO row lock:
+   *  the claim's COMMIT would release it before any transition, and it would need an UPDATE privilege kv_relay is not given — each
+   *  transition re-reads its row FOR UPDATE as kv_app (getForUpdate). Replaces FOLLOW-7 S-4's refused `findDueToExpire`. */
+  async findDueForLapse(tx: TxContext, todayIso: string, graceDays: number, limit: number): Promise<Array<{ id: string; tenantId: string }>> {
     const r = await tx.query(
-      `SELECT ${COLS} FROM user_memberships WHERE status IN ('active','past_due') AND current_period_end IS NOT NULL AND current_period_end < $1::date
-        ORDER BY current_period_end LIMIT $2 FOR UPDATE SKIP LOCKED`, [now, limit]);
-    return r.rows.map(toDomain);
+      `SELECT id, tenant_id FROM user_memberships
+        WHERE deleted_at IS NULL AND current_period_end IS NOT NULL
+          AND ((status = 'active' AND current_period_end < $1::date) OR (status = 'past_due' AND current_period_end < $1::date - $2::int))
+        ORDER BY current_period_end, id LIMIT $3`, [todayIso, graceDays, limit]);
+    return r.rows.map((x: any) => ({ id: x.id, tenantId: x.tenant_id }));
   }
 }

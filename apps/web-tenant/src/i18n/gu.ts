@@ -2908,6 +2908,7 @@ export const gu: Messages = {
   'stl.err.checkerIsRequester': 'Tame aa vinanti kari hati. Manjuri biji vyakti e aapvi padse.',
   'stl.err.noteShort': 'Nakarva mate kam ma kam 20 akshar nu karan joie.',
   'stl.err.notClosing': 'Statement tyare j bane jyare band karvu manjur thai gayu hoy.',
+  'stl.err.cyclesOff': 'Tamari sanstha mate settlement cycle bandh chhe — statement dar raate bane chhe. Kai badlayu nathi.',
   'stl.err.notFound': 'Te cycle malyu nahi.',
   'stl.err.illegalTransition': 'Aa sthiti thi aa badlav shakya nathi.',
   'stl.err.monthOpen': 'Te mahino have puro thayo nathi.',
@@ -6101,6 +6102,7 @@ export const gu: Messages = {
   'notif.module.exports': 'નિકાસ ફાઇલો',
   'notif.module.impersonation': 'સહાય પ્રવેશ',
   'notif.module.member': 'સભ્યો',
+  'notif.module.membership': 'સભ્યપદ',   // PC-56 FOLLOW-11 R-1: membership.past_due / membership.lapsed
   'notif.module.moderation': 'મોડરેશન',
   'notif.module.offer': 'ઑફર',
   'notif.module.ops': 'સંચાલન',

@@ -14,7 +14,10 @@ export type CycleStatus = (typeof CYCLE_STATUSES)[number];
 const TRANSITIONS: Readonly<Record<CycleStatus, readonly CycleStatus[]>> = Object.freeze({
   open: ['pending_close'],
   pending_close: ['closing', 'rejected'],
-  closing: ['closed'],
+  // PC-56 FOLLOW-11 R-3: NO DEAD END. A cycle whose generation cannot finish (a seller's statement refused, or nobody left to statement
+  // while the count falls short) may be RETURNED to pending_close by a holder of settlement.close, with a reason (audited), so a second
+  // person re-approves it and re-freezes the expected count. It never returns to open: the statements already issued stay issued.
+  closing: ['closed', 'pending_close'],
   closed: [],
   rejected: ['open'],          // a rejected close returns the cycle to open; the period is still live
 });
@@ -100,7 +103,8 @@ export type CloseRefusal =
   | 'SETTLEMENT_CYCLE_NOTHING_TO_SETTLE'
   | 'SETTLEMENT_CYCLE_NOT_PENDING'
   | 'SETTLEMENT_CYCLE_CHECKER_IS_REQUESTER'
-  | 'SETTLEMENT_CYCLE_NOTE_TOO_SHORT';
+  | 'SETTLEMENT_CYCLE_NOTE_TOO_SHORT'
+  | 'SETTLEMENT_CYCLE_NOT_CLOSING';
 
 /** Requesting a close. The period must have ENDED and there must be something to settle — a cycle closed
  *  over zero sellers produces zero statements and a status that says a cycle was settled when nothing was. */
@@ -126,6 +130,23 @@ export function approveRefusal(c: CycleForDecision, actorUserId: string): CloseR
 export function rejectRefusal(c: CycleForDecision, note: string): CloseRefusal | null {
   if (c.status !== 'pending_close') return 'SETTLEMENT_CYCLE_NOT_PENDING';
   if ((note ?? '').trim().length < NOTE_FLOOR) return 'SETTLEMENT_CYCLE_NOTE_TOO_SHORT';
+  return null;
+}
+
+/** PC-56 FOLLOW-11 R-3 · returning a `closing` cycle to `pending_close` to retry the approval. Only a cycle that is generating, and
+ *  only with a reason at the programme's note floor — the reason is the audit row a later reader needs. The SAME person may do it (it is
+ *  a retry, not a decision); the re-approval then needs a different person than whoever returned it (approveRefusal). */
+export function returnRefusal(c: CycleForDecision, reason: string): CloseRefusal | null {
+  if (c.status !== 'closing') return 'SETTLEMENT_CYCLE_NOT_CLOSING';
+  if ((reason ?? '').trim().length < NOTE_FLOOR) return 'SETTLEMENT_CYCLE_NOTE_TOO_SHORT';
+  return null;
+}
+
+/** PC-56 FOLLOW-11 R-3 · what a generation pass records when it did not finish the cycle (null = a clean pass, which clears the
+ *  record). A refusal CODE and counts only — never a seller's id or data. */
+export function generationErrorOf(pass: { sellersVisited: number; failed: number; firstFailureCode: string | null; completable: boolean }): string | null {
+  if (pass.failed > 0) return `${pass.failed} of ${pass.sellersVisited} seller statement(s) failed (first: ${pass.firstFailureCode ?? 'UNEXPECTED'})`.slice(0, 300);
+  if (pass.sellersVisited === 0 && !pass.completable) return 'SETTLEMENT_CYCLE_STALLED: no seller is left to statement but the expected count is not reached — return the cycle to approval to re-freeze it';
   return null;
 }
 

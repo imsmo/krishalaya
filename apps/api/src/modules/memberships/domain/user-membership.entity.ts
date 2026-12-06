@@ -2,7 +2,7 @@
 // UserMembership aggregate — a user's subscription to a tier. Pure domain: status transitions ONLY via
 // the state machine (Law 5). The fee MOVES only via the wallet boundary (the service posts it); this
 // entity records the period + status. No version column → the service locks the row FOR UPDATE.
-import { MembershipStatus, assertTransition, isLive } from './user-membership.state';
+import { MembershipStatus, assertTransition, isLive, lapseStepFor, addDaysIso, MEMBERSHIP_GRACE_DAYS } from './user-membership.state';
 import { MembershipEventType, DomainEvent, BillingCycle } from './memberships.events';
 import { MembershipNotLiveError } from './memberships.errors';
 
@@ -77,5 +77,24 @@ export class UserMembership {
     this.props.status = 'expired';
     this.events.push({ type: MembershipEventType.Expired, payload: { membershipId: this.props.id, userId: this.props.userId } });
     return true;
+  }
+
+  /** PC-56 FOLLOW-11 R-1: the lapse clock's ONE move for today (lapseStepFor), through the state machine (Law 5), with its notice event.
+   *  `periodEndIso` is the stored `current_period_end` as a calendar date (the service reads it through pgDate). Returns the new status,
+   *  or null when there is nothing to do — so a second tick on the same day changes nothing. */
+  lapse(todayIso: string, periodEndIso: string | null, graceDays: number = MEMBERSHIP_GRACE_DAYS): MembershipStatus | null {
+    const to = lapseStepFor(this.props.status, periodEndIso, todayIso, graceDays);
+    if (!to) return null;
+    assertTransition(this.props.status, to);
+    this.props.status = to;
+    if (to === 'past_due') {
+      const graceEnds = addDaysIso(periodEndIso as string, graceDays);
+      this.events.push({ type: MembershipEventType.PastDue, payload: { membershipId: this.props.id, userId: this.props.userId, tierId: this.props.tierId,
+        periodEnd: periodEndIso, graceEndsOn: graceEnds.split('-').reverse().join('/'), graceDays } });
+    } else {
+      this.events.push({ type: MembershipEventType.Expired, payload: { membershipId: this.props.id, userId: this.props.userId, tierId: this.props.tierId,
+        periodEnd: periodEndIso, reason: 'grace_ended' } });
+    }
+    return to;
   }
 }

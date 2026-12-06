@@ -2851,6 +2851,7 @@ export const ar: Messages = {
   'stl.err.checkerIsRequester': 'أنت طلبت هذا الإغلاق. يجب أن يوافق عليه شخص آخر.',
   'stl.err.noteShort': 'الإغلاق المرفوض يحتاج إلى سبب من 20 حرفًا على الأقل.',
   'stl.err.notClosing': 'لا تُنشأ الكشوف إلا بعد الموافقة على الإغلاق.',
+  'stl.err.cyclesOff': 'دورات التسوية متوقفة لمؤسستك — تُصدر الكشوف ليلًا بدلًا من ذلك. لم يتغير شيء.',
   'stl.err.notFound': 'تعذّر العثور على تلك الدورة.',
   'stl.err.illegalTransition': 'هذه ليست خطوة يمكن لهذه الدورة القيام بها من حالتها الحالية.',
   'stl.err.monthOpen': 'ذلك الشهر لم ينتهِ بعد.',
@@ -5986,6 +5987,7 @@ export const ar: Messages = {
   'notif.module.exports': 'التصديرات',
   'notif.module.impersonation': 'وصول الدعم',
   'notif.module.member': 'الأعضاء',
+  'notif.module.membership': 'العضويات',   // PC-56 FOLLOW-11 R-1: membership.past_due / membership.lapsed
   'notif.module.moderation': 'الإشراف',
   'notif.module.offer': 'عروض الأسعار',
   'notif.module.ops': 'العمليات',

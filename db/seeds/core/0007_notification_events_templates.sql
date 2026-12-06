@@ -1096,6 +1096,35 @@ INSERT INTO notification_templates (event_code, channel, language_code, tenant_i
  ('dsr.erasure_blocked','inapp','gu',NULL,'ખાતું કાઢવાનું બાકી છે','અમે હજી તમારું ખાતું કાઢી શક્યા નથી: કંઈક હજી ખુલ્લું છે, જેમ કે ઓર્ડર, વૉલેટમાં પૈસા, વિવાદ, લોન અથવા ચુકવણી. તે પતી જાય એટલે ખાતું આપમેળે નીકળી જશે — અમે દર કલાકે તપાસીએ છીએ.',NULL,true)
 ON CONFLICT DO NOTHING;
 
+-- PC-56 FOLLOW-11 R-1 (FOLLOW-7 S-4) · **A MEMBER IS TOLD WHEN THEIR PAID PERIOD ENDS, AND AGAIN IF IT LAPSES — ONCE EACH.** Migration 0269
+-- catalogues both events (also inserted here, ON CONFLICT DO NOTHING, so a seed-only database has them). The lapse clock emits them only
+-- while `membership_auto_lapse` is ON (0269, OFF). Push + in-app × en/hi/gu; NO SMS (no DLT registration). NO AMOUNT and no tier price:
+-- the member reads the tier and renews in the app. Variable: `graceEndsOn` (DD/MM/YYYY, the last day of the grace — digits, readable in
+-- every script). Above the version backfill below (the TENANT-6d-1 NOTE).
+INSERT INTO notification_events (code, default_name, priority, default_channels, user_can_opt_out, batchable) VALUES
+ ('membership.past_due', 'Your membership period has ended — renew within the grace period', 'important', '["push","inapp"]', true, false),
+ ('membership.lapsed',   'Your membership has lapsed', 'important', '["push","inapp"]', true, false)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO notification_templates (event_code, channel, language_code, tenant_id, subject, body, provider_template_ref, is_active) VALUES
+ ('membership.past_due','push','en',NULL,'Your membership period has ended','Your membership period has ended. Your benefits continue until {{graceEndsOn}} — renew before then to keep them.',NULL,true),
+ ('membership.past_due','push','hi',NULL,'आपकी सदस्यता की अवधि समाप्त हो गई है','आपकी सदस्यता की अवधि समाप्त हो गई है। आपके लाभ {{graceEndsOn}} तक जारी रहेंगे — उन्हें बनाए रखने के लिए उससे पहले नवीनीकरण करें।',NULL,true),
+ ('membership.past_due','push','gu',NULL,'તમારી સભ્યપદની મુદત પૂરી થઈ છે','તમારી સભ્યપદની મુદત પૂરી થઈ છે. તમારા લાભ {{graceEndsOn}} સુધી ચાલુ રહેશે — તે જાળવી રાખવા માટે તે પહેલાં નવીકરણ કરો.',NULL,true),
+ ('membership.past_due','inapp','en',NULL,'Your membership period has ended','Your membership period has ended. Your benefits continue until {{graceEndsOn}} — renew before then to keep them.',NULL,true),
+ ('membership.past_due','inapp','hi',NULL,'आपकी सदस्यता की अवधि समाप्त हो गई है','आपकी सदस्यता की अवधि समाप्त हो गई है। आपके लाभ {{graceEndsOn}} तक जारी रहेंगे — उन्हें बनाए रखने के लिए उससे पहले नवीनीकरण करें।',NULL,true),
+ ('membership.past_due','inapp','gu',NULL,'તમારી સભ્યપદની મુદત પૂરી થઈ છે','તમારી સભ્યપદની મુદત પૂરી થઈ છે. તમારા લાભ {{graceEndsOn}} સુધી ચાલુ રહેશે — તે જાળવી રાખવા માટે તે પહેલાં નવીકરણ કરો.',NULL,true),
+ ('membership.lapsed','push','en',NULL,'Your membership has lapsed','Your membership has lapsed and its benefits have stopped. You can subscribe again at any time in the app.',NULL,true),
+ ('membership.lapsed','push','hi',NULL,'आपकी सदस्यता समाप्त हो गई है','आपकी सदस्यता समाप्त हो गई है और इसके लाभ बंद हो गए हैं। आप ऐप में कभी भी फिर से सदस्यता ले सकते हैं।',NULL,true),
+ ('membership.lapsed','push','gu',NULL,'તમારું સભ્યપદ સમાપ્ત થયું છે','તમારું સભ્યપદ સમાપ્ત થયું છે અને તેના લાભ બંધ થયા છે. તમે ઍપમાં ગમે ત્યારે ફરી સભ્ય બની શકો છો.',NULL,true),
+ ('membership.lapsed','inapp','en',NULL,'Your membership has lapsed','Your membership has lapsed and its benefits have stopped. You can subscribe again at any time in the app.',NULL,true),
+ ('membership.lapsed','inapp','hi',NULL,'आपकी सदस्यता समाप्त हो गई है','आपकी सदस्यता समाप्त हो गई है और इसके लाभ बंद हो गए हैं। आप ऐप में कभी भी फिर से सदस्यता ले सकते हैं।',NULL,true),
+ ('membership.lapsed','inapp','gu',NULL,'તમારું સભ્યપદ સમાપ્ત થયું છે','તમારું સભ્યપદ સમાપ્ત થયું છે અને તેના લાભ બંધ થયા છે. તમે ઍપમાં ગમે ત્યારે ફરી સભ્ય બની શકો છો.',NULL,true)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO notification_event_variables (event_code, name, source_ref, sample_value, is_required) VALUES
+ ('membership.past_due','graceEndsOn','user_memberships.current_period_end + MEMBERSHIP_GRACE_DAYS, as DD/MM/YYYY (a whole day, never a timezone shift)','12/12/2026',true)
+ON CONFLICT (event_code, name) DO NOTHING;
+
 -- NOTE (TENANT-6d-1): the block above sits BEFORE this backfill on purpose. The first draft appended it to the END
 -- of the file and the three new SMS rows shipped with `serving_version_id = NULL` - which is EXACTLY the defect
 -- TENANT-6c-2 closed (0122's send-time gate INNER JOINs the serving version, so an unversioned template resolves to

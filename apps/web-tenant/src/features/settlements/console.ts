@@ -159,6 +159,8 @@ export const REFUSALS: Record<string, string> = {
   SETTLEMENT_CYCLE_CHECKER_IS_REQUESTER: 'checkerIsRequester',
   SETTLEMENT_CYCLE_NOTE_TOO_SHORT: 'noteShort',
   SETTLEMENT_CYCLE_NOT_CLOSING: 'notClosing',
+  // PC-56 FOLLOW-11 R-3: the tenant's cycles are switched off (`settlement_cycles`, OFF) — close and generate refuse by name
+  SETTLEMENT_CYCLES_OFF: 'cyclesOff',
   SETTLEMENT_CYCLE_NOT_FOUND: 'notFound',
   SETTLEMENT_CYCLE_ILLEGAL_TRANSITION: 'illegalTransition',
   ORG_STATEMENT_PERIOD_OPEN: 'monthOpen',

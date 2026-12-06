@@ -1,7 +1,7 @@
 // modules/memberships/__tests__/tenant-isolation.spec.ts · tenant-scoping SQL contract (CI gate).
 // Every tier/membership read+write binds tenant_id (Law 1). Platform-standard (NULL) tiers are visible
 // but NOT mutable via the tenant API (Law 11). No version columns → mutations lock FOR UPDATE; lists are
-// keyset (never OFFSET); the expiry finder is bounded + SKIP LOCKED.
+// keyset (never OFFSET); the lapse claim (FOLLOW-11 R-1) is bounded, exact, and takes no row lock.
 import { MembershipTierRepository } from '../repositories/membership-tier.repository';
 import { UserMembershipRepository } from '../repositories/user-membership.repository';
 import { MembershipTier, parseBenefits } from '../domain/membership-tier.entity';
@@ -60,11 +60,19 @@ describe('memberships tenant isolation (SQL contract)', () => {
     const [sql, params] = tx.query.mock.calls[0];
     expect(sql).toMatch(/INSERT INTO user_memberships/); expect(sql).not.toMatch(/version/); expect(params).toContain('tenantA');
   });
-  it('membership.findDueToExpire is bounded + SKIP LOCKED over live statuses', async () => {
+  // PC-56 FOLLOW-11 R-1: the claim is now `findDueForLapse` (kv_relay holds SELECT on its five columns only, 0269). It took FOR UPDATE SKIP
+  // LOCKED before: that lock needs an UPDATE privilege and was released at the claim's own COMMIT, before any transition — so it guarded
+  // nothing. Pinned EXACTLY instead: the two moves' predicates, bounded, the grace as a parameter, and NO row lock of any strength.
+  it('membership.findDueForLapse is exact (active past its end, past_due past its grace), bounded, and takes no row lock', async () => {
     const tx = { query: jest.fn().mockResolvedValue({ rows: [], rowCount: 0 }) };
-    await new UserMembershipRepository(fakeReplica().provider).findDueToExpire(tx as any, new Date(), 100);
-    const [sql] = tx.query.mock.calls[0];
-    expect(sql).toMatch(/status IN \('active','past_due'\) AND current_period_end IS NOT NULL AND current_period_end < \$1::date/);
-    expect(sql).toMatch(/FOR UPDATE SKIP LOCKED/);
+    await new UserMembershipRepository(fakeReplica().provider).findDueForLapse(tx as any, '2026-12-06', 7, 100);
+    const [sql, params] = tx.query.mock.calls[0];
+    const flat = String(sql).replace(/\s+/g, ' ');
+    expect(flat).toContain("SELECT id, tenant_id FROM user_memberships");
+    expect(flat).toContain("deleted_at IS NULL AND current_period_end IS NOT NULL");
+    expect(flat).toContain("((status = 'active' AND current_period_end < $1::date) OR (status = 'past_due' AND current_period_end < $1::date - $2::int))");
+    expect(flat).toMatch(/LIMIT \$3$/);
+    expect(params).toEqual(['2026-12-06', 7, 100]);
+    expect(flat).not.toMatch(/FOR (UPDATE|SHARE|NO KEY UPDATE|KEY SHARE)/);
   });
 });

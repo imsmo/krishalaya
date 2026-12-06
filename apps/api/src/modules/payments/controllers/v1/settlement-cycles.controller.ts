@@ -12,7 +12,7 @@ import { RequestContext } from '../../../../core/tenancy-context/request-context
 import { SettlementCycleService } from '../../services/settlement-cycle.service';
 import { OrgStatementService } from '../../services/org-statement.service';
 import { SettlementConsoleReadModel } from '../../read-models/settlement-console.read-model';
-import { DecideCycleCloseSchema, DecideCycleCloseDto } from '../../dto/settlement-cycle.dto';
+import { DecideCycleCloseSchema, DecideCycleCloseDto, ReturnCycleToApprovalSchema, ReturnCycleToApprovalDto } from '../../dto/settlement-cycle.dto';
 import { ApiScopes } from '../../../../core/auth/api-key.port';
 
 const PERM = 'settlement.close';
@@ -57,6 +57,13 @@ export class SettlementCyclesController {
   @Post(':id/generate') @RequirePermissions(PERM)
   generate(@CurrentContext() ctx: RequestContext, @Param('id') id: string, @Req() req: Request) {
     return this.cycles.generatePass(ctx.tenantId, ctx.userId, id, ipOf(req)).then((data) => ({ data }));
+  }
+
+  /** PC-56 FOLLOW-11 R-3 · no dead end: a `closing` cycle whose generation cannot finish goes back to `pending_close` with a reason
+   *  (audited), so a different holder of the key re-approves it. Answers SETTLEMENT_CYCLES_OFF while the tenant's cycles are off. */
+  @Post(':id/return-to-approval') @RequirePermissions(PERM)
+  returnToApproval(@CurrentContext() ctx: RequestContext, @Param('id') id: string, @ZodBody(ReturnCycleToApprovalSchema) dto: ReturnCycleToApprovalDto, @Req() req: Request) {
+    return this.cycles.returnToApproval(ctx.tenantId, ctx.userId, id, dto, ipOf(req)).then((data) => ({ data }));
   }
 
   /** W148's list: every statement this tenant has issued, keyset, each row saying whether its period is a

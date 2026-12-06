@@ -13,7 +13,16 @@
 //     parent could delete a young row in one partition whose ctid equals an old row's in another. The batch now matches
 //     `(tableoid, ctid)`.
 //   • ONE BAD RULE NO LONGER STOPS THE REST: each policy runs in isolation (a failure is counted and logged; the sweep goes on).
+//
+// PC-56 FOLLOW-11 R-2 (FOLLOW-6 N-3) · `notifications` IS NOT SWEPT HERE ANY MORE. Its 6-month rule tried a row DELETE as kv_relay, which
+// holds no DELETE on it (refused, 42501 — the N-5 gate's one known refusal). The founder's rule, decided by the lead: notifications are
+// retired by DROPPING WHOLE MONTHLY PARTITIONS in the owner-run db/scripts/archive-partitions.js, dark behind `notification_retention`
+// (0269, OFF), never the current or previous month. So the table is skipped by name (`kv_retention_skipped{reason="partition_drop"}`)
+// and kv_relay is granted nothing. Every other delete rule is unchanged.
 import { Job, JobCtx } from './index';
+
+/** Tables whose retention is the whole-partition drop (archive-partitions.js), never a row DELETE from this job. */
+export const PARTITION_DROP_RETENTION = Object.freeze(['notifications']);
 
 export interface RetentionPolicyRow { table_name: string; active_months: number; active_days: number | null; action: string }
 
@@ -34,6 +43,7 @@ export const retentionEnforcerJob: Job = {
     for (const p of policies.rows) {
       const window = retentionWindow(p);
       if (!window) { metrics.inc('kv_retention_skipped', { table: p.table_name, reason: 'erasure_scoped' }); continue; }
+      if (PARTITION_DROP_RETENTION.includes(p.table_name)) { metrics.inc('kv_retention_skipped', { table: p.table_name, reason: 'partition_drop' }); continue; }
       // validate the identifier against the catalog + require a created_at column (defence in depth)
       const chk = await client.query<{ ok: boolean }>(
         `SELECT EXISTS (

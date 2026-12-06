@@ -845,6 +845,8 @@ run('PC-56 HOTFIX-2 · every registered outbox handler runs as kv_relay through 
   it('the UoW route widened nothing: kv_relay still holds no privilege on the tables its handlers now reach through kv_app; 0195 is SELECT-only', async () => {
     const priv = async (t: string, p: string) => (await admin.query(`SELECT has_table_privilege('kv_relay', $1, $2) AS v`, [t, p])).rows[0].v as boolean;
     // PC-56 TENANT-SW-a: the new money / review tables are reached through kv_app only — the relay holds nothing on them either
+    // (PC-56 FOLLOW-11 R-1: 0269 grants kv_relay SELECT on FIVE COLUMNS of user_memberships, for the lapse clock's claim — a column grant,
+    // so has_table_privilege(…, 'SELECT') stays false here; the exact columns are pinned by follow6-kv-relay-grants' FOLLOW-11 case)
     for (const t of ['shipments', 'trade_invoices', 'commission_rules', 'tax_rules', 'payments', 'user_memberships', 'listing_offers', 'loans',
       'settlement_holds', 'settlement_deferrals', 'pod_reviews', 'cod_collections', 'cod_shortfalls', 'cod_cash_days', 'commission_rule_proposals', 'delivery_zone_proposals',
       // PC-56 TENANT-SW-b (0198): the ambassador run, the wage run, advances and the eligibility sweep — kv_app only

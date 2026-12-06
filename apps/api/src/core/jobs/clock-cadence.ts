@@ -36,6 +36,10 @@
 //   equipment-booking-confirm-timeout  every 15 min  PC-56 FOLLOW-10b P-3 (FOLLOW-7 S-3, OPS4-B15): a hire still `requested` | `quoted`
 //                                           past its `scheduled_at` is cancelled (`confirm_timeout`, through equipment-booking.state.ts) —
 //                                           behind `equipment_booking_timeout` (0267, OFF) — no money moves (no escrow before `confirmed`)
+//   membership-lapse          every 60 min  PC-56 FOLLOW-11 R-1 (FOLLOW-7 S-4): a membership past its `current_period_end` moves
+//                                           active → past_due (the day after) and past_due → expired after the 7-day grace, through
+//                                           user-membership.state.ts, one notice each — behind `membership_auto_lapse` (0269, OFF: no
+//                                           query while OFF) — no money moves (no auto-charge); a move is late by at most an hour
 export const CLOCK_CADENCE_MS = Object.freeze({
   'seller-confirm-timeout': 5 * 60_000,
   'quality-window-complete': 15 * 60_000,
@@ -48,6 +52,7 @@ export const CLOCK_CADENCE_MS = Object.freeze({
   'certificate-expiry': 24 * 60 * 60_000,
   'batch-expiry-alerts': 24 * 60 * 60_000,
   'equipment-booking-confirm-timeout': 15 * 60_000,
+  'membership-lapse': 60 * 60_000,
 } as const);
 
 export type ClockName = keyof typeof CLOCK_CADENCE_MS;

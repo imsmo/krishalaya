@@ -4,7 +4,7 @@
 //      wallet is DEBITED (userMain → platform fees, zero-sum) and the membership goes active;
 //   2. one LIVE membership per user (a second subscribe is rejected); a free tier moves no money;
 //      cancel ends it (then re-subscribe is allowed);
-//   3. the expiry worker lapses a membership past its period end;
+//   3. the lapse step (FOLLOW-11 R-1) moves a membership past its period end to past_due, then expired after the grace;
 //   4. ROW-LEVEL SECURITY: tenant B cannot see tenant A's membership.
 // Schema/seeds come from the REAL db/migrations + db/seeds (test/integration-global-setup.js).
 import { randomUUID } from 'node:crypto';
@@ -110,10 +110,14 @@ run('memberships slice (integration, real Postgres + RLS + wallet)', () => {
     expect(again.status).toBe('active');
   });
 
-  it('the expiry worker lapses a membership past its period end', async () => {
+  // PC-56 FOLLOW-11 R-1: the lapse is the founder's rule now — past_due the day after the period ends, expired after the 7-day grace
+  // (service.lapse, through the state machine). This case used to call the unconditional `expire`; it now proves both moves.
+  it('the lapse clock\'s act: past_due the day after the period ends, expired after the grace', async () => {
     const m = await memberships.subscribe(tenantA, expUser, `idem-${randomUUID()}`, { tierId: freeTierId, billingCycle: 'monthly' } as any);
-    await admin.query(`UPDATE user_memberships SET current_period_end = (now() - interval '1 day')::date WHERE id=$1`, [m.id]);
-    await memberships.expire(tenantA, m.id);
+    await admin.query(`UPDATE user_memberships SET current_period_end = DATE '2026-11-01' WHERE id=$1`, [m.id]);
+    expect(await memberships.lapse(tenantA, m.id, '2026-11-02')).toBe('past_due');
+    expect((await admin.query(`SELECT status FROM user_memberships WHERE id=$1`, [m.id])).rows[0].status).toBe('past_due');
+    expect(await memberships.lapse(tenantA, m.id, '2026-11-09')).toBe('expired');
     expect((await admin.query(`SELECT status FROM user_memberships WHERE id=$1`, [m.id])).rows[0].status).toBe('expired');
   });
 

@@ -15,7 +15,9 @@
 //   calls: [ '<node key>' (the executor passed on), or { call, why } (passed somewhere the source cannot name: the reason why) ],
 // }
 // PC-56 FOLLOW-10b: S-2 (findExpiringSoon) and S-3 (findDueToTimeout) are no longer STOPPED — 0267 grants kv_relay SELECT on exactly the
-// columns each reads, and each claim dropped its FOR UPDATE (released at the claim's own COMMIT, it guarded nothing). S-4 stays STOPPED.
+// columns each reads, and each claim dropped its FOR UPDATE (released at the claim's own COMMIT, it guarded nothing).
+// PC-56 FOLLOW-11 R-1: S-4 is no longer STOPPED — the lapse clock claims through findDueForLapse, 0269 grants kv_relay SELECT on exactly its
+// five columns (no lock, no UPDATE: each move is kv_app's), and the clock reads `membership_auto_lapse` (OFF) before anything else.
 // MONEY CALLEES (payouts, payout batches, settlement lines, subscriptions, saas invoices) are only READ here, never edited: their
 // statements are EXPLAINed (no row is touched: PREPARE/EXPLAIN inside a READ ONLY transaction that is rolled back).
 'use strict';
@@ -490,12 +492,12 @@ module.exports = {
     statements: [
     ],
     calls: [
-      "apps/api/src/modules/memberships/repositories/user-membership.repository.ts#UserMembershipRepository.findDueToExpire(tx)",
+      "apps/api/src/modules/memberships/repositories/user-membership.repository.ts#UserMembershipRepository.findDueForLapse(tx)",
     ],
   },
-  "apps/api/src/modules/memberships/repositories/user-membership.repository.ts#UserMembershipRepository.findDueToExpire(tx)": {
+  "apps/api/src/modules/memberships/repositories/user-membership.repository.ts#UserMembershipRepository.findDueForLapse(tx)": {
     statements: [
-      { src: "`SELECT ${COLS} FROM user_memberships WHERE status IN ('active','past_due') AND current_period_end IS NOT NULL AND current_period_end < $1::date ORDER BY current_period_end LIMIT $2 FOR UPDATE SKIP LOCKED`", stopped: "STOPPED for the founder (FOLLOW-7 S-4): SELECT on user_memberships, where kv_relay holds no privilege (0079 REVOKE ALL; 0195 deliberately keeps it so). MembershipRenewalsJob is not instantiated by any process (memberships.module.ts says apps/worker does; it does not), so paid memberships past current_period_end never lapse. The statement moves no money; the membership is a paid product." },
+      "`SELECT id, tenant_id FROM user_memberships WHERE deleted_at IS NULL AND current_period_end IS NOT NULL AND ((status = 'active' AND current_period_end < $1::date) OR (status = 'past_due' AND current_period_end < $1::date - $2::int)) ORDER BY current_period_end, id LIMIT $3`",
     ],
     calls: [],
   },

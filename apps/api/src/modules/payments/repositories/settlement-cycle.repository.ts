@@ -3,15 +3,14 @@
 // the query is written as though the policy did not exist. Writes run inside the caller's tenant-scoped
 // UnitOfWork; reads for the console go to the replica (CQRS, Law 12).
 //
-// PC-56 FOLLOW-4 T-1 · THE RAW-POOL READS, AND WHY TWO ARE LEFT. Replica reads here used `this.pools.replica(0)` with no
-// app.tenant_id; in production that pool is kv_app and settlement_cycles / settlement_lines / settlement_statements /
-// commission_rules are FORCE-RLS, so each returned 0 rows. The reads that only SHOW (live, recent, listStatements, statementCounts,
-// commissionChargedTo, orgMonthMovements) now go through `replica.forTenant(tenantId)`. Two are DELIBERATELY left on the raw pool —
-// getById and sellersInPeriod — because seeing the right rows there makes generatePass ISSUE SETTLEMENT STATEMENTS (link
-// settlement_lines, close cycles) where today it answers 404. That is money settling where it does not today, so it waits for the
-// founder's Law 9 decision (wave-reports/survey_follow4.md §1). Do not "finish" this without that decision.
+// PC-56 FOLLOW-4 T-1 · THE RAW-POOL READS. Replica reads here used `this.pools.replica(0)` with no app.tenant_id; in production that pool
+// is kv_app and settlement_cycles / settlement_lines / settlement_statements / commission_rules are FORCE-RLS, so each returned 0 rows.
+// FOLLOW-4 moved the six display reads to `replica.forTenant(tenantId)` and STOPPED on getById and sellersInPeriod (the two gates of
+// generatePass: seeing the right rows there issues settlement statements). PC-56 FOLLOW-11 R-3 (the founder's rule, decided by the lead as
+// product owner; MONEY-ADJACENT, Law 9): both now read through the tenancy context too, and generation is DARK behind `settlement_cycles`
+// (0144's row, OFF) — the service refuses generate and close with SETTLEMENT_CYCLES_OFF while it is OFF for the tenant, and the nightly job
+// skips a tenant while it is ON, so a line has one owner. Statements are documents only: nothing here writes a ledger row, wallet or payout.
 import { Inject, Injectable } from '@nestjs/common';
-import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
 import { TxContext } from '../../../core/database/unit-of-work';
 import { pgDate } from '../../../core/database/pg-date';
@@ -23,11 +22,13 @@ export interface CycleRow {
   decidedBy: string | null; decidedAt: Date | null; decisionNote: string | null;
   sellersExpected: number | null; statementsGenerated: number;
   grossMinor: string; netMinor: string; closedAt: Date | null; createdAt: Date;
+  /** FOLLOW-11 R-3 (0269): why the last pass did not finish the cycle, and when; null after a clean pass. */
+  lastGenerationError: string | null; lastGenerationErrorAt: Date | null;
 }
 
 const COLS = `id, tenant_id, period_start, period_end, status, requested_by, requested_at,
   decided_by, decided_at, decision_note, sellers_expected, statements_generated,
-  gross_minor, net_minor, closed_at, created_at`;
+  gross_minor, net_minor, closed_at, created_at, last_generation_error, last_generation_error_at`;
 
 // FOLLOW-4 T-1: dates through core/database/pg-date. `toISOString().slice(0, 10)` read a `date` ONE DAY EARLY on any box ahead of
 // UTC (node-pg parses a date at LOCAL midnight). It went unseen because the replica reads returned no rows; once they did, W147
@@ -43,14 +44,12 @@ const toRow = (r: any): CycleRow => ({
   statementsGenerated: Number(r.statements_generated ?? 0),
   grossMinor: String(r.gross_minor ?? '0'), netMinor: String(r.net_minor ?? '0'),
   closedAt: r.closed_at ?? null, createdAt: r.created_at,
+  lastGenerationError: r.last_generation_error ?? null, lastGenerationErrorAt: r.last_generation_error_at ?? null,
 });
 
 @Injectable()
 export class SettlementCycleRepository {
-  constructor(
-    private readonly pools: PgPoolProvider,
-    @Inject(READ_REPLICA) private readonly replica: ReadReplicaProvider,
-  ) {}
+  constructor(@Inject(READ_REPLICA) private readonly replica: ReadReplicaProvider) {}
 
   /** Get-or-open the tenant's live cycle for a period. `ON CONFLICT DO NOTHING` on 0144's unique index
    *  means two concurrent first-visits cannot create two cycles over one fortnight. */
@@ -72,9 +71,9 @@ export class SettlementCycleRepository {
     return r.rows[0] ? toRow(r.rows[0]) : null;
   }
 
-  /** FOLLOW-4 T-1 STOPPED: raw pool on purpose (0 rows as kv_app → generatePass 404s). See the header. */
+  /** FOLLOW-11 R-3: through the tenancy context (FOLLOW-4 T-1 had STOPPED it on the raw pool). See the header. */
   async getById(tenantId: string, id: string): Promise<CycleRow | null> {
-    const r = await this.pools.replica(0).query(`SELECT ${COLS} FROM settlement_cycles WHERE id=$2 AND tenant_id=$1 AND deleted_at IS NULL`, [tenantId, id]);
+    const r = await this.replica.forTenant(tenantId).query(`SELECT ${COLS} FROM settlement_cycles WHERE id=$2 AND tenant_id=$1 AND deleted_at IS NULL`, [tenantId, id]);
     return r.rows[0] ? toRow(r.rows[0]) : null;
   }
 
@@ -162,17 +161,47 @@ export class SettlementCycleRepository {
     return (r.rowCount ?? 0) > 0;
   }
 
+  /** PC-56 FOLLOW-11 R-3 · NO DEAD END: a `closing` cycle returns to `pending_close` so a second person re-approves it. The returner
+   *  becomes the requester (so they cannot approve their own retry — 0144's maker ≠ checker CHECK), the decision and the frozen
+   *  expected count are cleared (the re-approval freezes them again), and the statements already issued keep their cycle_id. */
+  async returnToApproval(tx: TxContext, tenantId: string, id: string, returnedBy: string): Promise<boolean> {
+    const r = await tx.query(
+      `UPDATE settlement_cycles
+          SET status='pending_close', requested_by=$3, requested_at=now(), decided_by=NULL, decided_at=NULL, decision_note=NULL,
+              sellers_expected=NULL, updated_at=now()
+        WHERE id=$2 AND tenant_id=$1 AND status='closing' AND deleted_at IS NULL`,
+      [tenantId, id, returnedBy]);
+    return (r.rowCount ?? 0) > 0;
+  }
+
+  /** PC-56 FOLLOW-11 R-3 · what the last generation pass left unfinished, with a time — or NULL for both after a clean pass (0269). */
+  async recordGenerationOutcome(tx: TxContext, tenantId: string, id: string, error: string | null): Promise<void> {
+    await tx.query(
+      `UPDATE settlement_cycles
+          SET last_generation_error=$3::text, last_generation_error_at=CASE WHEN $3::text IS NULL THEN NULL ELSE now() END, updated_at=now()
+        WHERE id=$2 AND tenant_id=$1`,
+      [tenantId, id, error]);
+  }
+
+  /** How many statements this cycle has already issued — a re-approval adds them to the sellers still open, so the expected count
+   *  covers the whole cycle rather than only its remainder (FOLLOW-11 R-3). */
+  async statementsInCycle(tx: TxContext, tenantId: string, id: string): Promise<number> {
+    const r = await tx.query<{ n: string }>(`SELECT count(*)::text n FROM settlement_statements WHERE tenant_id=$1 AND cycle_id=$2`, [tenantId, id]);
+    return Number(r.rows[0]?.n ?? 0);
+  }
+
   /* ---------------- W147's per-seller table, W148's list ---------------- */
 
   /** Sellers with UN-statemented lines inside the cycle's days: the rows W147 shows, and the count the
    *  close freezes as `sellers_expected`. gross − commission − tax is carried per seller so the console can
    *  CHECK the arithmetic rather than trusting it.
-   *  FOLLOW-4 T-1 STOPPED: raw pool on purpose — it is the second gate of generatePass. See the header. */
+   *  FOLLOW-11 R-3: through the tenancy context (FOLLOW-4 T-1 had STOPPED it on the raw pool — it is the second gate of
+   *  generatePass). See the header. */
   async sellersInPeriod(tenantId: string, period: { startIso: string; endIso: string }, limit = 200): Promise<Array<{
     sellerUserId: string; sellerName: string | null; orders: number;
     grossMinor: string; commissionMinor: string; taxMinor: string; netMinor: string;
   }>> {
-    const r = await this.pools.replica(0).query<any>(
+    const r = await this.replica.forTenant(tenantId).query<any>(
       `SELECT l.seller_user_id::text AS seller_user_id, u.full_name AS seller_name,
               count(*)::text AS orders,
               SUM(l.gross_minor)::text AS gross_minor, SUM(l.commission_minor)::text AS commission_minor,

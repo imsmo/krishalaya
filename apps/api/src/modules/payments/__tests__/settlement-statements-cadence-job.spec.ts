@@ -6,7 +6,7 @@ import { SettlementStatementsCadenceJob } from '../jobs/settlement-statements.ca
 
 describe('SettlementStatementsCadenceJob', () => {
   it('exposes its configured name + interval (ScheduledJob contract)', () => {
-    const job = new SettlementStatementsCadenceJob(86_400_000, {} as any, {} as any);
+    const job = new SettlementStatementsCadenceJob(86_400_000, {} as any, {} as any, {} as any);
     expect(job.name).toBe('settlement-statements');
     expect(job.intervalMs).toBe(86_400_000);
   });
@@ -24,11 +24,14 @@ describe('SettlementStatementsCadenceJob', () => {
     };
     const pool = { connect: jest.fn().mockResolvedValue({ query: jest.fn(), release: jest.fn() }) } as any;
 
-    const job = new SettlementStatementsCadenceJob(86_400_000, lines, statements);
+    // FOLLOW-11 R-3: `settlement_cycles` OFF for every tenant, as seeded — the run is exactly the pre-FOLLOW-11 one
+    const flags: any = { isEnabled: jest.fn().mockResolvedValue(false) };
+    const job = new SettlementStatementsCadenceJob(86_400_000, lines, statements, flags);
     await expect(job.run(pool)).resolves.toBeUndefined();
 
     expect(lines.findSellersWithOpenLines).toHaveBeenCalledWith(expect.anything(), '2026-07-09', '2026-07-10', expect.any(Number));
     expect(statements.generate).toHaveBeenCalledWith('t1', 's1', '2026-07-09', '2026-07-10', 'system-scheduled-job', null);
+    expect(flags.isEnabled).toHaveBeenCalledWith('settlement_cycles', { tenantId: 't1' });
 
     jest.useRealTimers();
   });

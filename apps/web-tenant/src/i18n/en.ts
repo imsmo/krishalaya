@@ -2912,6 +2912,7 @@ export const en: Messages = {
   'stl.err.checkerIsRequester': 'You requested this close. A different person must approve it.',
   'stl.err.noteShort': 'A rejected close needs a reason of at least 20 characters.',
   'stl.err.notClosing': 'Statements generate only after a close has been approved.',
+  'stl.err.cyclesOff': 'Settlement cycles are switched off for your organisation — statements are issued nightly instead. Nothing was changed.',
   'stl.err.notFound': 'That cycle could not be found.',
   'stl.err.illegalTransition': 'That is not a move this cycle can make from where it is.',
   'stl.err.monthOpen': 'That month has not ended yet.',
@@ -6107,6 +6108,7 @@ export const en: Messages = {
   'notif.module.exports': 'Exports',
   'notif.module.impersonation': 'Support access',
   'notif.module.member': 'Members',
+  'notif.module.membership': 'Memberships',   // PC-56 FOLLOW-11 R-1: membership.past_due / membership.lapsed
   'notif.module.moderation': 'Moderation',
   'notif.module.offer': 'Offers',
   'notif.module.ops': 'Operations',
