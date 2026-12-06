@@ -221,8 +221,9 @@ describe('tenant-guard allow-list', () => {
     // the total across the linted specs at HEAD aa2a395a (check-tenant-guard-ceiling.js): raising it is a reviewed edit
     // 5117 at FOLLOW-7; +4 kv_relay proofs at FOLLOW-8; +26 at FOLLOW-10b, the dark jobs' kv_relay proofs; +69 at HARDEN-2 (the payout gate's
     // probes — HARDEN-2 raised `max` to 5216 without moving this pin, so the spec failed at HEAD; FOLLOW-11 found it); +29 at FOLLOW-11, the
-    // founder's three rules proven OFF and ON (maxReason)
-    assert.equal(tests.max, 5245);
+    // founder's three rules proven OFF and ON; +19 at FOLLOW-13, the nightly statement clock proven OFF and ON and the stricter kv_admin
+    // grant probes (maxReason)
+    assert.equal(tests.max, 5264);
     assert.deepEqual(ALLOW.filter((e) => e.max !== undefined).map((e) => e.files[0]), ['**/__tests__/**']);
   });
   it('FOLLOW-6: no entry claims kv_relay holds "its own grants" — its privileges are per table, checked by the N-5 gate', () => {

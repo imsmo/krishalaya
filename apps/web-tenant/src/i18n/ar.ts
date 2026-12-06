@@ -5988,6 +5988,8 @@ export const ar: Messages = {
   'notif.module.impersonation': 'وصول الدعم',
   'notif.module.member': 'الأعضاء',
   'notif.module.membership': 'العضويات',   // PC-56 FOLLOW-11 R-1: membership.past_due / membership.lapsed
+  'notif.module.catalogue': 'مخزون المتجر',   // PC-56 FOLLOW-13 T-3: catalogue.batch_expiring (0270)
+  'notif.module.equipment': 'استئجار الآلات',   // PC-56 FOLLOW-13 T-3: equipment.booking_cancelled (0270)
   'notif.module.moderation': 'الإشراف',
   'notif.module.offer': 'عروض الأسعار',
   'notif.module.ops': 'العمليات',

@@ -118,6 +118,14 @@ export const NOTIFICATION_EVENT_MAP: readonly NotificationMapEntry[] = [
   // core/0007). Only the clock emits them, and it is dark behind `membership_auto_lapse` (OFF), so nothing sends until it is ON.
   { outboxType: 'memberships.past_due',         eventCode: 'membership.past_due',  recipientKeys: ['userId'] },
   { outboxType: 'memberships.expired',          eventCode: 'membership.lapsed',    recipientKeys: ['userId'] },
+  // PC-56 FOLLOW-13 T-3: the two FOLLOW-10b dark clocks' events now reach a person (catalogue 0270, push + in-app copy ×3 in seed core/0007).
+  //   catalogue.batch_expiring — the batch's store owner (`sellerUserId`, added to the payload by ProductBatchService.flagExpiring). Only the
+  //     `batch-expiry-alerts` clock emits it, dark behind `batch_expiry_alerts` (OFF).
+  //   equipment.booking_cancelled — the renter and the machine's owner (added to the payload by EquipmentBooking.cancel). The
+  //     `equipment-booking-confirm-timeout` clock (dark behind `equipment_booking_timeout`, OFF) emits it, and so does a person's own cancel,
+  //     which needs the `equipment` module flag (OFF at launch).
+  { outboxType: 'catalogue.batch_expiring',     eventCode: 'catalogue.batch_expiring',    recipientKeys: ['sellerUserId'] },
+  { outboxType: 'equipment.booking_cancelled',  eventCode: 'equipment.booking_cancelled', recipientKeys: ['renterUserId', 'ownerUserId'] },
   // PC-55 A6 · ops alerting rides the SAME spine as everything else — no private channel for urgency.
   { outboxType: 'ops.alert_fired',              eventCode: 'ops.alert_fired',      recipientKeys: ['recipientUserIds'] },
   // PC-56 TENANT-6d-5 · **EVERY CRITICAL OPS ALERT WAS SILENT DURING SOMEBODY'S QUIET HOURS.** `resolveChannels()`

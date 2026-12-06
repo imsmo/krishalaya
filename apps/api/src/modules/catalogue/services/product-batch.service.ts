@@ -57,10 +57,19 @@ export class ProductBatchService {
     return { ok: true };
   }
 
-  /** Worker-only: emit a catalogue.batch_expiring alert to the outbox (comm dedups/rate-limits downstream). */
+  /** Worker-only: emit a catalogue.batch_expiring alert to the outbox (comm dedups/rate-limits downstream).
+   *  PC-56 FOLLOW-13 T-3: the reminder now NAMES ITS READER — `sellerUserId` (the batch's store owner, the notification map's recipient
+   *  key) — and carries the copy's variables `batchNo` and `expiresOn` (DD/MM/YYYY). Without a recipient the event reached nobody
+   *  (FOLLOW-10b note 1). A batch with no store owner recorded still writes the event and notifies nobody (fail-closed: never invent a
+   *  recipient). A batch deleted since the claim writes nothing. Still dark: only the `batch_expiry_alerts` clock calls this. */
   async flagExpiring(tenantId: string, batchId: string, productId: string, expiryDate: string): Promise<void> {
     await this.uow.run(tenantId, async (tx) => {
-      await this.outbox.write(tx, { tenantId, aggregateType: 'product_batch', aggregateId: batchId, eventType: 'catalogue.batch_expiring', payload: { v: 1, batchId, productId, expiryDate } });
+      const batch = await this.repo.getInTx(tx, tenantId, batchId);
+      if (!batch) return;
+      const { sellerUserId, batchNo } = batch.toProps();
+      const expiresOn = expiryDate.split('-').reverse().join('/');
+      await this.outbox.write(tx, { tenantId, aggregateType: 'product_batch', aggregateId: batchId, eventType: 'catalogue.batch_expiring',
+        payload: { v: 1, batchId, productId, expiryDate, sellerUserId, batchNo, expiresOn } });
     }, { userId: 'system' });
   }
 

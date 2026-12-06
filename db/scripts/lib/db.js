@@ -23,10 +23,19 @@ function sslOption() {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function connectWithRetry(client, { retries = 4, baseDelayMs = 250, log } = {}) {
+// PC-56 FOLLOW-13 T-4 · A FAILED pg.Client CANNOT BE RETRIED. This used to call `client.connect()` again on the SAME client; node-pg
+// (8.x) refuses that with "Client has already been connected. You cannot reuse a client." — so every retry after a real failure
+// failed at once, the backoff waited for nothing, and the error an operator finally saw was that message instead of the real cause
+// (FOLLOW-10b note 3: seen live as ECONNREFUSED / a missing USER followed by four "already been connected"). Each attempt now builds a
+// FRESH client from `makeClient()`, closes the failed one, and the last attempt's own error is the one thrown.
+// db/scripts/__tests__/db-connect-retry.test.js pins it (a recording factory, and a real pg.Client against a closed port).
+async function connectWithRetry(makeClient, { retries = 4, baseDelayMs = 250, log } = {}) {
+  if (typeof makeClient !== 'function') throw new TypeError('connectWithRetry(makeClient): pass a function that builds a NEW client per attempt');
   for (let attempt = 0; ; attempt++) {
-    try { await client.connect(); return; }
+    const client = makeClient();
+    try { await client.connect(); return client; }
     catch (err) {
+      await Promise.resolve(client.end()).catch(() => {});
       if (attempt >= retries) throw err;
       const delay = Math.min(baseDelayMs * 2 ** attempt, 4000);
       if (log) log.warn('db connect failed, retrying', { attempt: attempt + 1, delay_ms: delay, error: err.message });
@@ -47,8 +56,8 @@ async function withClient(opts, fn) {
     idleTxTimeoutMs = 15000,
     log,
   } = opts || {};
-  const client = new Client({ connectionString: connectionString(), ssl: sslOption(), application_name: appName });
-  await connectWithRetry(client, { log });
+  const url = connectionString();
+  const client = await connectWithRetry(() => new Client({ connectionString: url, ssl: sslOption(), application_name: appName }), { log });
   try {
     await client.query(`SET statement_timeout = ${Number(statementTimeoutMs)}`);
     await client.query(`SET lock_timeout = ${Number(lockTimeoutMs)}`);

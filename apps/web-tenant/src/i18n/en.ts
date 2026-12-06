@@ -6109,6 +6109,8 @@ export const en: Messages = {
   'notif.module.impersonation': 'Support access',
   'notif.module.member': 'Members',
   'notif.module.membership': 'Memberships',   // PC-56 FOLLOW-11 R-1: membership.past_due / membership.lapsed
+  'notif.module.catalogue': 'Store stock',   // PC-56 FOLLOW-13 T-3: catalogue.batch_expiring (0270)
+  'notif.module.equipment': 'Machine hire',   // PC-56 FOLLOW-13 T-3: equipment.booking_cancelled (0270)
   'notif.module.moderation': 'Moderation',
   'notif.module.offer': 'Offers',
   'notif.module.ops': 'Operations',

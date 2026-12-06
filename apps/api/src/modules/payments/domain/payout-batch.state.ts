@@ -17,8 +17,8 @@ import { DomainError } from '../../../shared/errors/app-error';
 export const PAYOUT_BATCH_STATUSES = ['open', 'pending_approval', 'approved', 'rejected', 'expired', 'executing', 'executed', 'failed'] as const;
 export type PayoutBatchStatus = (typeof PAYOUT_BATCH_STATUSES)[number];
 
-// Exported (PC-56 HARDEN-2): db/migrations/0268's trg_payout_batch_moves mirrors this table (plus the named extra edges real code
-// writes — approved → executed in one persist, and the admin realm's open → approved | returned); harden2-0268.spec.ts compares them.
+// Exported (PC-56 HARDEN-2): trg_payout_batch_moves mirrors this table plus ONE named edge real code writes (approved → executed in one
+// persist) — 0270 (FOLLOW-13) refused 0268's admin open → approved | returned; follow13-0270.spec.ts and harden2-0268.spec.ts compare.
 export const PAYOUT_BATCH_TRANSITIONS: Readonly<Record<PayoutBatchStatus, readonly PayoutBatchStatus[]>> = {
   open: ['executing', 'failed'],
   // The approval plane. Note what is ABSENT: pending_approval cannot reach 'executing' directly, so no
@@ -34,6 +34,7 @@ export const PAYOUT_BATCH_TRANSITIONS: Readonly<Record<PayoutBatchStatus, readon
 };
 // PC-56 FOLLOW-12: no code writes the admin realm's two edges any more (admin-api payout-ops refuses by name and mirrors THIS table in
 // apps/admin-api/src/modules/payout-ops/domain/payout-batch.state.ts, drift-checked by follow12-batch-state-mirror.spec.ts).
+// PC-56 FOLLOW-13 (0270): the database refuses them too, for every role, and kv_admin lost the columns they wrote (F12-2).
 
 export class IllegalPayoutBatchTransitionError extends DomainError {
   constructor(from: PayoutBatchStatus, to: PayoutBatchStatus) {

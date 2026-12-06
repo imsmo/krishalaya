@@ -13,6 +13,18 @@
 //
 // PC-56 FOLLOW-11 R-3: the run SKIPS every tenant for which `settlement_cycles` is ON (cycles own its lines — never both). With the flag
 // OFF, as seeded, the run is unchanged.
+//
+// PC-56 FOLLOW-13 T-1 · HONEST AND DARK, BEHIND `settlement_statements_nightly` (0270, seeded OFF). MONEY-ADJACENT (documents only; Law 9).
+//   • THE ACTOR. This class passed `'system-scheduled-job'`; `AuditWriter` maps only `'system'` to a NULL actor, so every
+//     `settlement.statement_generated` audit INSERT failed (`invalid input syntax for type uuid`), every statement rolled back, and the
+//     nightly cadence had NEVER issued one (FOLLOW-11 Finding 1). It now passes `SYSTEM_ACTOR` ('system'), the job's own default and the
+//     writer's one system name — the row records actor NULL, role `system`. Fixed HERE, not in AuditWriter: one caller was wrong, and
+//     widening the writer's name set would let any future string that merely looks systemic hide a missing human actor.
+//   • THE FLAG IS READ FIRST. While it is OFF the tick opens no connection and runs no query (no seller is read, no statement or audit
+//     row is attempted), and says so by name: `switchedOff` and the log line "skipped: settlement_statements_nightly OFF". A platform
+//     flag, read without a tenant: only an untargeted 100 % rollout turns it on.
+//   • NEVER BOTH (FOLLOW-11) still holds with the flag ON: a tenant whose `settlement_cycles` is ON is skipped — per tenant, the cycle
+//     close and this nightly job are alternatives. Pre-check before ON: db/scripts/report-settlement-statements-nightly.js (read-only).
 import { Injectable, Logger } from '@nestjs/common';
 import type { Pool } from 'pg';
 import { ScheduledJob } from '../../../core/jobs/scheduled-job';
@@ -22,6 +34,13 @@ import { SettlementStatementService } from '../services/settlement-statement.ser
 import { SettlementStatementsJob } from './settlement-statements.job';
 import { FlagsService } from '../../../core/feature-flags/flags.service';
 import { SETTLEMENT_CYCLES_FLAG } from '../services/settlement-cycle.service';
+
+/** PC-56 FOLLOW-13 T-1: the kill-switch (0270, OFF). A platform flag: read without a tenant (`isEnabled(key)`). */
+export const SETTLEMENT_STATEMENTS_NIGHTLY_FLAG = 'settlement_statements_nightly';
+/** The one actor name `AuditWriter` records as a system act (actor NULL, role `system`) — core/audit/audit.writer.ts SYSTEM_ACTOR. */
+export const SYSTEM_ACTOR = 'system';
+
+export interface SettlementStatementsNightlyResult { switchedOff: boolean; from: string; to: string; generated: number; skipped: number; failed: number }
 
 @Injectable()
 export class SettlementStatementsCadenceJob implements ScheduledJob {
@@ -38,12 +57,20 @@ export class SettlementStatementsCadenceJob implements ScheduledJob {
   /** Generates yesterday's (UTC) settlement statements for every tenant/seller with un-statemented
    *  lines. `pool` is the runner's shared kv_relay (BYPASSRLS) pool — the same role
    *  `SettlementStatementsJob`'s `systemPool` parameter expects, so this is unchanged from how
-   *  apps/worker would have driven it, just triggered from apps/api's own timer instead. */
-  async run(pool: Pool): Promise<void> {
-    const { from, to } = previousUtcDayWindow(new Date());
+   *  apps/worker would have driven it, just triggered from apps/api's own timer instead.
+   *  `tick` is the testable seam (the live spec passes a kv_relay pool and a chosen day). */
+  async tick(pool: Pool, now: Date = new Date()): Promise<SettlementStatementsNightlyResult> {
+    const { from, to } = previousUtcDayWindow(now);
+    if (!(await this.flags.isEnabled(SETTLEMENT_STATEMENTS_NIGHTLY_FLAG))) return { switchedOff: true, from, to, generated: 0, skipped: 0, failed: 0 };
     const job = new SettlementStatementsJob(pool, this.lines, this.statements,
       (tenantId) => this.flags.isEnabled(SETTLEMENT_CYCLES_FLAG, { tenantId }));
-    const result = await job.run(from, to, 'system-scheduled-job');
-    this.log.log(`settlement-statements cycle [${from}, ${to}): generated=${result.generated} skipped=${result.skipped} failed=${result.failed}`);
+    const result = await job.run(from, to, SYSTEM_ACTOR);
+    return { switchedOff: false, from, to, ...result };
+  }
+
+  async run(pool: Pool): Promise<void> {
+    const r = await this.tick(pool);
+    if (r.switchedOff) { this.log.log(`${this.name}: skipped: ${SETTLEMENT_STATEMENTS_NIGHTLY_FLAG} OFF`); return; }
+    this.log.log(`settlement-statements cycle [${r.from}, ${r.to}): generated=${r.generated} skipped=${r.skipped} failed=${r.failed}`);
   }
 }

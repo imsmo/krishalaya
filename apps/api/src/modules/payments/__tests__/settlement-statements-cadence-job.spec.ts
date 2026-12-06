@@ -24,15 +24,34 @@ describe('SettlementStatementsCadenceJob', () => {
     };
     const pool = { connect: jest.fn().mockResolvedValue({ query: jest.fn(), release: jest.fn() }) } as any;
 
-    // FOLLOW-11 R-3: `settlement_cycles` OFF for every tenant, as seeded — the run is exactly the pre-FOLLOW-11 one
-    const flags: any = { isEnabled: jest.fn().mockResolvedValue(false) };
+    // FOLLOW-13 T-1: `settlement_statements_nightly` ON (in this test only); FOLLOW-11 R-3: `settlement_cycles` OFF for every tenant
+    const flags: any = { isEnabled: jest.fn(async (key: string) => key === 'settlement_statements_nightly') };
     const job = new SettlementStatementsCadenceJob(86_400_000, lines, statements, flags);
     await expect(job.run(pool)).resolves.toBeUndefined();
 
     expect(lines.findSellersWithOpenLines).toHaveBeenCalledWith(expect.anything(), '2026-07-09', '2026-07-10', expect.any(Number));
-    expect(statements.generate).toHaveBeenCalledWith('t1', 's1', '2026-07-09', '2026-07-10', 'system-scheduled-job', null);
+    // PC-56 FOLLOW-13 T-1: the actor is 'system' — the one name AuditWriter records as a system act (actor NULL). This line used to
+    // pin 'system-scheduled-job', the value that made every audit INSERT fail and every statement roll back (FOLLOW-11 Finding 1).
+    expect(statements.generate).toHaveBeenCalledWith('t1', 's1', '2026-07-09', '2026-07-10', 'system', null);
+    expect(flags.isEnabled).toHaveBeenCalledWith('settlement_statements_nightly');
     expect(flags.isEnabled).toHaveBeenCalledWith('settlement_cycles', { tenantId: 't1' });
 
     jest.useRealTimers();
+  });
+
+  it('FOLLOW-13 T-1 · `settlement_statements_nightly` OFF (as seeded): the flag is read FIRST — no connection, no query, no statement, no audit', async () => {
+    const lines: any = { findSellersWithOpenLines: jest.fn() };
+    const statements: any = { generate: jest.fn() };
+    const pool = { connect: jest.fn() } as any;
+    const flags: any = { isEnabled: jest.fn().mockResolvedValue(false) };
+    const job = new SettlementStatementsCadenceJob(86_400_000, lines, statements, flags);
+    const r = await job.tick(pool, new Date('2026-07-10T03:00:00Z'));
+    expect(r).toEqual({ switchedOff: true, from: '2026-07-09', to: '2026-07-10', generated: 0, skipped: 0, failed: 0 });
+    expect(flags.isEnabled.mock.calls).toEqual([['settlement_statements_nightly']]);   // asked once, tenantless; settlement_cycles never asked
+    expect(pool.connect).not.toHaveBeenCalled();
+    expect(lines.findSellersWithOpenLines).not.toHaveBeenCalled();
+    expect(statements.generate).not.toHaveBeenCalled();
+    await expect(job.run(pool)).resolves.toBeUndefined();
+    expect(pool.connect).not.toHaveBeenCalled();
   });
 });

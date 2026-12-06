@@ -6103,6 +6103,8 @@ export const gu: Messages = {
   'notif.module.impersonation': 'સહાય પ્રવેશ',
   'notif.module.member': 'સભ્યો',
   'notif.module.membership': 'સભ્યપદ',   // PC-56 FOLLOW-11 R-1: membership.past_due / membership.lapsed
+  'notif.module.catalogue': 'દુકાનનો સ્ટૉક',   // PC-56 FOLLOW-13 T-3: catalogue.batch_expiring (0270)
+  'notif.module.equipment': 'મશીન ભાડે',   // PC-56 FOLLOW-13 T-3: equipment.booking_cancelled (0270)
   'notif.module.moderation': 'મોડરેશન',
   'notif.module.offer': 'ઑફર',
   'notif.module.ops': 'સંચાલન',

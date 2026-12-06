@@ -1125,6 +1125,42 @@ INSERT INTO notification_event_variables (event_code, name, source_ref, sample_v
  ('membership.past_due','graceEndsOn','user_memberships.current_period_end + MEMBERSHIP_GRACE_DAYS, as DD/MM/YYYY (a whole day, never a timezone shift)','12/12/2026',true)
 ON CONFLICT (event_code, name) DO NOTHING;
 
+-- PC-56 FOLLOW-13 T-3 · **THE TWO DARK FOLLOW-10b CLOCKS GET THEIR WORDS** — so switching `batch_expiry_alerts` or
+-- `equipment_booking_timeout` ON sends a real message, not `no_template`. Migration 0270 catalogues both events (also inserted here,
+-- ON CONFLICT DO NOTHING, so a seed-only database has them); the notification map routes them (notification-event-map.ts).
+-- Push + in-app × en/hi/gu, as the module siblings above (no SMS: no DLT registration). NO AMOUNT, no price and no person's name.
+--   catalogue.batch_expiring → the store owner. The clock re-sends daily while a batch is due (expiring within 30 days, or already
+--     expired and still in stock), so the words fit both: they state the date and say not to sell after it.
+--   equipment.booking_cancelled → the renter and the machine's owner. Emitted by the confirm-timeout clock AND by a person's own cancel
+--     (`equipment` module, OFF at launch), so the words are true for both: it was cancelled; the app has the details.
+-- Variables: `batchNo` (product_batches.batch_no), `expiresOn` (DD/MM/YYYY), `bookingNo` (equipment_bookings.booking_no). Above the
+-- version backfill below (the TENANT-6d-1 NOTE).
+INSERT INTO notification_events (code, default_name, priority, default_channels, user_can_opt_out, batchable) VALUES
+ ('catalogue.batch_expiring',    'A stock batch in your store is expiring', 'important', '["push","inapp"]', true, false),
+ ('equipment.booking_cancelled', 'A machine booking was cancelled',          'important', '["push","inapp"]', true, false)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO notification_templates (event_code, channel, language_code, tenant_id, subject, body, provider_template_ref, is_active) VALUES
+ ('catalogue.batch_expiring','push','en',NULL,'Batch {{batchNo}}: expiry date {{expiresOn}}','Stock batch {{batchNo}} in your store has the expiry date {{expiresOn}} and still shows stock. Check it, and do not sell any of it after that date.',NULL,true),
+ ('catalogue.batch_expiring','push','hi',NULL,'बैच {{batchNo}}: समाप्ति तिथि {{expiresOn}}','आपकी दुकान के स्टॉक बैच {{batchNo}} की समाप्ति तिथि {{expiresOn}} है और उसमें अभी भी स्टॉक बाकी है। इसे जाँच लें, और उस तारीख के बाद इसमें से कुछ भी न बेचें।',NULL,true),
+ ('catalogue.batch_expiring','push','gu',NULL,'બેચ {{batchNo}}: સમાપ્તિ તારીખ {{expiresOn}}','તમારી દુકાનના સ્ટૉક બેચ {{batchNo}} ની સમાપ્તિ તારીખ {{expiresOn}} છે અને તેમાં હજી સ્ટૉક બાકી છે. તેને તપાસી લો, અને તે તારીખ પછી તેમાંથી કંઈ પણ વેચશો નહીં.',NULL,true),
+ ('catalogue.batch_expiring','inapp','en',NULL,'Batch {{batchNo}}: expiry date {{expiresOn}}','Stock batch {{batchNo}} in your store has the expiry date {{expiresOn}} and still shows stock. Check it, and do not sell any of it after that date.',NULL,true),
+ ('catalogue.batch_expiring','inapp','hi',NULL,'बैच {{batchNo}}: समाप्ति तिथि {{expiresOn}}','आपकी दुकान के स्टॉक बैच {{batchNo}} की समाप्ति तिथि {{expiresOn}} है और उसमें अभी भी स्टॉक बाकी है। इसे जाँच लें, और उस तारीख के बाद इसमें से कुछ भी न बेचें।',NULL,true),
+ ('catalogue.batch_expiring','inapp','gu',NULL,'બેચ {{batchNo}}: સમાપ્તિ તારીખ {{expiresOn}}','તમારી દુકાનના સ્ટૉક બેચ {{batchNo}} ની સમાપ્તિ તારીખ {{expiresOn}} છે અને તેમાં હજી સ્ટૉક બાકી છે. તેને તપાસી લો, અને તે તારીખ પછી તેમાંથી કંઈ પણ વેચશો નહીં.',NULL,true),
+ ('equipment.booking_cancelled','push','en',NULL,'Machine booking {{bookingNo}} was cancelled','Machine booking {{bookingNo}} was cancelled. Open the app to see the details, or to book again.',NULL,true),
+ ('equipment.booking_cancelled','push','hi',NULL,'मशीन बुकिंग {{bookingNo}} रद्द हो गई','मशीन बुकिंग {{bookingNo}} रद्द कर दी गई है। विवरण देखने या फिर से बुक करने के लिए ऐप खोलें।',NULL,true),
+ ('equipment.booking_cancelled','push','gu',NULL,'મશીન બુકિંગ {{bookingNo}} રદ થયું','મશીન બુકિંગ {{bookingNo}} રદ કરવામાં આવ્યું છે. વિગતો જોવા અથવા ફરીથી બુક કરવા માટે ઍપ ખોલો.',NULL,true),
+ ('equipment.booking_cancelled','inapp','en',NULL,'Machine booking {{bookingNo}} was cancelled','Machine booking {{bookingNo}} was cancelled. Open the app to see the details, or to book again.',NULL,true),
+ ('equipment.booking_cancelled','inapp','hi',NULL,'मशीन बुकिंग {{bookingNo}} रद्द हो गई','मशीन बुकिंग {{bookingNo}} रद्द कर दी गई है। विवरण देखने या फिर से बुक करने के लिए ऐप खोलें।',NULL,true),
+ ('equipment.booking_cancelled','inapp','gu',NULL,'મશીન બુકિંગ {{bookingNo}} રદ થયું','મશીન બુકિંગ {{bookingNo}} રદ કરવામાં આવ્યું છે. વિગતો જોવા અથવા ફરીથી બુક કરવા માટે ઍપ ખોલો.',NULL,true)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO notification_event_variables (event_code, name, source_ref, sample_value, is_required) VALUES
+ ('catalogue.batch_expiring','batchNo','product_batches.batch_no','BT-2026-0412',true),
+ ('catalogue.batch_expiring','expiresOn','product_batches.expiry_date, as DD/MM/YYYY (a whole day, never a timezone shift)','20/12/2026',true),
+ ('equipment.booking_cancelled','bookingNo','equipment_bookings.booking_no','EQ-0713-02',true)
+ON CONFLICT (event_code, name) DO NOTHING;
+
 -- NOTE (TENANT-6d-1): the block above sits BEFORE this backfill on purpose. The first draft appended it to the END
 -- of the file and the three new SMS rows shipped with `serving_version_id = NULL` - which is EXACTLY the defect
 -- TENANT-6c-2 closed (0122's send-time gate INNER JOINs the serving version, so an unversioned template resolves to

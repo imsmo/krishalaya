@@ -108,7 +108,12 @@ export class EquipmentBooking {
     this.props.usageConfirmedBy = by;
     this.props.usageConfirmedAt = at;
   }
-  cancel(reason?: string): void { this.transition('cancelled', EquipmentEventType.BookingCancelled, reason ? { reason } : {}); }
+  // PC-56 FOLLOW-13 T-3: the cancellation names its readers — the renter and the machine's owner (the notification map's recipient keys)
+  // — and the booking number the copy prints. Additive: `bookingId`, `from`, `to` and `reason` are unchanged.
+  cancel(reason?: string): void {
+    this.transition('cancelled', EquipmentEventType.BookingCancelled,
+      { ...(reason ? { reason } : {}), bookingNo: this.props.bookingNo, renterUserId: this.props.renterUserId, ownerUserId: this.props.ownerUserId });
+  }
 
   toJSON() { const v = this.props; return { id: v.id, bookingNo: v.bookingNo, renterUserId: v.renterUserId, assetId: v.assetId, ownerUserId: v.ownerUserId,
     operatorUserId: v.operatorUserId, taskDesc: v.taskDesc, rateBasis: v.rateBasis, rateMinor: v.rateMinor.toString(),

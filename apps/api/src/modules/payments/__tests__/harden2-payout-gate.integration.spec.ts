@@ -54,9 +54,11 @@ function payoutDbAdmits(from: PayoutStatus, to: PayoutStatus): boolean {
   return seen.has(to);
 }
 
-/** The batch machine as the DB holds it: the domain table, plus the three edges real code writes that the file does not list
- *  (named in 0268 and pinned by harden2-0268.spec.ts). 'returned' is the admin plane's status (0114). */
-const BATCH_EXTRA_EDGES: ReadonlyArray<[string, string]> = [['approved', 'executed'], ['open', 'approved'], ['open', 'returned']];
+/** The batch machine as the DB holds it: the domain table, plus the ONE edge real code writes that the file does not list
+ *  (approved → executed, the close's single persist; pinned by follow13-0270.spec.ts). 'returned' is the admin plane's status (0114).
+ *  PC-56 FOLLOW-13 (0270): 0268's two admin-realm edges, open → approved and open → returned, are REFUSED — their writers were deleted in
+ *  FOLLOW-12 (F12-2). Stricter, never weaker: every pair this matrix admitted before is still judged, and two more now answer 23514. */
+const BATCH_EXTRA_EDGES: ReadonlyArray<[string, string]> = [['approved', 'executed']];
 const BATCH_STATUSES_DB = [...PAYOUT_BATCH_STATUSES, 'returned'] as const;
 function batchDbAdmits(from: string, to: string): boolean {
   return ((PAYOUT_BATCH_TRANSITIONS as Record<string, readonly string[]>)[from] ?? []).includes(to)
@@ -340,38 +342,48 @@ run('PC-56 HARDEN-2 · 0268 · the payout gate trusts no one, again (integration
       }
     });
 
-    it('kv_admin keeps exactly its approve / return / preflight columns: its return and preflight work on the column grant; it may not write a tenant decision', async () => {
+    it('kv_admin keeps exactly its preflight columns (0270, F12-2): the preflight record works on the column grant; the approve / return statements and a tenant decision are refused 42501; the owner meets 0270\'s machine', async () => {
       const id = randomUUID();
       // (prepared_by / prepared_at set: 0143's ck_payout_batch_plane refuses 'returned' / 'approved' without them.)
       // PC-56 FOLLOW-12: HARDEN-2 F1 is CLOSED IN THE ADMIN REALM BY NAME. admin-api payout-ops no longer writes any of the statements
       // below: approve / return of an open batch answer PAYOUT_BATCH_NOT_PENDING before any write, and a pending_approval batch answers
       // PAYOUT_BATCH_PLATFORM_CANNOT_DECIDE (apps/admin-api/.../follow12-payout-decisions.integration.spec.ts pins the named refusals).
-      // What THIS test pins is the database NET beneath them — the raw refusals stay, unchanged, for any future writer.
+      // PC-56 FOLLOW-13 (0270): the database NET beneath them is now TWO layers deep — kv_admin lost the six writerless columns (42501
+      // before any row is touched), and 0270's trigger refuses open → approved | returned for every role, the owner included (23514).
       await admin.query(`INSERT INTO payout_batches (id, tenant_id, batch_type, total_minor, count, status, prepared_by, prepared_at) VALUES ($1,$2,$3,0,0,'open',$4,now())`, [id, tenantA, `h2_run_${id.slice(0, 6)}`, maker]);
-      // the net: the real run batch's shape (no maker recorded) — a direct return is refused by 0143's plane CHECK, not by 0268
       const bare = randomUUID();
       await admin.query(`INSERT INTO payout_batches (id, tenant_id, batch_type, total_minor, count, status) VALUES ($1,$2,$3,0,0,'open')`, [bare, tenantA, `h2_bare_${bare.slice(0, 6)}`]);
+      // the real run batch's shape (no maker recorded): the old return statement no longer passes the grant
       const bareRet = await as('kv_admin', `UPDATE payout_batches SET status='returned', returned_by_admin_id=$2, returned_at=now(), return_reason='returned by the HARDEN-2 admin probe', updated_at=now() WHERE id=$1`, [bare, randomUUID()], { tenant: tenantA, commit: false });
-      expect([bareRet.code, bareRet.message]).toEqual(['23514', expect.stringContaining('ck_payout_batch_plane')]);
+      expect(bareRet.code).toBe('42501');
       expect((await as('kv_admin', `UPDATE payout_batches SET decided_by=$2, decided_at=now() WHERE id=$1`, [id, checker])).code).toBe('42501');
-      // the net's limits: its preflight and a direct open → returned still pass the column grant (no admin code writes the return since
-      // FOLLOW-12; revoking the grant is a later refusing migration — build_follow12_notes.md F12-2)
+      // the one admin write left — the preflight record — still passes the column grant
       const pre = await as('kv_admin', `UPDATE payout_batches SET preflight='{}'::jsonb, preflight_at=now(), updated_at=now() WHERE id=$1 RETURNING id`, [id], { tenant: tenantA, commit: false });
       expect([pre.code, pre.rows.length]).toEqual([null, 1]);
+      // the old returnBatch / approveBatch statements: refused by the grant (42501), each column on its own too
       const ret = await as('kv_admin', `UPDATE payout_batches SET status='returned', returned_by_admin_id=$2, returned_at=now(), return_reason='returned by the HARDEN-2 admin probe', updated_at=now() WHERE id=$1 AND status='open' RETURNING id`, [id, randomUUID()], { tenant: tenantA, commit: false });
-      expect([ret.code, ret.rows.length]).toEqual([null, 1]);
-      // the net: the old approveBatch statement passes the grant AND 0268's trigger — and is refused by 0143's ck_payout_batch_decision_shape
-      // (an 'approved' row needs decided_by). Since FOLLOW-12 admin-api refuses BY NAME first (PAYOUT_BATCH_NOT_PENDING) and never sends it.
+      expect([ret.code, ret.rows.length]).toEqual(['42501', 0]);
       const appr = await as('kv_admin', `UPDATE payout_batches SET status='approved', approved_by_admin_id=$2, approved_at=now(), preflight='{}'::jsonb, preflight_at=now(), updated_at=now() WHERE id=$1 AND status='open'`, [id, randomUUID()], { tenant: tenantA, commit: false });
-      expect([appr.code, appr.message]).toEqual(['23514', expect.stringContaining('ck_payout_batch_decision_shape')]);
+      expect(appr.code).toBe('42501');
+      for (const [col, v] of [['status', `'open'`], ['approved_by_admin_id', 'NULL'], ['approved_at', 'NULL'], ['returned_by_admin_id', 'NULL'], ['returned_at', 'NULL'], ['return_reason', 'NULL']]) {
+        expect([col, (await as('kv_admin', `UPDATE payout_batches SET ${col}=${v} WHERE id=$1`, [id], { tenant: tenantA, commit: false })).code]).toEqual([col, '42501']);
+      }
+      // beneath the grant, 0270's machine: the owner (every privilege) is refused both admin edges by name, and the evidence columns are frozen
+      const ownRet = await as(null, `UPDATE payout_batches SET status='returned', returned_by_admin_id=$2, returned_at=now(), return_reason='returned by the FOLLOW-13 owner probe' WHERE id=$1`, [id, randomUUID()], { commit: false });
+      expect([ownRet.code, ownRet.message]).toEqual(['23514', expect.stringContaining('PAYOUT_BATCH_ILLEGAL_TRANSITION (0270)')]);
+      const ownAppr = await as(null, `UPDATE payout_batches SET status='approved', approved_by_admin_id=$2, approved_at=now() WHERE id=$1`, [id, randomUUID()], { commit: false });
+      expect([ownAppr.code, ownAppr.message]).toEqual(['23514', expect.stringContaining('PAYOUT_BATCH_ILLEGAL_TRANSITION (0270)')]);
+      const ownEvidence = await as(null, `UPDATE payout_batches SET approved_by_admin_id=$2 WHERE id=$1`, [id, randomUUID()], { commit: false });
+      expect([ownEvidence.code, ownEvidence.message]).toEqual(['23514', expect.stringContaining('PAYOUT_BATCH_FROZEN_FIELD (0270)')]);
       // an open batch is never approved by a tenant column
       const t = await as(null, `UPDATE payout_batches SET status='approved', decided_by=$2, decided_at=now() WHERE id=$1`, [id, checker]);
       expect(t.code).toBe('23514');
       expect(t.message).toContain('PAYOUT_BATCH_ILLEGAL_TRANSITION');
+      expect((await batch(id)).s).toBe('open');
     });
 
     const bpairs = BATCH_STATUSES_DB.flatMap((f) => BATCH_STATUSES_DB.filter((t) => t !== f).map((t) => [f, t] as const));
-    it(`THE BATCH MATRIX · all ${bpairs.length} (from, to) pairs, generated from payout-batch.state.ts (+ the three named edges)`, async () => {
+    it(`THE BATCH MATRIX · all ${bpairs.length} (from, to) pairs, generated from payout-batch.state.ts (+ the one named edge; 0270 refuses the admin two)`, async () => {
       const adminId = randomUUID();
       const reason = 'returned by the HARDEN-2 matrix walk';
       /** A batch arranged into `st` along legal edges, as the owner. */
@@ -381,7 +393,16 @@ run('PC-56 HARDEN-2 · 0268 · the payout gate trusts no one, again (integration
         if (['open', 'returned'].includes(st)) {
           // prepared_by / prepared_at set so 0143's plane CHECK admits 'returned' (see the kv_admin probe above)
           await admin.query(`INSERT INTO payout_batches (id, tenant_id, batch_type, status, prepared_by, prepared_at) VALUES ($1,$2,$3,'open',$4,now())`, [id, tenantA, type, maker]);
-          if (st === 'returned') await admin.query(`UPDATE payout_batches SET status='returned', returned_by_admin_id=$2, returned_at=now(), return_reason=$3 WHERE id=$1`, [id, adminId, reason]);
+          // PC-56 FOLLOW-13: since 0270 NO role can move a batch into 'returned' (the edge has no writer), so a historic returned row is
+          // arranged with the triggers off for this one UPDATE (the relay gate's fixture pattern) — the walk below still judges every move OUT of it.
+          if (st === 'returned') {
+            const c = await admin.connect();
+            try {
+              await c.query('BEGIN'); await c.query('SET LOCAL session_replication_role = replica');
+              await c.query(`UPDATE payout_batches SET status='returned', returned_by_admin_id=$2, returned_at=now(), return_reason=$3 WHERE id=$1`, [id, adminId, reason]);
+              await c.query('COMMIT');
+            } catch (e) { await c.query('ROLLBACK').catch(() => undefined); throw e; } finally { c.release(); }
+          }
           return id;
         }
         await arrangePendingBatch(admin, { id, tenant: tenantA, maker, executeAt: new Date(Date.now() - 60_000), batchType: type });
@@ -405,9 +426,9 @@ run('PC-56 HARDEN-2 · 0268 · the payout gate trusts no one, again (integration
         return `status='${to}'`;
       };
       // The one admitted edge the 0174 evidence CHECK still refuses: an open run batch cannot execute unsigned (approve it first).
-      // … and the admin realm's open → approved, which 0143's decision-shape CHECK refuses — the net under FOLLOW-12's named refusal
-      // PAYOUT_BATCH_NOT_PENDING (see the kv_admin probe above).
-      const CHECK_REFUSES: Record<string, string> = { 'open->executing': 'ck_payout_batch_approval_evidence', 'open->approved': 'ck_payout_batch_decision_shape' };
+      // (Until 0270 the admin realm's open → approved was admitted by the trigger and refused by 0143's decision-shape CHECK; 0270's
+      // trigger now refuses it first, by name — PAYOUT_BATCH_ILLEGAL_TRANSITION — with open → returned.)
+      const CHECK_REFUSES: Record<string, string> = { 'open->executing': 'ck_payout_batch_approval_evidence' };
       const got: string[] = []; const want: string[] = [];
       for (const [from, to] of bpairs) {
         const id = await batchIn(from);
@@ -425,6 +446,7 @@ run('PC-56 HARDEN-2 · 0268 · the payout gate trusts no one, again (integration
       expect(got).toEqual(want);
       expect(batchDbAdmits('approved', 'pending_approval')).toBe(false);
       expect(batchDbAdmits('pending_approval', 'executing')).toBe(false);
+      expect([batchDbAdmits('open', 'approved'), batchDbAdmits('open', 'returned')]).toEqual([false, false]);   // FOLLOW-13 (0270)
     }, 180000);
   });
 
@@ -674,7 +696,7 @@ run('PC-56 HARDEN-2 · 0268 · the payout gate trusts no one, again (integration
   });
 
   // ── the grant table ───────────────────────────────────────────────────────────────────────────────────────────────────────────
-  describe('THE GRANT TABLE after 0268', () => {
+  describe('THE GRANT TABLE after 0268 (and 0270: kv_admin keeps the preflight record only)', () => {
     it('payout_batches / subscriptions / sms_spend_daily / payouts: per role, per privilege, exactly these columns (and no table-wide write)', async () => {
       const cols = async (rel: string, role: string, priv: string) => (await admin.query(
         `SELECT COALESCE(string_agg(a.attname, ',' ORDER BY a.attname), '') c FROM pg_attribute a
@@ -685,7 +707,7 @@ run('PC-56 HARDEN-2 · 0268 · the payout gate trusts no one, again (integration
           kv_app: { INSERT: 'batch_type,checker_threshold_minor,count,cut_off_at,execute_at,id,items_total_minor,prepared_at,prepared_by,status,tenant_id,total_minor',
                     UPDATE: 'count,decided_at,decided_by,decision_note,items_total_minor,preflight,status,updated_at' },
           kv_relay: { INSERT: '', UPDATE: 'count,executed_at,status,total_minor,updated_at' },
-          kv_admin: { INSERT: '', UPDATE: 'approved_at,approved_by_admin_id,preflight,preflight_at,return_reason,returned_at,returned_by_admin_id,status,updated_at' },
+          kv_admin: { INSERT: '', UPDATE: 'preflight,preflight_at,updated_at' },   // FOLLOW-13 (0270, F12-2): approve / return columns revoked
           kv_wallet: { INSERT: '', UPDATE: '' }, kv_readonly: { INSERT: '', UPDATE: '' },
         },
         subscriptions: { kv_relay: { INSERT: '', UPDATE: 'pending_effective_date,pending_plan_id,pending_price_minor,pending_reason,plan_id,price_minor,updated_at' } },

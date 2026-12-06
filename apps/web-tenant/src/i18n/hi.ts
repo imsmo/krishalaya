@@ -6103,6 +6103,8 @@ export const hi: Messages = {
   'notif.module.impersonation': 'सहायता पहुँच',
   'notif.module.member': 'सदस्य',
   'notif.module.membership': 'सदस्यता',   // PC-56 FOLLOW-11 R-1: membership.past_due / membership.lapsed
+  'notif.module.catalogue': 'दुकान का स्टॉक',   // PC-56 FOLLOW-13 T-3: catalogue.batch_expiring (0270)
+  'notif.module.equipment': 'मशीन किराया',   // PC-56 FOLLOW-13 T-3: equipment.booking_cancelled (0270)
   'notif.module.moderation': 'मॉडरेशन',
   'notif.module.offer': 'ऑफ़र',
   'notif.module.ops': 'संचालन',

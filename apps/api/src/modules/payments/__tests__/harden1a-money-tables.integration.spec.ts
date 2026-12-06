@@ -353,14 +353,18 @@ run('PC-56 HARDEN-1a · 0260 · the money tables trust no one (integration, real
       } finally { await c.query('ROLLBACK'); c.release(); }
     });
 
-    it('kv_admin lost TRUNCATE on payout_batches and bank_accounts; its payout_batches UPDATE (approve / return / preflight) is kept — column-level since 0268', async () => {
+    it('kv_admin lost TRUNCATE on payout_batches and bank_accounts; its payout_batches UPDATE is the preflight record only — column-level since 0268, narrowed by 0270', async () => {
       const v = (await admin.query(`SELECT has_table_privilege('kv_admin','payout_batches','TRUNCATE') pb, has_table_privilege('kv_admin','bank_accounts','TRUNCATE') ba,
                                            has_table_privilege('kv_admin','payout_batches','UPDATE') pbu,
+                                           has_column_privilege('kv_admin','payout_batches','preflight','UPDATE')
+                                             AND has_column_privilege('kv_admin','payout_batches','preflight_at','UPDATE')
+                                             AND has_column_privilege('kv_admin','payout_batches','updated_at','UPDATE') cols,
                                            has_column_privilege('kv_admin','payout_batches','approved_by_admin_id','UPDATE')
-                                             AND has_column_privilege('kv_admin','payout_batches','return_reason','UPDATE')
-                                             AND has_column_privilege('kv_admin','payout_batches','preflight_at','UPDATE') cols`)).rows[0];
-      // HARDEN-2 (0268): the table-wide UPDATE became exactly the approve / return / preflight columns (harden2-payout-gate's grant table)
-      expect(v).toEqual({ pb: false, ba: false, pbu: false, cols: true });
+                                             OR has_column_privilege('kv_admin','payout_batches','return_reason','UPDATE')
+                                             OR has_column_privilege('kv_admin','payout_batches','status','UPDATE') writerless`)).rows[0];
+      // HARDEN-2 (0268): the table-wide UPDATE became exactly the approve / return / preflight columns; FOLLOW-13 (0270, F12-2): the
+      // approve / return columns had no writer after FOLLOW-12 and are revoked (harden2-payout-gate's grant table pins the exact set)
+      expect(v).toEqual({ pb: false, ba: false, pbu: false, cols: true, writerless: false });
     });
   });
 

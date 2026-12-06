@@ -33,6 +33,12 @@ export class ProductBatchRepository {
     const r = await tx.query(`SELECT ${COLS} FROM product_batches WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL FOR UPDATE`, [id, tenantId]);
     return r.rows[0] ? toDomain(r.rows[0]) : null;
   }
+  /** PC-56 FOLLOW-13 T-3: the batch as its reminder names it — read as kv_app inside the organisation's own transaction (RLS), no lock.
+   *  The kv_relay claim stays on its seven granted columns (0267); the store owner and batch number are read here instead. */
+  async getInTx(tx: TxContext, tenantId: string, id: string): Promise<ProductBatch | null> {
+    const r = await tx.query(`SELECT ${COLS} FROM product_batches WHERE id=$1 AND tenant_id=$2 AND deleted_at IS NULL`, [id, tenantId]);
+    return r.rows[0] ? toDomain(r.rows[0]) : null;
+  }
   /** Worker job: in-stock batches expiring within `withinDays` (or already expired), read across tenants on the kv_relay executor.
    *  PC-56 FOLLOW-10b P-2: no `FOR UPDATE SKIP LOCKED` — the job's claim transaction committed before any alert was written, so the
    *  lock guarded nothing; 0267 grants kv_relay SELECT on exactly these seven columns and no UPDATE. */

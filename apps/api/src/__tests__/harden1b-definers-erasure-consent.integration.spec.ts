@@ -442,9 +442,13 @@ run('PC-56 HARDEN-1b · 0261 · definers, erasure and consent trust no one (inte
       expect(await t('kv_admin', 'bank_accounts', 'SELECT')).toBe(true);
       for (const p of ['INSERT', 'UPDATE', 'REFERENCES']) expect([p, await anyCol('kv_admin', 'bank_accounts', p)]).toEqual([p, false]);
       for (const p of ['DELETE', 'TRUNCATE', 'TRIGGER']) expect([p, await t('kv_admin', 'bank_accounts', p)]).toEqual([p, false]);
-      // kv_admin · payout_batches: the UPDATEs admin-api makes (approve / return / preflight) — kept; DELETE / REFERENCES / TRIGGER / TRUNCATE gone
-      // (HARDEN-2, 0268: that UPDATE is now column-level — exactly approve / return / preflight; harden2-payout-gate pins the columns)
+      // kv_admin · payout_batches: the UPDATE admin-api makes — kept; DELETE / REFERENCES / TRIGGER / TRUNCATE gone
+      // (HARDEN-2, 0268: that UPDATE is now column-level; FOLLOW-13, 0270 / F12-2: exactly the preflight record — approve / return had no
+      // writer after FOLLOW-12 and are revoked; harden2-payout-gate pins the columns)
       expect([await t('kv_admin', 'payout_batches', 'SELECT'), await t('kv_admin', 'payout_batches', 'UPDATE'), await anyCol('kv_admin', 'payout_batches', 'UPDATE')]).toEqual([true, false, true]);
+      const adminCols = (await one(`SELECT COALESCE(string_agg(a.attname, ',' ORDER BY a.attname), '') c FROM pg_attribute a
+        WHERE a.attrelid = 'payout_batches'::regclass AND a.attnum > 0 AND NOT a.attisdropped AND has_column_privilege('kv_admin', 'payout_batches', a.attname, 'UPDATE')`)).c;
+      expect(adminCols).toBe('preflight,preflight_at,updated_at');
       for (const p of ['DELETE', 'TRUNCATE', 'TRIGGER']) expect([p, await t('kv_admin', 'payout_batches', p)]).toEqual([p, false]);
       expect(await anyCol('kv_admin', 'payout_batches', 'REFERENCES')).toBe(false);
       // kv_wallet · payout_batches: no writer
