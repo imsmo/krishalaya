@@ -21,7 +21,8 @@ import { IDEMPOTENCY_SERVICE, IdempotencyService } from '../../../../core/idempo
 import { METRICS, Metrics, timed } from '../../../../core/observability/metrics';
 import { AuditWriter } from '../../../../core/audit/audit.writer';
 import { WALLET_SERVICE, WalletPort } from '../../../../core/wallet/wallet.port';
-import { settlementLegsFor, ownerReplanPayload } from '../../domain/payout-settlement';
+import { settlementLegsFor } from '../../domain/payout-settlement';
+import { emitOwnerReplan } from '../../services/payout-owner-notice';
 import { PayoutRepository } from '../../repositories/payout.repository';
 import { PaymentsPublisher } from '../payments.publisher';
 import { PayoutWebhookSignatureError } from '../../domain/payments.errors';
@@ -132,7 +133,9 @@ export class RazorpayPayoutWebhookHandler {
       await this.publisher.payoutFailed(tx, tenantId, p.id, code as string);
       await this.audit.write(tx, { tenantId, actorUserId: 'system', action: 'payout.reversed', entityType: 'payout', entityId: p.id, newValue: { failureCode: code, via }, ip: null });
     }
-    if (plan.ownerNotice) await this.publisher.payoutOwnerReplan(tx, tenantId, p.id, ownerReplanPayload(v, plan, { outcome: settleOutcome, failureCode: code, via }));
+    // PC-56 FOLLOW-22 N-1: the owner's people ride in the payload (resolved in this tx as kv_app); an unidentified payout → the ops signal.
+    await emitOwnerReplan({ audit: this.audit }, tx, tenantId, v, plan, { outcome: settleOutcome, failureCode: code, via },
+      (payload) => this.publisher.payoutOwnerReplan(tx, tenantId, p.id, payload));
   }
 
   /** Parse the RazorpayX payout webhook envelope. Defensive: any shape mismatch → null (ignored). */

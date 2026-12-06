@@ -2703,7 +2703,7 @@ export const gu: Messages = {
   'po.tabHint.processing': 'have bank ma',
   'po.tabHint.failed': 'darek row karan kahe chhe, ane fari prayatna no samay',
   'po.tabHint.success': 'paisa payee na bank ma',
-  'po.tabHint.reversed_cancelled': 'pachu levayu ke javá pehla rokayu',
+  'po.tabHint.reversed_cancelled': 'wallet ma pachu, chukvani nathi thai, ke javá pehla rokayu',
   'po.unmapped': '{count} payout evi sthiti ma chhe je aa tabs ma nathi aavti. Te chhupayela nathi — aa ganatri etla mate chhe ke aa screen par kai adrishya na rahe.',
   'po.batchTitle': 'Aaj raat no batch',
   'po.batchPending': 'Ek {type} batch taiyar chhe ane checker ni raah jue chhe.',
@@ -2737,6 +2737,8 @@ export const gu: Messages = {
   'po.status.success': 'chukvayu',
   'po.status.reversed': 'pachu levayu',
   'po.status.cancelled': 'radd',
+  // PC-56 FOLLOW-22 N-2 (F21-6): a loan / co-op payout that failed posted no wallet leg — never 'reversed' or 'refunded'.
+  'po.status.not_paid': 'chukvani nathi thai',
   'po.fail.insufficient_funds': 'prayatna vakhate puratu balance nahotu',
   'po.fail.invalid_account': 'bank e khata ni vigat nakari',
   'po.fail.bank_declined': 'bank e transfer nakaryu',

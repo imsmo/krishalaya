@@ -2703,7 +2703,7 @@ export const hi: Messages = {
   'po.tabHint.processing': 'abhi bank mein',
   'po.tabHint.failed': 'har row kaaran batati hai, aur agli koshish ka samay',
   'po.tabHint.success': 'paisa payee ke bank mein',
-  'po.tabHint.reversed_cancelled': 'wapas liya gaya ya jaane se pehle roka',
+  'po.tabHint.reversed_cancelled': 'wallet mein wapas, bhugtaan nahin hua, ya jaane se pehle roka',
   'po.unmapped': '{count} payout aisi sthiti mein hain jo in tabs mein nahin aati. Ve chhipe nahin hain — yeh ginti isliye hai ki is screen par kuch bhi adrishya na rahe.',
   'po.batchTitle': 'Aaj raat ka batch',
   'po.batchPending': 'Ek {type} batch taiyaar hai aur checker ka intezaar kar raha hai.',
@@ -2737,6 +2737,8 @@ export const hi: Messages = {
   'po.status.success': 'bhugtan hua',
   'po.status.reversed': 'wapas liya',
   'po.status.cancelled': 'radd',
+  // PC-56 FOLLOW-22 N-2 (F21-6): a loan / co-op payout that failed posted no wallet leg — never 'reversed' or 'refunded'.
+  'po.status.not_paid': 'bhugtaan nahin hua',
   'po.fail.insufficient_funds': 'koshish ke samay paryapt balance nahin tha',
   'po.fail.invalid_account': 'bank ne khaate ka vivaran asweekar kiya',
   'po.fail.bank_declined': 'bank ne transfer se mana kiya',

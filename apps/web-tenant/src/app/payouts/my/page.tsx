@@ -16,6 +16,7 @@ import { getTranslator, getLang } from '../../../lib/i18n';
 import { formatDate } from '@krishalaya/i18n';
 import { moneyText } from '../../../components/Bidi';
 import { bankLabel } from '../../../features/payouts/form';
+import { payoutStatusKey } from '../../../features/payouts/org-console';
 import { requestPayoutAction, addBankAccountAction } from './actions';
 import type { PayoutSummary, BankAccount } from '@krishalaya/sdk-js';
 
@@ -103,7 +104,8 @@ export default async function PayoutsPage(
           empty={t.t('payouts.noHistory')}
           columns={[
             { header: t.t('payouts.colAmount'), cell: (p) => moneyText(p.amountMinor, p.currencyCode, lang) },
-            { header: t.t('payouts.colStatus'), cell: (p) => <span className="kv-badge">{p.status}</span> },
+            // PC-56 FOLLOW-22 N-2: the api's display word, translated — a failed loan / co-op payout reads "not paid", never "reversed"
+            { header: t.t('payouts.colStatus'), cell: (p) => { const k = payoutStatusKey(p); return <span className="kv-badge">{k ? t.t(k) : p.status}</span>; } },
             { header: t.t('payouts.colPurpose'), cell: (p) => p.purpose ?? t.t('common.dash') },
             { header: t.t('payouts.colDate'), cell: (p) => (p.createdAt ? formatDate(p.createdAt, lang) : t.t('common.dash')) },
           ]}

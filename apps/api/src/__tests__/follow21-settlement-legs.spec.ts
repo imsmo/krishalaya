@@ -153,13 +153,14 @@ describe('PC-56 FOLLOW-21 · (2) settlementLegsFor — the producer × outcome t
     const p = loan();
     const pl = ownerReplanPayload(p, settlementLegsFor(p, 'failure'), { outcome: 'failure', failureCode: 'gateway_failed', via: 'webhook' });
     expect(pl).toEqual({ v: 1, payoutId: p.id, producer: 'loan_disbursement', owner: 'tenant_lending_desk', outcome: 'failure', failureCode: 'gateway_failed',
-      referenceType: 'loan_application', referenceId: p.referenceId, walletLegs: 0, via: 'webhook' });
+      referenceType: 'loan_application', referenceId: p.referenceId, walletLegs: 0, via: 'webhook',
+      recipientUserIds: [] });   // PC-56 FOLLOW-22 N-1: the people travel in the payload (resolved by the settle path; none passed here)
   });
 });
 
 // ---- (3) the two callers post exactly the plan --------------------------------------------------------------------------------------
 function executor(p: Payout, gw: { status: 'success' | 'failed'; failureCode?: string }, gate = { verified: true, active: true }) {
-  const tx = { query: jest.fn() };
+  const tx = { query: jest.fn(async () => ({ rows: [] })) };   // PC-56 FOLLOW-22 N-1: the owner notice resolves its people on this client
   const uow = { run: jest.fn((_t: string, fn: (tx: unknown) => unknown) => fn(tx)) };
   const outbox = { write: jest.fn(async () => undefined) };
   const wallet = { post: jest.fn(async () => ({ txnId: 'txn1', alreadyApplied: false })) };
@@ -172,7 +173,7 @@ function executor(p: Payout, gw: { status: 'success' | 'failed'; failureCode?: s
   return { svc, wallet, outbox, audit, repo };
 }
 function settler() {
-  const tx = { query: jest.fn() };
+  const tx = { query: jest.fn(async () => ({ rows: [] })) };   // PC-56 FOLLOW-22 N-1: the owner notice resolves its people on this client
   const outbox = { write: jest.fn(async () => undefined) };
   const wallet = { post: jest.fn(async () => ({ txnId: 'txn1', alreadyApplied: false })) };
   const audit = { write: jest.fn(async () => undefined) };

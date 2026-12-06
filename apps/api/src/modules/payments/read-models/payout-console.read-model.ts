@@ -13,6 +13,7 @@ import {
   type PreflightVerdict,
 } from '../domain/payout-approval';
 import { mapProviderFailureCode } from '../domain/payout-failure-reason.map';
+import { payoutDisplay } from '../domain/payout-settlement';
 
 export interface PayoutQueueRow {
   id: string;
@@ -24,6 +25,10 @@ export interface PayoutQueueRow {
   amountMinor: string;
   currencyCode: string;
   status: string;
+  /** PC-56 FOLLOW-22 N-2 (F21-6): the word to show. `reversed` only for a member's withdrawal (its money went back to the wallet); a loan /
+   *  co-op / unidentified payout that failed posted no wallet leg and reads `not_paid`. Every other status is itself. */
+  displayStatus: string;
+  moneyReturned: boolean;
   tab: string | null;
   lane: 'wage_priority' | 'standard' | 'wage_not_promoted';
   bankLast4: string | null;
@@ -141,6 +146,8 @@ export class PayoutConsoleReadModel {
       amountMinor: r.amountMinor,
       currencyCode: r.currencyCode,
       status: r.status,
+      ...payoutDisplay({ id: r.id, userId: r.userId, idempotencyKey: r.idempotencyKey,
+        ledgerTxnId: r.ledgerTxnId, referenceType: r.referenceType, referenceId: r.referenceId, status: r.status }),
       tab: tabOf(r.status),
       lane: laneOf(r.priority, r.purposeCode),
       bankLast4: r.bankLast4,

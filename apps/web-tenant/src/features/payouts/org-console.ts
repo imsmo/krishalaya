@@ -175,3 +175,13 @@ export function kpiCount(counts: Record<string, number>, tab: QueueTab): number 
   };
   return map[tab].reduce((n, s) => n + (counts[s] ?? 0), 0);
 }
+
+/** PC-56 FOLLOW-22 N-2 (F21-6) · THE WORD A PAYOUT'S STATUS IS SHOWN WITH. The api derives `displayStatus` from the payout's producer: a
+ *  loan / co-op payout that failed posted no wallet leg, so it reads `not_paid` — never "reversed" or "refunded"; a member's withdrawal
+ *  keeps `reversed` (its money really went back to the wallet). Every surface renders this key, never `status` itself. `null` for a word
+ *  with no key (the caller shows the raw value rather than inventing one). */
+export const PAYOUT_STATUS_WORDS = ['queued', 'processing', 'failed', 'success', 'reversed', 'cancelled', 'not_paid'] as const;
+export function payoutStatusKey(p: { status: string; displayStatus?: string | null }): string | null {
+  const s = p.displayStatus || p.status;
+  return (PAYOUT_STATUS_WORDS as readonly string[]).includes(s) ? `po.status.${s}` : null;
+}

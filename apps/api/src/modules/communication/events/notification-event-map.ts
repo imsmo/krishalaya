@@ -164,6 +164,12 @@ export const NOTIFICATION_EVENT_MAP: readonly NotificationMapEntry[] = [
   // PC-56 FOLLOW-18 D-1: the stall-release clock (dark behind `payout_batch_stall_release`, 0275) tells the batch's MAKER that N payouts that
   // were never sent left the approved batch, unpaid, and wait for the next batch. Catalogue 0275, push + in-app × en/hi/gu in seed core/0007.
   { outboxType: 'payments.payout_batch_items_released', eventCode: 'payout.batch_items_released', recipientKeys: ['makerUserId'] },
+  // PC-56 FOLLOW-22 N-1 (F21-4): a loan disbursement or co-op payout that could not be completed posted NO wallet leg (FOLLOW-21), so its
+  // OWNER must re-plan it. The settling transaction resolves the people as kv_app (domain/payout-settlement.ts OWNER_RECIPIENTS: a loan →
+  // the tenant's live holders of `payout.approve`; a co-op run → its live tenant_admins) into `recipientUserIds`. Catalogue 0277, push +
+  // in-app × en/hi/gu in seed core/0007; no amount, no bank detail, no payee name ("a payee"). `onlyWhen` owner: an UNIDENTIFIED payout's
+  // event (owner `platform_ops`) never notifies a tenant member — platform ops get the FOLLOW-19 audit signal instead. A system act.
+  { outboxType: 'payments.payout_owner_replan',  eventCode: 'payout.owner_replan',  recipientKeys: ['recipientUserIds'], onlyWhen: { key: 'owner', values: ['tenant_lending_desk', 'coop_admin'] } },
   // PC-56 ADMIN-9b · **W008 CALLS TENANT VISIBILITY "THE POLICY" AND NOTHING EMITTED ANYTHING.** A platform operator
   // could open a farmer's account, read their invoices and their wallet statement, and the farmer was told nothing —
   // by any channel, ever. The grant, its audit row and this event are now one transaction, so a session cannot exist

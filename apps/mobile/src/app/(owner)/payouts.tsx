@@ -61,7 +61,8 @@ export default function Payouts() {
             <Card style={styles.card}>
               <View style={styles.row}>
                 <MoneyText minor={item.amountMinor} currencyCode={item.currencyCode} langCode={lang} size="md" />
-                <StatusPill label={t(`owner.payoutStatus.${item.status}`, { defaultValue: item.status })} tone={statusTone(item.status)} />
+                {/* PC-56 FOLLOW-22 N-2: the api's display word — a failed loan / co-op payout reads "Not paid", never "Reversed" */}
+                <StatusPill label={t(`owner.payoutStatus.${item.displayStatus ?? item.status}`, { defaultValue: item.displayStatus ?? item.status })} tone={item.displayStatus === 'not_paid' ? 'danger' : statusTone(item.status)} />
               </View>
               {item.createdAt ? <Text style={styles.date}>{formatDate(item.createdAt, lang, DT)}</Text> : null}
             </Card>

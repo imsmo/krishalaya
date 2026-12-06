@@ -414,7 +414,10 @@ export interface InvoiceDownload { invoiceNo: string; url: string; expiresInSec:
 // failureReason/failureReasonLocalized (KV-BL-023, 03_API_CONTRACT_DELTA.md §payouts): both null unless status
 // is 'failed'/'reversed'. failureReason is the raw provider text (kept, additive); failureReasonLocalized is the
 // stable, locale-resolved label (payout_failure_reason lookup_values, via mapProviderFailureCode() server-side).
-export interface PayoutSummary { id: string; status: string; amountMinor: string; currencyCode: string; purpose?: string; createdAt?: string; failureReason?: string | null; failureReasonLocalized?: string | null; }
+export interface PayoutSummary { id: string; status: string; amountMinor: string; currencyCode: string; purpose?: string; createdAt?: string; failureReason?: string | null; failureReasonLocalized?: string | null;
+  /** PC-56 FOLLOW-22 N-2: the word to SHOW (render this, not `status`). `not_paid` = a loan / co-op payout that failed with no wallet leg;
+   *  `reversed` only for a member's withdrawal, whose money went back to the wallet. Optional: an older server omits it. */
+  displayStatus?: string; moneyReturned?: boolean; }
 /** Reconciled wallet balance (server-truth, bigint minor-unit strings). */
 export interface WalletBalance { userId: string; currencyCode: string; availableMinor: string; heldMinor: string; isFrozen: boolean; }
 /** One ledger entry in the caller's wallet statement. amountMinor is SIGNED (+credit / −debit). */

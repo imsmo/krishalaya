@@ -185,6 +185,13 @@ The money-OUT pipeline now has its batching, async-confirmation, and reconciliat
   withdrawal settles Payouts → Gateway (success) or the exact inverse of its reservation (failure), every leg in the payout's
   currency; a loan-disbursement or co-op-run payout was never reserved, so it posts NO legs, and on failure its owner gets
   `payments.payout_owner_replan` (outbox) to re-plan the money. No outcome credits a user wallet whose debit is not identified.
+- **Owner notice and the truthful word** (PC-56 FOLLOW-22, migration 0277) — `services/payout-owner-notice.ts` writes the owner
+  notice for both settle paths and puts the people in it (`recipientUserIds`, resolved as kv_app in the settling transaction by
+  `repositories/payout-owner-recipients.repository.ts`): a loan → the tenant's live holders of `payout.approve`; a co-op run → its
+  live `tenant_admin`s; an unidentified payout → nobody in the tenant, and one ops audit row `payout.owner_replan_escalated`
+  (actor system). The notification map routes it to `payout.owner_replan` (push + in-app × en/hi/gu, no amount, no payee name).
+  Every payout status a surface shows carries `displayStatus` / `moneyReturned` (`payoutDisplay`): a failed loan / co-op /
+  unidentified payout reads `not_paid`; only a member's withdrawal reads `reversed` (its money went back). `status` is unchanged.
 - **Monitoring + recon jobs** — live in **apps/worker** (PC-56 PAY-9; the copies that used to sit here were never
   scheduled by anything): `payout-queue-monitor` (every 5 min) gauges payouts the executor may claim that waited >15 min,
   and payouts 'processing' >2 h without a gateway confirmation; `payout-gateway-recon` (once per UTC day) records a

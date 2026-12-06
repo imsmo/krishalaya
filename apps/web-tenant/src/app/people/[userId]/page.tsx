@@ -32,6 +32,7 @@ import {
 } from '../../../features/people/suspension';
 import { suspendMemberAction, reinstateMemberAction } from './actions';
 import { RevealField } from '../RevealField';
+import { payoutStatusKey } from '../../../features/payouts/org-console';
 import { DirArrow } from '../../../components/DirArrow'; // PC-56 RTL-1b-1: the arrow flips under dir="rtl"
 
 export const dynamic = 'force-dynamic';
@@ -293,7 +294,8 @@ export default async function MemberPage(
                 {a.label ? ` · ${a.label}` : ''}
                 {a.amountMinor ? ` · ${moneyText(a.amountMinor, 'INR', lang)}` : ''}
               </span>
-              <span className="kv-notif-meta">{a.status} · {formatRelative(a.at, lang)}</span>
+              {/* PC-56 FOLLOW-22 N-2: a payout's status is the api's display word, translated ("not paid", never "reversed", for a failed loan / co-op payout) */}
+              <span className="kv-notif-meta">{a.kind === 'payout' && payoutStatusKey(a) ? t.t(payoutStatusKey(a) as string) : a.status} · {formatRelative(a.at, lang)}</span>
             </li>
           ))}
         </ul>

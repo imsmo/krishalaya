@@ -25,6 +25,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { READ_REPLICA, ReadReplicaProvider } from '../../../core/database/read-replica.provider';
 import { maskPhone } from './member-roster.read-model';
+import { payoutDisplay } from '../../payments/domain/payout-settlement';
 
 export interface MemberRoleDetail {
   roleCode: string;
@@ -70,6 +71,8 @@ export interface MemberActivityItem {
   /** Minor units where the item carries money; null where it does not. */
   amountMinor: string | null;
   label: string;
+  /** For a payout: PC-56 FOLLOW-22 N-2's display word (`not_paid` for a loan / co-op payout that failed with no wallet leg; `reversed` only
+   *  for a member's withdrawal, whose money went back). For a listing: its status. */
   status: string;
 }
 
@@ -334,8 +337,11 @@ export class MemberDetailReadModel {
   private async activity(tenantId: string, userId: string, limit = 8): Promise<MemberActivityItem[]> {
     const db = this.replica.forTenant(tenantId);
     const [payouts, listings] = await Promise.all([
-      db.query<{ at: string; amount_minor: string; status: string; purpose: string | null }>(
-        `SELECT p.created_at AS at, p.amount_minor::text AS amount_minor, p.status::text AS status, lv.code AS purpose
+      db.query<{ at: string; amount_minor: string; status: string; purpose: string | null; id: string; user_id: string | null;
+                 idempotency_key: string; ledger_txn_id: string | null; reference_type: string | null; reference_id: string | null }>(
+        `SELECT p.created_at AS at, p.amount_minor::text AS amount_minor, p.status::text AS status, lv.code AS purpose,
+                p.id::text AS id, p.user_id::text AS user_id, p.idempotency_key, p.ledger_txn_id::text AS ledger_txn_id,
+                p.reference_type, p.reference_id::text AS reference_id
            FROM payouts p
            LEFT JOIN lookup_values lv ON lv.id = p.purpose_id
           WHERE p.tenant_id = $1 AND p.user_id = $2 AND p.deleted_at IS NULL
@@ -355,7 +361,8 @@ export class MemberDetailReadModel {
         // The purpose is the label, because "₹44,660 · wage" and "₹44,660 · settlement" are different events to a
         // member desk. A purpose the lookup cannot name renders as the empty string rather than as "settlement".
         label: x.purpose ? String(x.purpose) : '',
-        status: String(x.status),
+        status: payoutDisplay({ id: x.id, userId: x.user_id, idempotencyKey: String(x.idempotency_key ?? ''), ledgerTxnId: x.ledger_txn_id,
+          referenceType: x.reference_type, referenceId: x.reference_id, status: String(x.status) }).displayStatus,
       })),
       ...listings.rows.map((x) => ({
         kind: 'listing' as const,

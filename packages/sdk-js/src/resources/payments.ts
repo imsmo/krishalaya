@@ -221,7 +221,10 @@ export type PayoutRetryPlan =
 export interface PayoutQueueRow {
   id: string; payeeName: string | null; payeePhone: string | null; purposeCode: string;
   referenceType: string | null; referenceId: string | null; amountMinor: string; currencyCode: string;
-  status: string; tab: string | null; lane: 'wage_priority' | 'standard' | 'wage_not_promoted';
+  status: string;
+  /** PC-56 FOLLOW-22 N-2: the word to show (`not_paid` for a loan / co-op payout that failed with no wallet leg). Optional: older servers. */
+  displayStatus?: string; moneyReturned?: boolean;
+  tab: string | null; lane: 'wage_priority' | 'standard' | 'wage_not_promoted';
   bankLast4: string | null; bankVerified: boolean; failureBucket: string | null;
   retry: PayoutRetryPlan | null; batchId: string | null; createdAt: string;
 }

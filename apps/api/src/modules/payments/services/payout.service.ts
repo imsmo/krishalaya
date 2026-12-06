@@ -22,7 +22,8 @@ import { WALLET_SERVICE, WalletPort } from '../../../core/wallet/wallet.port';
 import { userMain, platform, PlatformAccount } from '../../../core/wallet/account-codes';
 import { uuidv7 } from '../../../core/database/uuid.util';
 import { Payout, PayoutProps } from '../domain/payout.entity';
-import { settlementLegsFor, ownerReplanPayload, PAYOUT_OWNER_REPLAN_EVENT, SettlementOutcome } from '../domain/payout-settlement';
+import { settlementLegsFor, payoutDisplay, PAYOUT_OWNER_REPLAN_EVENT, SettlementOutcome } from '../domain/payout-settlement';
+import { emitOwnerReplan } from './payout-owner-notice';
 import { mapProviderFailureCode, PAYOUT_FAILURE_REASON_FALLBACK } from '../domain/payout-failure-reason.map';
 import { PayoutRepository } from '../repositories/payout.repository';
 import { PAYOUT_GATEWAY, PayoutGateway } from '../gateway/payout-gateway.port';
@@ -202,10 +203,9 @@ export class PayoutService {
     if (plan.legs.length > 0) {
       await this.wallet.post(tx, { tenantId, txnType: 'payout', idempotencyKey: plan.idempotencyKey, referenceType: 'payout', referenceId: v.id, initiatedBy: 'system', legs: plan.legs });
     }
-    if (plan.ownerNotice) {
-      await this.outbox.write(tx, { tenantId, aggregateType: 'payout', aggregateId: v.id, eventType: PAYOUT_OWNER_REPLAN_EVENT,
-        payload: ownerReplanPayload(v, plan, { outcome, failureCode, via: 'executor' }) });
-    }
+    // PC-56 FOLLOW-22 N-1: the owner's people ride in the payload (emitOwnerReplan resolves them in this tx; unidentified → ops signal).
+    await emitOwnerReplan({ audit: this.audit }, tx, tenantId, v, plan, { outcome, failureCode, via: 'executor' },
+      (payload) => this.outbox.write(tx, { tenantId, aggregateType: 'payout', aggregateId: v.id, eventType: PAYOUT_OWNER_REPLAN_EVENT, payload }));
   }
 
   /** KV-BL-023 (03_API_CONTRACT_DELTA.md §payouts, PILOT-BLOCKING, screens 442/516): `lang` defaults to 'en' for
@@ -238,6 +238,9 @@ export class PayoutService {
       id: v.id, status: v.status, amountMinor: v.amountMinor.toString(), currencyCode: v.currencyCode,
       bankAccountId: v.bankAccountId, createdAt: v.createdAt,
       failureReason: v.failureReason, failureReasonLocalized,
+      // PC-56 FOLLOW-22 N-2 (F21-6): the WORD a surface shows. `reversed` is true only for a member's withdrawal (its money went back to the
+      // wallet); a loan / co-op / unidentified payout that failed posted no wallet leg, so it reads `not_paid`. `status` is unchanged.
+      ...payoutDisplay(v),
     };
   }
 }

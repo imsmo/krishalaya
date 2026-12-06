@@ -139,6 +139,8 @@ describe('PC-56 FOLLOW-13 · (4) T-3 · every code the three dark clocks emit re
     { job: 'membership-lapse (FOLLOW-11)', outboxType: 'memberships.expired' },
     // PC-56 FOLLOW-14 F13-3: the plan_downgrade_apply worker clock's notice (FOLLOW-13 finding F13-3) is held to the same rule
     { job: 'pending-plan-change (FOLLOW-10b, worker)', outboxType: 'tenancy.plan_change_applied' },
+    // PC-56 FOLLOW-22 N-1 (F21-4): the payout settle paths' owner notice (a failed loan / co-op payout) is held to the same rule
+    { job: 'payout settlement (FOLLOW-21 executor / webhook / reconciliation)', outboxType: 'payments.payout_owner_replan' },
   ];
   const backfill = SEED_NOTICES.indexOf('-- NOTE (TENANT-6d-1): the block above sits BEFORE this backfill on purpose.');
   /** `code/channel/lang` for every active platform template row in seed core/0007 ABOVE its version backfill. */

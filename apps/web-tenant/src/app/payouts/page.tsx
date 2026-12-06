@@ -24,7 +24,7 @@ import { formatDate } from '@krishalaya/i18n';
 import { moneyText } from '../../components/Bidi';
 import { DataTable } from '../../components/DataTable';
 import {
-  QUEUE_TABS, earliestExecuteLocal, kpiCount, laneKey, refusalKey, retryBlockedBy, retryKey, retryView, tabFilter,
+  QUEUE_TABS, earliestExecuteLocal, kpiCount, laneKey, payoutStatusKey, refusalKey, retryBlockedBy, retryKey, retryView, tabFilter,
 } from '../../features/payouts/org-console';
 import { prepareBatchAction, retryPayoutAction } from './actions';
 import type { PayoutQueuePage, PayoutBatchRow } from '@krishalaya/sdk-js';
@@ -43,6 +43,7 @@ export default async function PayoutsPage(
   const searchParams = await props.searchParams;
   await requireSession('/payouts');
   const t = await getTranslator();
+  const statusWord = (r: { status: string; displayStatus?: string | null }) => { const k = payoutStatusKey(r); return k ? t.t(k) : r.status; };
   const lang = await getLang();
   const canApprove = await tenantHasPerm('payout.approve');
   const canPrepare = await tenantHasPerm('payout.prepare');
@@ -165,7 +166,8 @@ export default async function PayoutsPage(
                 const blocked = retryBlockedBy(r, { canApprove });
                 return (
                   <>
-                    <span className={`kv-badge kv-badge--${r.status}`}>{t.t(`po.status.${r.status}`)}</span>
+                    {/* PC-56 FOLLOW-22 N-2: the api's display word — a failed loan / co-op payout reads "not paid", never "reversed" */}
+                    <span className={`kv-badge kv-badge--${r.displayStatus ?? r.status}`}>{statusWord(r)}</span>
                     {r.status === 'failed' && r.failureBucket && (
                       <span className="kv-muted"> {t.t(`po.fail.${r.failureBucket}`)}</span>
                     )}

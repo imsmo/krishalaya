@@ -92,7 +92,9 @@ const ICON_FG: Record<PayoutKind, string> = { success: color.successDark, pendin
 const ICON_GLYPH: Record<PayoutKind, string> = { success: '✓', pending: '⏱', failed: '!' };
 
 function PayoutRow({ payout, t, lang }: { payout: PayoutSummary; t: (k: string) => string; lang: string }) {
-  const kind = payoutKind(payout.status);
+  // PC-56 FOLLOW-22 N-2: a failed loan / co-op payout (displayStatus `not_paid`) is a failure that returned nothing — "NOT PAID", never held
+  const notPaid = payout.displayStatus === 'not_paid';
+  const kind = notPaid ? 'failed' : payoutKind(payout.status);
   const title = payout.purpose ? safeT(t, `payout.purpose.${payout.purpose}`, 'payout.purpose.generic') : t('payout.purpose.generic');
   const date = (() => { try { return payout.createdAt ? formatDate(payout.createdAt, lang, { dateStyle: 'medium' }) : ''; } catch { return ''; } })();
   const meta = kind === 'pending' ? t('payout.inEscrow') : date;
@@ -109,7 +111,7 @@ function PayoutRow({ payout, t, lang }: { payout: PayoutSummary; t: (k: string) 
           <Text style={[styles.amtSign, { color: ICON_FG[kind] }]}>{sign.trim()}</Text>
           <MoneyText minor={payout.amountMinor} currencyCode={payout.currencyCode} langCode={lang} size="md" tone={kind === 'failed' ? 'negative' : kind === 'pending' ? 'default' : 'positive'} />
         </View>
-        <Text style={[styles.amtStatus, { color: ICON_FG[kind] }]}>{t(`payout.status.${kind}`)}</Text>
+        <Text style={[styles.amtStatus, { color: ICON_FG[kind] }]}>{t(notPaid ? 'payout.status.not_paid' : `payout.status.${kind}`)}</Text>
       </View>
     </View>
   );

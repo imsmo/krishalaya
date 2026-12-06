@@ -352,6 +352,8 @@ export class PayoutBatchRepository {
     failureCode: string | null; failureReason: string | null; autoAttempts: number; nextRetryAt: Date | null;
     bankLast4: string | null; bankVerified: boolean; payeeName: string | null; payeePhone: string | null;
     batchId: string | null; createdAt: Date;
+    /** PC-56 FOLLOW-22 N-2: the producer's durable columns (domain/payout-settlement.ts `producerOf`), for the truthful word only. */
+    idempotencyKey: string; ledgerTxnId: string | null;
   }>> {
     const params: unknown[] = [opts.tenantId];
     const p = (v: unknown) => { params.push(v); return `$${params.length}`; };
@@ -365,7 +367,8 @@ export class PayoutBatchRepository {
               p.status::text AS status, p.priority, p.failure_code, p.failure_reason,
               p.auto_attempts, p.next_retry_at, ba.account_last4 AS bank_last4,
               (kv_bank_account_verified(ba.penny_verified_at, ba.penny_name_result)) AS bank_verified,
-              u.full_name AS payee_name, u.phone AS payee_phone, p.batch_id::text AS batch_id, p.created_at
+              u.full_name AS payee_name, u.phone AS payee_phone, p.batch_id::text AS batch_id, p.created_at,
+              p.idempotency_key, p.ledger_txn_id::text AS ledger_txn_id
          FROM payouts p
          LEFT JOIN bank_accounts ba ON ba.id = p.bank_account_id
          LEFT JOIN lookup_values lv ON lv.id = p.purpose_id
@@ -379,6 +382,7 @@ export class PayoutBatchRepository {
       failureReason: x.failure_reason ?? null, autoAttempts: Number(x.auto_attempts ?? 0),
       nextRetryAt: x.next_retry_at ?? null, bankLast4: x.bank_last4 ?? null, bankVerified: Boolean(x.bank_verified),
       payeeName: x.payee_name ?? null, payeePhone: x.payee_phone ?? null, batchId: x.batch_id ?? null, createdAt: x.created_at,
+      idempotencyKey: String(x.idempotency_key ?? ''), ledgerTxnId: x.ledger_txn_id ?? null,
     }));
   }
 

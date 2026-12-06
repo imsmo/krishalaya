@@ -1231,6 +1231,24 @@ INSERT INTO notification_event_variables (event_code, name, source_ref, sample_v
  ('payout.batch_items_released','payoutCount','the number of never-sent payouts the stall release took out of the batch (PayoutBatchRepository.releaseStalled)','2',true)
 ON CONFLICT (event_code, name) DO NOTHING;
 
+-- PC-56 FOLLOW-22 N-1 · **A FAILED LOAN OR CO-OP PAYOUT REACHES ITS OWNER** (F21-4). Migration 0277 catalogues the event AND carries these
+-- six rows with their serving versions (also here, ON CONFLICT DO NOTHING, so a seed-only database has them; a unit spec pins the two copies
+-- byte-identical). The map routes `payments.payout_owner_replan` to it, recipients = `recipientUserIds` (a loan → the tenant's live holders
+-- of payout.approve; a co-op run → its live tenant_admins), only for those two owner kinds. Push + in-app × en/hi/gu. NO AMOUNT, no bank
+-- detail, no payee name ("a payee"), no variables. Above the backfill.
+INSERT INTO notification_events (code, default_name, priority, default_channels, user_can_opt_out, batchable) VALUES
+ ('payout.owner_replan', 'A payout could not be completed and must be planned again', 'important', '["push","inapp"]', true, false)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO notification_templates (event_code, channel, language_code, tenant_id, subject, body, provider_template_ref, is_active) VALUES
+ ('payout.owner_replan','push','en',NULL,'A payout was not completed','A payout to a payee could not be completed. No money has left your account for it. It needs to be planned again.',NULL,true),
+ ('payout.owner_replan','push','hi',NULL,'एक भुगतान पूरा नहीं हुआ','एक प्राप्तकर्ता को भेजा गया भुगतान पूरा नहीं हो सका। इसके लिए आपके खाते से कोई पैसा नहीं गया है। इसकी योजना फिर से बनानी होगी।',NULL,true),
+ ('payout.owner_replan','push','gu',NULL,'એક ચુકવણી પૂર્ણ થઈ નહીં','એક પ્રાપ્તકર્તાને મોકલેલી ચુકવણી પૂર્ણ થઈ શકી નહીં. તેના માટે તમારા ખાતામાંથી કોઈ પૈસા ગયા નથી. તેનું આયોજન ફરીથી કરવું પડશે.',NULL,true),
+ ('payout.owner_replan','inapp','en',NULL,'A payout was not completed','A payout to a payee could not be completed. No money has left your account for it. It needs to be planned again.',NULL,true),
+ ('payout.owner_replan','inapp','hi',NULL,'एक भुगतान पूरा नहीं हुआ','एक प्राप्तकर्ता को भेजा गया भुगतान पूरा नहीं हो सका। इसके लिए आपके खाते से कोई पैसा नहीं गया है। इसकी योजना फिर से बनानी होगी।',NULL,true),
+ ('payout.owner_replan','inapp','gu',NULL,'એક ચુકવણી પૂર્ણ થઈ નહીં','એક પ્રાપ્તકર્તાને મોકલેલી ચુકવણી પૂર્ણ થઈ શકી નહીં. તેના માટે તમારા ખાતામાંથી કોઈ પૈસા ગયા નથી. તેનું આયોજન ફરીથી કરવું પડશે.',NULL,true)
+ON CONFLICT DO NOTHING;
+
 -- NOTE (TENANT-6d-1): the block above sits BEFORE this backfill on purpose. The first draft appended it to the END
 -- of the file and the three new SMS rows shipped with `serving_version_id = NULL` - which is EXACTLY the defect
 -- TENANT-6c-2 closed (0122's send-time gate INNER JOINs the serving version, so an unversioned template resolves to

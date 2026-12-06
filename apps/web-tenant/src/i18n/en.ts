@@ -2707,7 +2707,7 @@ export const en: Messages = {
   'po.tabHint.processing': 'at the bank now',
   'po.tabHint.failed': 'each row states why, and when it will be tried again',
   'po.tabHint.success': 'money in the payee’s bank',
-  'po.tabHint.reversed_cancelled': 'clawed back or stopped before leaving',
+  'po.tabHint.reversed_cancelled': 'money returned to the wallet, not paid, or stopped before leaving',
   'po.unmapped': '{count} payouts are in a status none of these tabs cover. They are not hidden — this count is here so nothing on this screen is invisible.',
   'po.batchTitle': 'Tonight’s batch',
   'po.batchPending': 'A {type} batch is prepared and waiting on a checker.',
@@ -2741,6 +2741,8 @@ export const en: Messages = {
   'po.status.success': 'paid',
   'po.status.reversed': 'reversed',
   'po.status.cancelled': 'cancelled',
+  // PC-56 FOLLOW-22 N-2 (F21-6): a loan / co-op payout that failed posted no wallet leg — never 'reversed' or 'refunded'.
+  'po.status.not_paid': 'not paid',
   'po.fail.insufficient_funds': 'not enough balance at the time of the attempt',
   'po.fail.invalid_account': 'the bank rejected the account details',
   'po.fail.bank_declined': 'the bank declined the transfer',

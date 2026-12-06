@@ -2648,7 +2648,7 @@ export const ar: Messages = {
   'po.tabHint.processing': 'في البنك الآن',
   'po.tabHint.failed': 'كل صف يوضح السبب، ومتى ستُعاد المحاولة',
   'po.tabHint.success': 'الأموال في بنك المستفيد',
-  'po.tabHint.reversed_cancelled': 'مسترجعة أو أوقفت قبل الخروج',
+  'po.tabHint.reversed_cancelled': 'أُعيدت إلى المحفظة، أو لم تُدفع، أو أوقفت قبل الخروج',
   'po.unmapped': '{count} دفعة في حالة لا تغطيها أي من علامات التبويب هذه. إنها ليست مخفية — هذا العدد هنا حتى لا يكون شيء في هذه الشاشة غير مرئي.',
   'po.batchTitle': 'دفعة الليلة',
   'po.batchPending': 'دفعة {type} مُعدّة وبانتظار المُدقّق.',
@@ -2682,6 +2682,8 @@ export const ar: Messages = {
   'po.status.success': 'مدفوعة',
   'po.status.reversed': 'معكوسة',
   'po.status.cancelled': 'ملغاة',
+  // PC-56 FOLLOW-22 N-2 (F21-6): a loan / co-op payout that failed posted no wallet leg — never 'reversed' or 'refunded'.
+  'po.status.not_paid': 'لم يُدفع',
   'po.fail.insufficient_funds': 'الرصيد غير كافٍ وقت المحاولة',
   'po.fail.invalid_account': 'رفض البنك تفاصيل الحساب',
   'po.fail.bank_declined': 'رفض البنك التحويل',
