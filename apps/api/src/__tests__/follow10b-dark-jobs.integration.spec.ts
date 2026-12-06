@@ -48,6 +48,7 @@ const fresh = () => randomBytes(24).toString('hex');
 run('PC-56 FOLLOW-10b · two idle jobs, built and dark: OFF runs no query; ON does exactly the domain\'s act (integration, kv_relay login)', () => {
   let admin: Pool; let relay: Pool; let pools: PgPoolProvider; let cache: InMemoryCacheService;
   let batchClock: BatchExpiryAlertsClock; let timeoutClock: BookingConfirmTimeoutClock;
+  let bookingRepo: EquipmentBookingRepository; let rentals: EquipmentBookingService;
   const walletCalls: string[] = [];
   const tenant = randomUUID(); const owner = randomUUID(); const renter = randomUUID();
   const B: Record<string, string> = {};   // product batches
@@ -85,8 +86,8 @@ run('PC-56 FOLLOW-10b · two idle jobs, built and dark: OFF runs no query; ON do
     batchClock = new BatchExpiryAlertsClock(cadenceOf('batch-expiry-alerts'), batchRepo, batches, flags);
     // THE WALLET IS A TRIPWIRE: the timeout moves no money, so any call is recorded and refused
     const wallet = new Proxy({}, { get: (_t, p) => (...args: unknown[]) => { walletCalls.push(String(p)); void args; throw new Error('FOLLOW-10b: no money may move'); } });
-    const bookingRepo = new EquipmentBookingRepository(replica as never);
-    const rentals = new EquipmentBookingService(uow, outbox, idem, metrics, audit, config, wallet as never, bookingRepo,
+    bookingRepo = new EquipmentBookingRepository(replica as never);
+    rentals = new EquipmentBookingService(uow, outbox, idem, metrics, audit, config, wallet as never, bookingRepo,
       new EquipmentAssetRepository(replica as never), new EquipmentRateRepository(replica as never));
     timeoutClock = new BookingConfirmTimeoutClock(cadenceOf('equipment-booking-confirm-timeout'), bookingRepo, rentals, flags);
 
@@ -112,6 +113,7 @@ run('PC-56 FOLLOW-10b · two idle jobs, built and dark: OFF runs no query; ON do
     await booking('requestedLate', 'requested', -3); await booking('quotedLate', 'quoted', -2, 80000);
     await booking('requestedFuture', 'requested', 24); await booking('confirmedLate', 'confirmed', -2, 80000);
     await booking('cancelledLate', 'cancelled', -5);
+    await booking('confirmedDaysLate', 'confirmed', -72, 120000);   // HARDEN-2 L41: long overdue, escrow held
     for (const k of [BATCH_EXPIRY_ALERTS_FLAG, EQUIPMENT_BOOKING_TIMEOUT_FLAG]) await setFlag(k, false);   // as seeded
   });
   afterAll(async () => {
@@ -170,6 +172,31 @@ run('PC-56 FOLLOW-10b · two idle jobs, built and dark: OFF runs no query; ON do
       // a second tick finds nothing more to do for these hires
       await timeoutClock.tick(countingRelay(), new Date());
       expect(await events(Object.values(K), 'equipment.booking_cancelled')).toEqual({ [K.requestedLate]: 1, [K.quotedLate]: 1 });
+    } finally { await setFlag(EQUIPMENT_BOOKING_TIMEOUT_FLAG, false); }
+  });
+
+  it('(5) HARDEN-2 L41 · an OVERDUE CONFIRMED hire (escrow held) is never touched by the timeout job: not claimed, not cancelled — even when handed to timeout() directly — no event, no money', async () => {
+    const snap = async (id: string) => (await admin.query(`SELECT status::text AS s, advance_minor::text AS a, updated_at, deleted_at FROM equipment_bookings WHERE id = $1`, [id])).rows[0];
+    const confirmed = [K.confirmedLate, K.confirmedDaysLate];
+    const before = await Promise.all(confirmed.map(snap));
+    expect(before.map((b) => b.s)).toEqual(['confirmed', 'confirmed']);
+    await setFlag(EQUIPMENT_BOOKING_TIMEOUT_FLAG, true);
+    try {
+      // the claim, as kv_relay, a week in the future (everything is overdue by then): no confirmed hire is in it
+      const c = await relay.connect();
+      try {
+        await c.query('BEGIN');
+        const due = await bookingRepo.findDueToTimeout({ query: (sql: string, params?: unknown[]) => c.query(sql, params as any[]) as any, tenantId: '', userId: 'system' } as never,
+          new Date(Date.now() + 7 * 24 * 3600_000), 100_000);
+        expect(due.map((d) => d.id).filter((id) => confirmed.includes(id))).toEqual([]);
+      } finally { await c.query('ROLLBACK'); c.release(); }
+      // a real tick, then the service's own timeout() handed the confirmed hires directly: its FOR UPDATE re-read refuses to act
+      expect((await timeoutClock.tick(countingRelay(), new Date())).failed).toBe(0);
+      for (const id of confirmed) await rentals.timeout(tenant, id);
+      expect(await Promise.all(confirmed.map(snap))).toEqual(before);
+      expect(await events(confirmed, 'equipment.booking_cancelled')).toEqual({});
+      expect(walletCalls).toEqual([]);
+      expect((await admin.query(`SELECT count(*)::int AS n FROM ledger_transactions WHERE reference_id = ANY($1::uuid[])`, [confirmed])).rows[0].n).toBe(0);
     } finally { await setFlag(EQUIPMENT_BOOKING_TIMEOUT_FLAG, false); }
   });
 

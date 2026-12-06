@@ -90,21 +90,25 @@ export function approveBlockedBy(
   if (v.status !== 'pending_approval') return 'notPending';
   if (v.window !== 'open_for_approval') return 'locked';
   if (!perms.canApprove) return 'noPermission';
-  // Below the tenant's threshold the maker may sign their own batch; at or above it, they may not.
-  if (v.needsChecker && v.viewerIsMaker) return 'youPrepared';
+  // PC-56 HARDEN-2 (R-4): money out always needs two people — the maker never signs their own batch, at any total
+  // (the API refuses PAYOUT_BATCH_SAME_PERSON and the database's unconditional CHECK refuses it too). `needsChecker` is
+  // always true now and is deliberately NOT read: no value the server sends can let the maker sign.
+  if (v.viewerIsMaker) return 'youPrepared';
   if (preflightBlocks(v.preflight.lines)) return 'preflightFailed';
   return null;
 }
 
 /** Rejecting does NOT require the pre-flight to pass — refusing a batch that failed its checks is precisely
- *  what a checker is for. It does require the reason, and the window. */
+ *  what a checker is for. It does require the reason, the window, and (HARDEN-2) a second person: a decision,
+ *  either way, is never the maker's — left undecided, the batch expires at its cut-off. */
 export function rejectBlockedBy(
-  v: { status: string; window: string },
+  v: { status: string; window: string; viewerIsMaker?: boolean },
   perms: { canApprove: boolean },
-): 'notPending' | 'locked' | 'noPermission' | null {
+): 'notPending' | 'locked' | 'noPermission' | 'youPrepared' | null {
   if (v.status !== 'pending_approval') return 'notPending';
   if (v.window !== 'open_for_approval') return 'locked';
   if (!perms.canApprove) return 'noPermission';
+  if (v.viewerIsMaker) return 'youPrepared';
   return null;
 }
 
@@ -113,10 +117,11 @@ export function isNoteLongEnough(note: string | undefined | null): boolean {
   return (note ?? '').trim().length >= NOTE_FLOOR;
 }
 
-/** The sentence under the Approve button: which rule is actually in force for THIS batch. A screen that said
- *  "maker-checker" over a batch below the tenant's threshold would be describing a control that did not run. */
-export function checkerRuleKey(needsChecker: boolean): 'po.rule.twoHumans' | 'po.rule.singleSigner' {
-  return needsChecker ? 'po.rule.twoHumans' : 'po.rule.singleSigner';
+/** The sentence under the Approve button: the rule in force. PC-56 HARDEN-2 (R-4): there is ONE rule — every batch,
+ *  at any total, is signed by someone other than its maker. The single-signer sentence ("below the threshold the
+ *  maker may sign") was removed with the regime it described. */
+export function checkerRuleKey(_needsChecker?: boolean): 'po.rule.twoHumans' {
+  return 'po.rule.twoHumans';
 }
 
 /** W146's clock line. `locked` is the state the canon describes as rolling to tomorrow. */
@@ -145,7 +150,7 @@ export const REFUSALS: Record<string, string> = {
   PAYOUT_BATCH_ALREADY_PENDING: 'alreadyPending',
   PAYOUT_BATCH_NOT_PENDING: 'notPending',
   PAYOUT_BATCH_LOCKED: 'locked',
-  PAYOUT_BATCH_CHECKER_IS_MAKER: 'checkerIsMaker',
+  PAYOUT_BATCH_SAME_PERSON: 'samePerson',
   PAYOUT_BATCH_NOTE_TOO_SHORT: 'noteShort',
   PAYOUT_BATCH_PREFLIGHT_FAILED: 'preflightFailed',
   PAYOUT_BATCH_WINDOW_TOO_SOON: 'windowTooSoon',

@@ -15,6 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { Pool, PoolClient } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
 import { markBankVerified } from '../../../../test/helpers/bank-verified';
+import { arrangePendingBatch, decideBatch } from '../../../../test/helpers/payout-batch';
 import { TxContext } from '../../../core/database/unit-of-work';
 import { PayoutRepository } from '../repositories/payout.repository';
 // the worker's job itself, not a copy of its SQL
@@ -52,15 +53,12 @@ run('PC-56 FOLLOW-2b · the payout monitor counts what the claim would take, and
     return g;
   };
 
-  const newBatch = async (status: 'pending_approval' | 'approved', executeAt: Date): Promise<string> => {
-    const id = randomUUID();
-    await admin.query(
-      `INSERT INTO payout_batches (id, tenant_id, batch_type, total_minor, count, status, prepared_by, prepared_at, cut_off_at, execute_at,
-                                   checker_threshold_minor, items_total_minor, decided_by, decided_at)
-       VALUES ($1,$2,$3,0,0,$4::text,$5,now(),$6,$6,1000000,0,
-               CASE WHEN $4::text = 'pending_approval' THEN NULL ELSE $7::uuid END,
-               CASE WHEN $4::text = 'pending_approval' THEN NULL ELSE now() END)`,
-      [id, tenant, `f2b_${id.slice(0, 8)}`, status, maker, executeAt.toISOString(), checker]);
+  /** HARDEN-2 (0268): a batch is born pending_approval, its payouts are born INTO it (`fill`), then a checker decides it — never
+   *  inserted already approved. test/helpers/payout-batch.ts. */
+  const newBatch = async (status: 'pending_approval' | 'approved', executeAt: Date, fill: (batchId: string) => Promise<unknown>): Promise<string> => {
+    const id = await arrangePendingBatch(admin, { tenant, maker, executeAt, batchType: `f2b_${randomUUID().slice(0, 8)}`, thresholdMinor: 1_000_000n });
+    await fill(id);
+    if (status === 'approved') await decideBatch(admin, id, 'approved', checker);
     return id;
   };
 
@@ -99,14 +97,14 @@ run('PC-56 FOLLOW-2b · the payout monitor counts what the claim would take, and
     // claimable
     await newPayout('claimable_old', { ageMin: hour });                                            // stuck: pages
     await newPayout('claimable_fresh', { ageMin: 0 });                                             // claimable, not yet stuck
-    await newPayout('batch_due', { batch: await newBatch('approved', new Date(Date.now() - 60_000)), ageMin: 0 });
+    await newBatch('approved', new Date(Date.now() - 60_000), (b) => newPayout('batch_due', { batch: b, ageMin: 0 }));
     await newPayout('retry_over', { ageMin: 2 * hour, retryInMin: -1 });                           // ready since its backoff ended: not stuck
     // held by a gate (the gate working — never stuck)
     await newPayout('dest_unverified', { bank: bankU, ageMin: 2 * day });
-    await newPayout('batch_not_due', { batch: await newBatch('approved', new Date(Date.now() + day * 60_000)), ageMin: hour });
+    await newBatch('approved', new Date(Date.now() + day * 60_000), (b) => newPayout('batch_not_due', { batch: b, ageMin: hour }));
     await newPayout('retry_backoff', { ageMin: hour, retryInMin: 30 });
     // not claimable, and in no held gauge (awaiting a checker, or a rides_batch purpose unbatched)
-    await newPayout('awaiting_approval', { batch: await newBatch('pending_approval', new Date(Date.now() + hour * 60_000)), ageMin: hour });
+    await newBatch('pending_approval', new Date(Date.now() + hour * 60_000), (b) => newPayout('awaiting_approval', { batch: b, ageMin: hour }));
     await newPayout('rides_batch_unbatched', { purpose: royalty, ageMin: hour });
 
     after = await tick();

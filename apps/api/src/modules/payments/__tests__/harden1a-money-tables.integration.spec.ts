@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
 import { markBankVerified } from '../../../../test/helpers/bank-verified';
+import { arrangePendingBatch, decideBatch, testClockMakeBatchDue } from '../../../../test/helpers/payout-batch';
 
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
@@ -72,16 +73,13 @@ run('PC-56 HARDEN-1a · 0260 · the money tables trust no one (integration, real
     mine.push(id);
     return id;
   };
-  const newBatch = async (st: 'pending_approval' | 'approved' | 'rejected', executeAt: Date, tenant = tenantA): Promise<string> => {
-    const id = randomUUID();
-    await admin.query(
-      `INSERT INTO payout_batches (id, tenant_id, batch_type, total_minor, count, status, prepared_by, prepared_at, cut_off_at, execute_at,
-                                   checker_threshold_minor, items_total_minor, decided_by, decided_at, decision_note)
-       VALUES ($1,$2,$3,0,0,$4::text,$5,now(),$6,$6,$7,0,
-               CASE WHEN $4::text = 'pending_approval' THEN NULL ELSE $8::uuid END,
-               CASE WHEN $4::text = 'pending_approval' THEN NULL ELSE now() END,
-               CASE WHEN $4::text = 'rejected' THEN 'rejected by the harden-1a fixture' ELSE NULL END)`,
-      [id, tenant, `h1a_${id.slice(0, 8)}`, st, maker, executeAt.toISOString(), (AMOUNT * 10n).toString(), checker]);
+  /** A batch arranged the way the real path makes one (0268): born pending_approval, its payouts born INTO it (`fill`), then decided
+   *  by the checker — never inserted already decided (PAYOUT_BATCH_INSERT_NOT_DRAFT). test/helpers/payout-batch.ts. */
+  const newBatch = async (st: 'pending_approval' | 'approved' | 'rejected', executeAt: Date, tenant = tenantA,
+    fill?: (batchId: string) => Promise<unknown>): Promise<string> => {
+    const id = await arrangePendingBatch(admin, { tenant, maker, executeAt, batchType: `h1a_${randomUUID().slice(0, 8)}`, thresholdMinor: AMOUNT * 10n });
+    if (fill) await fill(id);
+    if (st !== 'pending_approval') await decideBatch(admin, id, st, checker, st === 'rejected' ? 'rejected by the harden-1a fixture' : null);
     return id;
   };
 
@@ -208,14 +206,14 @@ run('PC-56 HARDEN-1a · 0260 · the money tables trust no one (integration, real
     });
 
     it('the not-due rule holds on every paying exit: queued → success from an approved batch before its execute_at → 23514 PAYOUT_BATCH_NOT_DUE', async () => {
-      const b = await newBatch('approved', new Date(Date.now() + 3600_000));
-      const p = await newPayout({ batch: b });
+      let p = '';
+      const b = await newBatch('approved', new Date(Date.now() + 3600_000), tenantA, async (id) => { p = await newPayout({ batch: id }); });
       for (const to of ['success', 'processing']) {
         const r = await as('kv_relay', `UPDATE payouts SET status='${to}' WHERE id=$1`, [p]);
         expect([to, r.code]).toEqual([to, '23514']);
         expect(r.message).toContain('PAYOUT_BATCH_NOT_DUE');
       }
-      await admin.query(`UPDATE payout_batches SET cut_off_at = now() - interval '2 minutes', execute_at = now() - interval '1 minute' WHERE id=$1`, [b]);
+      await testClockMakeBatchDue(admin, b);   // the hour passing (0268 refuses moving execute_at earlier for every role)
       expect((await as('kv_relay', `UPDATE payouts SET status='processing' WHERE id=$1`, [p], { commit: false })).code).toBeNull();
       await admin.query(`UPDATE payouts SET status='cancelled' WHERE id=$1`, [p]);
     });
@@ -264,8 +262,8 @@ run('PC-56 HARDEN-1a · 0260 · the money tables trust no one (integration, real
       // attaching while LEAVING queued is not the attach transition
       const q = await newPayout();
       expect((await as(null, `UPDATE payouts SET batch_id=$2, status='cancelled' WHERE id=$1`, [q, pending])).code).toBe('23514');
-      const rejected = await newBatch('rejected', new Date(Date.now() + 3600_000));
-      const r = await newPayout({ batch: rejected });
+      let r = '';
+      await newBatch('rejected', new Date(Date.now() + 3600_000), tenantA, async (id) => { r = await newPayout({ batch: id }); });
       expect((await as('kv_app', `UPDATE payouts SET batch_id=NULL WHERE id=$1`, [r], { tenant: tenantA })).code).toBeNull();
       expect((await status(r)).batch_id).toBeNull();
     });
@@ -281,8 +279,8 @@ run('PC-56 HARDEN-1a · 0260 · the money tables trust no one (integration, real
       expect(await status(p)).toMatchObject({ s: 'queued', batch_id: null });
 
       // a failed payout inside a batch → W145 Retry → queued, batch_id cleared, backoff recorded (requeueFailed, kv_app)
-      const b2 = await newBatch('approved', new Date(Date.now() - 60_000), tenantR);
-      const f = await newPayout({ tenant: tenantR, user: sellerR, bank: bankR, batch: b2 });
+      let f = '';
+      await newBatch('approved', new Date(Date.now() - 60_000), tenantR, async (id) => { f = await newPayout({ tenant: tenantR, user: sellerR, bank: bankR, batch: id }); });
       await admin.query(`UPDATE payouts SET status='processing' WHERE id=$1`, [f]);
       await admin.query(`UPDATE payouts SET status='failed', failure_code='gateway_timeout' WHERE id=$1`, [f]);
       const retried = await approvals.retryPayout(tenantR, checker, f);
@@ -355,10 +353,14 @@ run('PC-56 HARDEN-1a · 0260 · the money tables trust no one (integration, real
       } finally { await c.query('ROLLBACK'); c.release(); }
     });
 
-    it('kv_admin lost TRUNCATE on payout_batches and bank_accounts; its payout_batches UPDATE (approve / return / preflight) is kept', async () => {
+    it('kv_admin lost TRUNCATE on payout_batches and bank_accounts; its payout_batches UPDATE (approve / return / preflight) is kept — column-level since 0268', async () => {
       const v = (await admin.query(`SELECT has_table_privilege('kv_admin','payout_batches','TRUNCATE') pb, has_table_privilege('kv_admin','bank_accounts','TRUNCATE') ba,
-                                           has_table_privilege('kv_admin','payout_batches','UPDATE') pbu`)).rows[0];
-      expect(v).toEqual({ pb: false, ba: false, pbu: true });
+                                           has_table_privilege('kv_admin','payout_batches','UPDATE') pbu,
+                                           has_column_privilege('kv_admin','payout_batches','approved_by_admin_id','UPDATE')
+                                             AND has_column_privilege('kv_admin','payout_batches','return_reason','UPDATE')
+                                             AND has_column_privilege('kv_admin','payout_batches','preflight_at','UPDATE') cols`)).rows[0];
+      // HARDEN-2 (0268): the table-wide UPDATE became exactly the approve / return / preflight columns (harden2-payout-gate's grant table)
+      expect(v).toEqual({ pb: false, ba: false, pbu: false, cols: true });
     });
   });
 

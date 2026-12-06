@@ -18,6 +18,7 @@ import { AddressInfo } from 'node:net';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
 import { allowDeliveryChannels } from '../../../../test/helpers/delivery-channels';
+import { testResetSmsBudgetDay } from '../../../../test/helpers/sms-budget-day';
 import { tamperBase64url } from '../../../../test/helpers/tamper';   // PC-56 FOLLOW-1e: a tamper that always changes the MAC's bytes
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
@@ -246,7 +247,7 @@ run('NOTIFY-1c · consent, unsubscribe, locked notices, the tenant\'s own sender
 
   afterAll(async () => {
     for (const r of restore.reverse()) await r().catch(() => undefined);
-    await admin?.query(`DELETE FROM sms_spend_daily WHERE day = $1::date`, [budgetDayOf(NOON_IST, 'Asia/Kolkata')]).catch(() => undefined);
+    if (admin) await testResetSmsBudgetDay(admin, budgetDayOf(NOON_IST, 'Asia/Kolkata'));   // HARDEN-2: sms_spend_daily refuses DELETE (0268)
     await stub.stop(); await pools?.onModuleDestroy(); await relay?.end(); await admin?.end();
   });
 

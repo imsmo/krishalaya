@@ -17,7 +17,9 @@ import { DomainError } from '../../../shared/errors/app-error';
 export const PAYOUT_BATCH_STATUSES = ['open', 'pending_approval', 'approved', 'rejected', 'expired', 'executing', 'executed', 'failed'] as const;
 export type PayoutBatchStatus = (typeof PAYOUT_BATCH_STATUSES)[number];
 
-const TRANSITIONS: Record<PayoutBatchStatus, PayoutBatchStatus[]> = {
+// Exported (PC-56 HARDEN-2): db/migrations/0268's trg_payout_batch_moves mirrors this table (plus the named extra edges real code
+// writes — approved → executed in one persist, and the admin realm's open → approved | returned); harden2-0268.spec.ts compares them.
+export const PAYOUT_BATCH_TRANSITIONS: Readonly<Record<PayoutBatchStatus, readonly PayoutBatchStatus[]>> = {
   open: ['executing', 'failed'],
   // The approval plane. Note what is ABSENT: pending_approval cannot reach 'executing' directly, so no
   // code path — including a future one written by somebody who has not read W146 — can disburse a batch
@@ -38,12 +40,12 @@ export class IllegalPayoutBatchTransitionError extends DomainError {
 }
 
 export function canTransition(from: PayoutBatchStatus, to: PayoutBatchStatus): boolean {
-  return TRANSITIONS[from].includes(to);
+  return PAYOUT_BATCH_TRANSITIONS[from].includes(to);
 }
 export function assertTransition(from: PayoutBatchStatus, to: PayoutBatchStatus): void {
   if (!canTransition(from, to)) throw new IllegalPayoutBatchTransitionError(from, to);
 }
-export function isTerminal(s: PayoutBatchStatus): boolean { return TRANSITIONS[s].length === 0; }
+export function isTerminal(s: PayoutBatchStatus): boolean { return PAYOUT_BATCH_TRANSITIONS[s].length === 0; }
 
 /** Is this batch inside the tenant approval plane (as opposed to a platform sweep)? */
 export function isApprovalPlane(s: PayoutBatchStatus): boolean {

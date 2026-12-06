@@ -457,7 +457,9 @@ run('ledger/wallet privilege boundary — permanent P0 regression (migration 007
     insurance_policies: { select: true, insert: false, update: false },
     insurance_claims: { select: true, insert: false, update: true },
     settlement_statements: { select: true, insert: true, update: true },
-    payout_batches: { select: true, insert: true, update: true },
+    // PC-56 HARDEN-2 (0268): table-wide INSERT/UPDATE revoked. kv_relay keeps a COLUMN-level UPDATE (total_minor, count, status,
+    // executed_at, updated_at — the batch close) and no INSERT (runBatch is deleted); harden2-payout-gate's grant table pins the columns.
+    payout_batches: { select: true, insert: false, update: false },
     // 0146 §146.6: SaasInvoicePaymentHandler (relay tx, kv_relay) — getForUpdate/findOwingPastDue read, status/paid_* update.
     saas_invoices: { select: true, insert: false, update: true },
   };
@@ -615,13 +617,13 @@ run('ledger/wallet privilege boundary — permanent P0 regression (migration 007
         'payouts',                  // 0078: UPDATE only, payout-execution/wage-priority jobs
         'settlement_statements',    // 0079: SELECT+INSERT+UPDATE, settlement-statements.cadence-job.ts
         'settlement_lines',         // 0079: SELECT+INSERT+UPDATE+DELETE, dispute-resolved/order-completed handlers
-        'payout_batches',           // 0079: SELECT+INSERT+UPDATE, payout-execution.cadence-job.ts
+        'payout_batches',           // 0079; since 0268 UPDATE(total_minor, count, status, executed_at, updated_at) only — the batch close
         'insurance_claims',         // 0079: SELECT+UPDATE, surveyor-dispatch.handler.ts
         'orders',                   // 0079 Category D: INSERT+UPDATE, extensive job/handler state machine
         'order_items',              // 0079 Category D: partition of the orders state machine
         'listings',                 // 0079 Category D: boost-expiry/expire-listings/publish-scheduled jobs
         'notifications',            // 0014/0079 Category D: column-restricted + extensive job/handler fanout
-        'subscriptions',            // 0079 Category D: tenancy renewal/grace-period/trial-expiry jobs
+        'subscriptions',            // 0079 Category D; since 0268 UPDATE of the pending-plan-change job's seven columns only (price_minor among them)
         'promotions',               // 0079 Category D: promo-budget-watch/festival-campaign jobs
         'requirements',             // 0079 Category D: match-notifications/expire-requirements jobs
         'disputes',                 // 0079 Category D: sla-escalation/seller-response-timeout jobs

@@ -4,9 +4,9 @@
 // path, under a canon promising "money never moves without two humans".
 //
 // WHAT THIS PAGE SAYS THAT THE CANON'S SCREEN CANNOT:
-//   • WHICH RULE IS IN FORCE for this batch — at or above the tenant's threshold a different person must
-//     sign; below it the maker may sign their own. A screen that printed "maker-checker" over a
-//     single-signer batch would describe a control that did not run;
+//   • THE RULE IN FORCE — every batch, at any total, is decided (approved or rejected) by a person other than
+//     the one who prepared it (PC-56 HARDEN-2, R-4; the database refuses anything else). The tenant's threshold
+//     is still shown, but it no longer lets the maker sign;
 //   • the pre-flight with three verdicts, not two: `unverifiable` is not a tick, and the risk-desk line says
 //     plainly that no risk desk exists rather than showing a green mark for a check nobody performs;
 //   • what the checker SIGNED against, once decided — the evidence stored with the decision, not today's
@@ -61,7 +61,7 @@ export default async function PayoutBatchPage(
     { status: b.status, window: review.window, viewerIsMaker: review.viewerIsMaker, needsChecker: review.needsChecker, preflight: review.preflight },
     { canApprove },
   );
-  const rejectBlock = rejectBlockedBy({ status: b.status, window: review.window }, { canApprove });
+  const rejectBlock = rejectBlockedBy({ status: b.status, window: review.window, viewerIsMaker: review.viewerIsMaker }, { canApprove });
   const unverifiable = unverifiableCount(review.preflight.lines);
 
   return (
@@ -101,7 +101,7 @@ export default async function PayoutBatchPage(
           <h2 className="kv-card__title">{t.t('po.signatures')}</h2>
           <p className="kv-field__hint">{t.t('po.maker', { at: b.preparedAt ? formatDate(b.preparedAt, lang) : t.t('common.dash') })}</p>
           <p className="kv-badge">{t.t(`po.status.batch.${b.status}`)}</p>
-          {/* The rule ACTUALLY in force for this batch, from the threshold pinned on the row. */}
+          {/* The rule in force: two people, always (HARDEN-2). The threshold pinned on the row is printed, not obeyed. */}
           <p className="kv-note">{t.t(checkerRuleKey(review.needsChecker), { threshold: b.checkerThresholdMinor ? moneyText(b.checkerThresholdMinor, 'INR', lang) : t.t('common.dash') })}</p>
           {b.decidedAt && <p className="kv-field__hint">{t.t('po.decidedAt', { at: formatDate(b.decidedAt, lang) })}</p>}
           {b.decisionNote && <p className="kv-note">{b.decisionNote}</p>}
@@ -170,7 +170,7 @@ export default async function PayoutBatchPage(
           <button type="submit" className="kv-btn kv-btn--danger">{t.t('po.reject')}</button>
         </form>
       )}
-      {rejectBlock && <p className="kv-field__hint">{t.t(`po.approveBlocked.${rejectBlock}`)}</p>}
+      {rejectBlock && rejectBlock !== 'youPrepared' && <p className="kv-field__hint">{t.t(`po.approveBlocked.${rejectBlock}`)}</p>}
 
       <p className="kv-field__hint">{t.t('po.executionNote')}</p>
       <p className="kv-pager"><Link href="/payouts" className="kv-btn--link">{t.t('po.backToQueue')}</Link></p>

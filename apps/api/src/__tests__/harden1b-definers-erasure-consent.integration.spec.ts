@@ -443,7 +443,8 @@ run('PC-56 HARDEN-1b · 0261 · definers, erasure and consent trust no one (inte
       for (const p of ['INSERT', 'UPDATE', 'REFERENCES']) expect([p, await anyCol('kv_admin', 'bank_accounts', p)]).toEqual([p, false]);
       for (const p of ['DELETE', 'TRUNCATE', 'TRIGGER']) expect([p, await t('kv_admin', 'bank_accounts', p)]).toEqual([p, false]);
       // kv_admin · payout_batches: the UPDATEs admin-api makes (approve / return / preflight) — kept; DELETE / REFERENCES / TRIGGER / TRUNCATE gone
-      expect([await t('kv_admin', 'payout_batches', 'SELECT'), await t('kv_admin', 'payout_batches', 'UPDATE')]).toEqual([true, true]);
+      // (HARDEN-2, 0268: that UPDATE is now column-level — exactly approve / return / preflight; harden2-payout-gate pins the columns)
+      expect([await t('kv_admin', 'payout_batches', 'SELECT'), await t('kv_admin', 'payout_batches', 'UPDATE'), await anyCol('kv_admin', 'payout_batches', 'UPDATE')]).toEqual([true, false, true]);
       for (const p of ['DELETE', 'TRUNCATE', 'TRIGGER']) expect([p, await t('kv_admin', 'payout_batches', p)]).toEqual([p, false]);
       expect(await anyCol('kv_admin', 'payout_batches', 'REFERENCES')).toBe(false);
       // kv_wallet · payout_batches: no writer

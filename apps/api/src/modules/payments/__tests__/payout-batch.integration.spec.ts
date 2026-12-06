@@ -14,6 +14,7 @@ import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
 import { markBankVerified } from '../../../../test/helpers/bank-verified';
+import { testClockMakeBatchDue } from '../../../../test/helpers/payout-batch';
 
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
@@ -98,8 +99,8 @@ run('payout batch + wage lane + async webhook (integration, real Postgres + RLS)
        ON CONFLICT (user_id, tenant_id, role_id) DO NOTHING`, [sellerA, tenantA]);
     await markBankVerified(admin, bankA, tenantA);   // KYC-1b: verified only through its own ₹1 check (0255)
     [maker, checker] = [await makeUser(admin), await makeUser(admin)];
-    // The organisation's checker threshold at this batch's size, so a SECOND person is required (needsChecker: total >= threshold;
-    // below the default ₹1,00,000 a maker may sign their own run — that is the decision, and not what this test is about).
+    // The organisation's checker threshold, pinned on the batch and printed by the console. Since PC-56 HARDEN-2 (R-4, 0268) it no
+    // longer decides anything: a SECOND person signs every batch, at any total.
     await admin.query(`INSERT INTO tenant_settings (tenant_id, key, value) VALUES ($1, 'payouts.batch_checker_threshold_minor', to_jsonb($2::bigint))`, [tenantA, AMOUNT.toString()]);
 
     const config = new AppConfig({ NODE_ENV: 'test', DATABASE_URL: APP_URL, JWT_ACCESS_SECRET: 'itest-secret-itest-secret', AUTH_HASH_PEPPER: 'itest-pepper-itest-pepper-32x!!', SHARD_COUNT: '1' });
@@ -169,7 +170,7 @@ run('payout batch + wage lane + async webhook (integration, real Postgres + RLS)
     // nothing moves before a second person signs
     await tick();
     expect([await status(p1.payoutId), await status(p2.payoutId)]).toEqual(['queued', 'queued']);
-    await expect(approvals.decide(tenantA, maker, prep.batchId, { decision: 'approved' }, t0)).rejects.toMatchObject({ details: expect.objectContaining({ code: 'PAYOUT_BATCH_CHECKER_IS_MAKER' }) });
+    await expect(approvals.decide(tenantA, maker, prep.batchId, { decision: 'approved' }, t0)).rejects.toMatchObject({ code: 'PAYOUT_BATCH_SAME_PERSON', httpStatus: 403, details: expect.objectContaining({ code: 'PAYOUT_BATCH_SAME_PERSON' }) });
     const d = await approvals.decide(tenantA, checker, prep.batchId, { decision: 'approved' }, t0);
     expect(d.status).toBe('approved');
     expect(d.preflight.passed).toBe(true);
@@ -185,7 +186,8 @@ run('payout batch + wage lane + async webhook (integration, real Postgres + RLS)
 
     // DUE (the database clock): one payout is taken by another worker first (processing), the tick pays the other — and the
     // batch does NOT close while a payout is still in flight.
-    await admin.query(`UPDATE payout_batches SET cut_off_at = now() - interval '2 minutes', execute_at = now() - interval '1 minute' WHERE id=$1`, [prep.batchId]);
+    // (0268 refuses moving execute_at earlier for every role: the test clock stands in for the hour passing — test/helpers/payout-batch.ts)
+    await testClockMakeBatchDue(admin, prep.batchId);
     expect((await asRelay(`UPDATE payouts SET status='processing', updated_at=now() WHERE id=$1`, [p2.payoutId])).code).toBeNull();
     await tick();
     expect(await status(p1.payoutId)).toBe('success');

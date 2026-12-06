@@ -18,6 +18,7 @@ import { randomUUID } from 'node:crypto';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
 import { markBankVerified } from '../../../../test/helpers/bank-verified';
+import { testClockMakeBatchDue } from '../../../../test/helpers/payout-batch';
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
 import { ShardRouter } from '../../../core/sharding/shard-router';
@@ -316,7 +317,7 @@ run('PC-56 TENANT-7d-money · the earnings (integration, real Postgres + RLS + 0
     const prep = await approval.prepare(tenantA, fin1, { batchType: 'course_royalty', executeAt: new Date(Date.now() + 3_600_000) });
     expect(prep).toMatchObject({ claimed: 1, itemsTotalMinor: '10000' });
     expect((await admin.query(`SELECT batch_id, (SELECT status FROM payout_batches b WHERE b.id=p.batch_id) AS bs FROM payouts p WHERE id=$1`, [payoutId])).rows[0]).toEqual({ batch_id: prep.batchId, bs: 'pending_approval' });
-    await expect(approval.decide(tenantA, fin1, prep.batchId, { decision: 'approved' })).rejects.toThrow(/a different person must approve/);
+    await expect(approval.decide(tenantA, fin1, prep.batchId, { decision: 'approved' })).rejects.toMatchObject({ code: 'PAYOUT_BATCH_SAME_PERSON', message: expect.stringMatching(/a different person must decide/) });
     await expect(admin.query(`UPDATE payouts SET status='processing' WHERE id=$1`, [payoutId])).rejects.toMatchObject({ code: '23514' });
     await expect(admin.query(`UPDATE payout_batches SET status='approved', decided_by=prepared_by, decided_at=now() WHERE id=$1`, [prep.batchId])).rejects.toMatchObject({ code: '23514' });   // maker = checker at the wall (0143)
     // THE SECOND SIGNATURE, through 4b's own service — which 0114's evidence CHECK and the blind replica read had made impossible before 0174/this wave
@@ -327,9 +328,16 @@ run('PC-56 TENANT-7d-money · the earnings (integration, real Postgres + RLS + 0
     // PC-56 FOLLOW-1a (D-4): approved is not enough — the batch pays at its execute_at (an hour away) and not before. This line
     // used to move the payout to processing right here, an hour early: that was the defect (survey C-3), proven.
     await expect(admin.query(`UPDATE payouts SET status='processing' WHERE id=$1`, [payoutId])).rejects.toMatchObject({ code: '23514', message: expect.stringContaining('PAYOUT_BATCH_NOT_DUE') });
-    await admin.query(`UPDATE payout_batches SET cut_off_at = now() - interval '2 minutes', execute_at = now() - interval '1 minute' WHERE id=$1`, [prep.batchId]);   // now due (the DB clock)
-    expect((await admin.query(`UPDATE payouts SET status='processing' WHERE id=$1 RETURNING status`, [payoutId])).rows[0].status).toBe('processing');
-    await admin.query(`UPDATE payouts SET status='queued' WHERE id=$1`, [payoutId]);   // put back for the ledger check below; the run itself is the executor's (4b)
+    await testClockMakeBatchDue(admin, prep.batchId);   // now due — the test clock (0268 refuses moving execute_at earlier for every role)
+    // the claim is admitted now — proven inside a transaction that is rolled back: since 0268 nothing can "put it back" to queued
+    // (processing → queued is not a move of the payout machine), and the run itself is the executor's (4b); the ledger check below
+    // needs the payout still queued.
+    const claim = await admin.connect();
+    try {
+      await claim.query('BEGIN');
+      expect((await claim.query(`UPDATE payouts SET status='processing' WHERE id=$1 RETURNING status`, [payoutId])).rows[0].status).toBe('processing');
+      await expect(claim.query(`UPDATE payouts SET status='queued' WHERE id=$1`, [payoutId])).rejects.toMatchObject({ code: '23514', message: expect.stringContaining('PAYOUT_ILLEGAL_TRANSITION') });
+    } finally { await claim.query('ROLLBACK'); claim.release(); }
   });
 
   it('who reads: the finance desk reads any instructor by id; the education desk without the finance verb is told NOT_FINANCE; a member with no row is 404-shaped', async () => {

@@ -73,10 +73,10 @@ describe('TENANT-4b · who the screen lets sign', () => {
     expect(approveBlockedBy({ ...V, viewerIsMaker: true }, { canApprove: true })).toBe('youPrepared');
     expect(approveBlockedBy(V, { canApprove: true })).toBeNull();
   });
-  it('BELOW THE THRESHOLD THE MAKER MAY SIGN — and the sentence says which rule is in force', () => {
-    expect(approveBlockedBy({ ...V, viewerIsMaker: true, needsChecker: false }, { canApprove: true })).toBeNull();
+  it('HARDEN-2 (R-4): the maker may NOT sign at any total — whatever needsChecker says, and one sentence for one rule', () => {
+    expect(approveBlockedBy({ ...V, viewerIsMaker: true, needsChecker: false }, { canApprove: true })).toBe('youPrepared');
     expect(checkerRuleKey(true)).toBe('po.rule.twoHumans');
-    expect(checkerRuleKey(false)).toBe('po.rule.singleSigner');
+    expect(checkerRuleKey(false)).toBe('po.rule.twoHumans');
   });
   it('state, then clock, then permission, then evidence', () => {
     expect(approveBlockedBy({ ...V, status: 'approved' }, { canApprove: true })).toBe('notPending');
@@ -88,6 +88,10 @@ describe('TENANT-4b · who the screen lets sign', () => {
     expect(rejectBlockedBy({ status: 'pending_approval', window: 'open_for_approval' }, { canApprove: true })).toBeNull();
     expect(rejectBlockedBy({ status: 'pending_approval', window: 'locked' }, { canApprove: true })).toBe('locked');
     expect(rejectBlockedBy({ status: 'rejected', window: 'open_for_approval' }, { canApprove: true })).toBe('notPending');
+  });
+  it('HARDEN-2 (R-4): the maker is not offered Reject either — a decision is the second person\'s', () => {
+    expect(rejectBlockedBy({ status: 'pending_approval', window: 'open_for_approval', viewerIsMaker: true }, { canApprove: true })).toBe('youPrepared');
+    expect(rejectBlockedBy({ status: 'pending_approval', window: 'open_for_approval', viewerIsMaker: false }, { canApprove: true })).toBeNull();
   });
   it('the note floor is the same 20 characters as every other note in this programme', () => {
     expect(NOTE_FLOOR).toBe(20);
@@ -114,7 +118,7 @@ describe('TENANT-4b · the execution time must leave room for a signature', () =
 
 describe('TENANT-4b · every refusal is translated by NAME', () => {
   it('each API code has its own key, and an unknown code is not silently swallowed', () => {
-    expect(refusalKey('PAYOUT_BATCH_CHECKER_IS_MAKER')).toBe('po.err.checkerIsMaker');
+    expect(refusalKey('PAYOUT_BATCH_SAME_PERSON')).toBe('po.err.samePerson');
     expect(refusalKey('PAYOUT_BATCH_ALREADY_PENDING')).toBe('po.err.alreadyPending');
     expect(refusalKey('PAYOUT_RETRY_NEEDS_HUMAN')).toBe('po.err.retryNeedsHuman');
     expect(refusalKey('PAYOUT_BATCH_LOCKED')).toBe('po.err.locked');

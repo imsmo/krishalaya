@@ -8,7 +8,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { UNIT_OF_WORK, UnitOfWork, type TxContext } from '../../../core/database/unit-of-work';
 import { uuidv7 } from '../../../core/database/uuid.util';
-import { DomainError, ForbiddenError } from '../../../shared/errors/app-error';
+import { DomainError } from '../../../shared/errors/app-error';
 import { PayoutBatchRepository, type PayoutBatchApprovalRow } from '../repositories/payout-batch.repository';
 import { OrgWalletReadModel } from '../read-models/org-wallet.read-model';
 import { kycVerdictFor } from '../domain/payout-kyc';
@@ -153,10 +153,11 @@ export class PayoutApprovalService {
       const note = (input.note ?? '').trim();
       const refusal = input.decision === 'approved'
         ? approvalRefusal(b, actorUserId, now, pre)
-        : rejectionRefusal(b, note, now);
+        : rejectionRefusal(b, note, now, actorUserId);
       if (refusal) {
-        throw refusal === 'PAYOUT_BATCH_CHECKER_IS_MAKER'
-          ? new ForbiddenError('You prepared this batch — a different person must approve it', { code: refusal })
+        // HARDEN-2: the refusal travels BY NAME as the top-level code (the console maps it to po.err.samePerson); a 403, as before.
+        throw refusal === 'PAYOUT_BATCH_SAME_PERSON'
+          ? new PayoutBatchError(refusal, 'You prepared this batch — a different person must decide it', 403, { code: refusal, batchId })
           : new PayoutBatchError(refusal, refusal, 409, { batchId, noteFloor: NOTE_FLOOR });
       }
 

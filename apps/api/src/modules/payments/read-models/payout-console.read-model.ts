@@ -119,7 +119,8 @@ export class PayoutConsoleReadModel {
         checkerThresholdMinor: threshold === null ? null : threshold.toString(),
       },
       window: windowState({ cutOffAt: b.cutOffAt, executeAt: b.executeAt }, new Date()),
-      needsChecker: threshold !== null && b.itemsTotalMinor >= threshold,
+      // HARDEN-2 (R-4): every batch needs a second person, whatever the threshold (domain/payout-approval.ts needsChecker).
+      needsChecker: true,
       viewerIsMaker: !!b.preparedBy && b.preparedBy === viewerUserId,
       preflight: pre,
       signedPreflight: b.preflight,

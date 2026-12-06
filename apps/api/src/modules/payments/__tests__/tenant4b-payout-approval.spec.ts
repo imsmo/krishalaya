@@ -107,22 +107,26 @@ describe('TENANT-4b · the clock (W146: "after 17:30 the batch locks")', () => {
 });
 
 describe('TENANT-4b · who may sign, and the rule actually in force', () => {
-  it('the threshold decides whether the maker may sign their own batch — and the default is the STRICT one', () => {
-    expect(DEFAULT_CHECKER_THRESHOLD_MINOR).toBe(10_000_000n);
-    expect(needsChecker(10_000_000n, 10_000_000n)).toBe(true);       // "at or above"
-    expect(needsChecker(9_999_999n, 10_000_000n)).toBe(false);
-    expect(needsChecker(1n, 0n)).toBe(true);                          // threshold 0 = always two humans
+  it('HARDEN-2 (R-4): every batch needs a second person, at ANY total — the threshold no longer decides', () => {
+    expect(DEFAULT_CHECKER_THRESHOLD_MINOR).toBe(10_000_000n);        // still pinned on the row and printed; it decides nothing
+    expect(needsChecker(10_000_000n, 10_000_000n)).toBe(true);
+    expect(needsChecker(9_999_999n, 10_000_000n)).toBe(true);
+    expect(needsChecker(1n, 0n)).toBe(true);
+    expect(needsChecker(1n, null)).toBe(true);
   });
-  it('AT OR ABOVE THE THRESHOLD THE MAKER IS REFUSED, BY NAME', () => {
-    expect(approvalRefusal(batch(), 'u-maker', NOW, pre())).toBe('PAYOUT_BATCH_CHECKER_IS_MAKER');
+  it('THE MAKER IS REFUSED, BY NAME (PAYOUT_BATCH_SAME_PERSON) — a different person may sign', () => {
+    expect(approvalRefusal(batch(), 'u-maker', NOW, pre())).toBe('PAYOUT_BATCH_SAME_PERSON');
     expect(approvalRefusal(batch(), 'u-checker', NOW, pre())).toBeNull();
   });
-  it('below the threshold the maker may sign — and nothing pretends two humans looked', () => {
+  it('below the threshold the maker is STILL refused — the single-signer regime is gone', () => {
     const small = batch({ itemsTotalMinor: 500_000n });
-    expect(approvalRefusal(small, 'u-maker', NOW, pre())).toBeNull();
+    expect(approvalRefusal(small, 'u-maker', NOW, pre({ itemsTotalMinor: 500_000n, serverSumMinor: 500_000n }))).toBe('PAYOUT_BATCH_SAME_PERSON');
+    expect(approvalRefusal(small, 'u-checker', NOW, pre({ itemsTotalMinor: 500_000n, serverSumMinor: 500_000n }))).toBeNull();
   });
-  it('a missing pinned threshold falls back to the strict default rather than to "no checker needed"', () => {
-    expect(approvalRefusal(batch({ checkerThresholdMinor: null }), 'u-maker', NOW, pre())).toBe('PAYOUT_BATCH_CHECKER_IS_MAKER');
+  it('a nulled threshold changes nothing; a batch with no recorded maker cannot prove a second person and is refused', () => {
+    expect(approvalRefusal(batch({ checkerThresholdMinor: null }), 'u-maker', NOW, pre())).toBe('PAYOUT_BATCH_SAME_PERSON');
+    expect(approvalRefusal(batch({ checkerThresholdMinor: null, itemsTotalMinor: 0n }), 'u-maker', NOW, pre())).toBe('PAYOUT_BATCH_SAME_PERSON');
+    expect(approvalRefusal(batch({ preparedBy: null }), 'u-checker', NOW, pre())).toBe('PAYOUT_BATCH_SAME_PERSON');
   });
   it('the order of refusals is state → clock → person → evidence, so the message is the first true reason', () => {
     expect(approvalRefusal(batch({ status: 'approved' }), 'u-maker', NOW, pre({ kycVerifiedCount: 0 }))).toBe('PAYOUT_BATCH_NOT_PENDING');
@@ -131,11 +135,15 @@ describe('TENANT-4b · who may sign, and the rule actually in force', () => {
   });
   it('REJECTING does not need the pre-flight to pass — that is what a checker is FOR — but needs the reason', () => {
     const badPre = pre({ kycVerifiedCount: 0 });
-    expect(rejectionRefusal(batch(), 'Two payees are not KYC verified yet', NOW)).toBeNull();
+    expect(rejectionRefusal(batch(), 'Two payees are not KYC verified yet', NOW, 'u-checker')).toBeNull();
     expect(preflightBlocksApproval(badPre)).toBe(true);
-    expect(rejectionRefusal(batch(), 'too small', NOW)).toBe('PAYOUT_BATCH_NOTE_TOO_SHORT');
+    expect(rejectionRefusal(batch(), 'too small', NOW, 'u-checker')).toBe('PAYOUT_BATCH_NOTE_TOO_SHORT');
     expect(NOTE_FLOOR).toBe(20);
-    expect(rejectionRefusal(batch(), 'x'.repeat(20), new Date('2026-08-14T17:31:00Z'))).toBe('PAYOUT_BATCH_LOCKED');
+    expect(rejectionRefusal(batch(), 'x'.repeat(20), new Date('2026-08-14T17:31:00Z'), 'u-checker')).toBe('PAYOUT_BATCH_LOCKED');
+  });
+  it('HARDEN-2 (R-4): the maker does not reject their own batch either — a decision is the second person\'s', () => {
+    expect(rejectionRefusal(batch(), 'Two payees are not KYC verified yet', NOW, 'u-maker')).toBe('PAYOUT_BATCH_SAME_PERSON');
+    expect(rejectionRefusal(batch({ preparedBy: null }), 'Two payees are not KYC verified yet', NOW, 'u-checker')).toBe('PAYOUT_BATCH_SAME_PERSON');
   });
 });
 

@@ -17,6 +17,7 @@ import { AddressInfo } from 'node:net';
 import { Pool } from 'pg';
 import { makeTenant, makeUser } from '../../../../test/helpers/fixtures';
 import { allowDeliveryChannels } from '../../../../test/helpers/delivery-channels';
+import { arrangeSmsBudgetSpent, testResetSmsBudgetDay } from '../../../../test/helpers/sms-budget-day';
 import { AppConfig } from '../../../core/config/app-config';
 import { PgPoolProvider } from '../../../core/database/pg-pool.provider';
 import { ShardRouter } from '../../../core/sharding/shard-router';
@@ -224,7 +225,7 @@ run('NOTIFY-1b · the real senders (integration: real Postgres + RLS, dispatch a
 
   afterAll(async () => {
     for (const r of restore.reverse()) await r().catch(() => undefined);
-    await admin?.query(`DELETE FROM sms_spend_daily WHERE day = $1::date`, [budgetDayOf(NOON_IST, 'Asia/Kolkata')]).catch(() => undefined);
+    if (admin) await testResetSmsBudgetDay(admin, budgetDayOf(NOON_IST, 'Asia/Kolkata'));   // HARDEN-2: sms_spend_daily refuses DELETE (0268)
     await stub.stop(); await pools?.onModuleDestroy(); await relay?.end(); await admin?.end();
   });
 
@@ -400,8 +401,7 @@ run('NOTIFY-1b · the real senders (integration: real Postgres + RLS, dispatch a
   it('I5 · the day\'s SMS budget exhausted: a notice is `suppressed · budget`; the delivery CODE still goes; the 100 % notice is raised once', async () => {
     clock = NOON_IST;
     const day = budgetDayOf(NOON_IST, 'Asia/Kolkata');
-    await admin.query(`INSERT INTO sms_spend_daily (day, scope, estimated_paise) VALUES ($1::date, 'platform', 100000)
-                       ON CONFLICT (day, scope) DO UPDATE SET estimated_paise = 100000`, [day]);
+    await arrangeSmsBudgetSpent(admin, day, 100000);   // HARDEN-2: a budget day is born empty and counted up (0268)
     const u = randomUUID(); await makeUser(admin, u);
     await admin.query(`UPDATE users SET language_code = 'en' WHERE id = $1`, [u]);
     await fan('payment.success', [u]);
@@ -423,7 +423,7 @@ run('NOTIFY-1b · the real senders (integration: real Postgres + RLS, dispatch a
     // a second refusal the same day raises nothing new
     await fan('payment.success', [u]); await job.tick(relay, clock);
     expect((await admin.query(`SELECT count(*)::int AS n FROM platform_ops_notices WHERE kind = 'sms_budget_100' AND ref_id = $1`, [derivedRef(`sms_budget_100:${day}`)])).rows[0].n).toBe(1);
-    await admin.query(`DELETE FROM sms_spend_daily WHERE day = $1::date`, [day]);
+    await testResetSmsBudgetDay(admin, day);
   });
 
   /* ======================================================================================================== */

@@ -12,7 +12,9 @@ export type PayoutStatus = (typeof PAYOUT_STATUSES)[number];
 export const WAGE_LANE_PRIORITY = 10;
 export const DEFAULT_PAYOUT_PRIORITY = 100;
 
-const TRANSITIONS: Readonly<Record<PayoutStatus, readonly PayoutStatus[]>> = Object.freeze({
+// Exported (PC-56 HARDEN-2): db/migrations/0268 mirrors this table in the payout gate, and
+// harden2-0268.spec.ts / harden2-payout-gate.integration.spec.ts derive every (from, to) pair from it — never edit one without the other.
+export const PAYOUT_TRANSITIONS: Readonly<Record<PayoutStatus, readonly PayoutStatus[]>> = Object.freeze({
   queued:     ['processing', 'cancelled'],
   processing: ['success', 'failed'],
   failed:     ['queued', 'reversed'],     // retry or give the money back
@@ -24,6 +26,6 @@ const TRANSITIONS: Readonly<Record<PayoutStatus, readonly PayoutStatus[]>> = Obj
 export class IllegalPayoutTransitionError extends DomainError {
   constructor(from: string, to: string) { super('PAYOUT_ILLEGAL_TRANSITION', `Cannot move payout ${from}→${to}`, 409, { from, to }); }
 }
-export function canTransition(from: PayoutStatus, to: PayoutStatus): boolean { return TRANSITIONS[from]?.includes(to) ?? false; }
+export function canTransition(from: PayoutStatus, to: PayoutStatus): boolean { return PAYOUT_TRANSITIONS[from]?.includes(to) ?? false; }
 export function assertTransition(from: PayoutStatus, to: PayoutStatus): void { if (!canTransition(from, to)) throw new IllegalPayoutTransitionError(from, to); }
 export function isTerminal(s: PayoutStatus): boolean { return s === 'reversed' || s === 'cancelled'; }

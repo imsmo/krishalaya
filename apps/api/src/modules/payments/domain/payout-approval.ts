@@ -9,11 +9,13 @@ export const DEFAULT_CHECKER_THRESHOLD_MINOR = 10_000_000n;
 export const DEFAULT_CUT_OFF_MINUTES = 30;
 export const NOTE_FLOOR = 20;
 
-/** A batch total at or above the threshold needs a DIFFERENT person than the maker. Below it, the maker's
- *  own signature is accepted — and the screen says which regime applied, so nobody reads "approved" as
- *  meaning two humans looked when the tenant's threshold said one was enough. */
-export function needsChecker(itemsTotalMinor: bigint, thresholdMinor: bigint): boolean {
-  return itemsTotalMinor >= thresholdMinor;
+/** PC-56 HARDEN-2 (R-4, decided by the lead): money out ALWAYS needs two people, whatever the threshold. Every batch needs a
+ *  checker who is not its maker; the tenant's threshold (`checker_threshold_minor`) is still pinned on the row and printed by
+ *  the console, but it no longer decides anything. Kept as a function so every caller reads the one rule — and so the DB's
+ *  unconditional ck_payout_batch_maker_ne_checker (0268) and this answer can never disagree. */
+export function needsChecker(itemsTotalMinor: bigint, thresholdMinor: bigint | null): true {
+  void itemsTotalMinor; void thresholdMinor;   // read by nothing: no total and no threshold lets the maker sign
+  return true;
 }
 
 export class PayoutApprovalError extends DomainError {}
@@ -143,7 +145,7 @@ export interface BatchForDecision {
 export type DecisionRefusal =
   | 'PAYOUT_BATCH_NOT_PENDING'
   | 'PAYOUT_BATCH_LOCKED'
-  | 'PAYOUT_BATCH_CHECKER_IS_MAKER'
+  | 'PAYOUT_BATCH_SAME_PERSON'
   | 'PAYOUT_BATCH_NOTE_TOO_SHORT'
   | 'PAYOUT_BATCH_PREFLIGHT_FAILED';
 
@@ -158,20 +160,22 @@ export function approvalRefusal(
 ): DecisionRefusal | null {
   if (b.status !== 'pending_approval') return 'PAYOUT_BATCH_NOT_PENDING';
   if (windowState(b, now) !== 'open_for_approval') return 'PAYOUT_BATCH_LOCKED';
-  const threshold = b.checkerThresholdMinor ?? DEFAULT_CHECKER_THRESHOLD_MINOR;
-  if (needsChecker(b.itemsTotalMinor, threshold) && b.preparedBy && b.preparedBy === actorUserId) {
-    return 'PAYOUT_BATCH_CHECKER_IS_MAKER';
-  }
+  // HARDEN-2 (R-4): the maker never signs their own batch — at any total. (A batch with no recorded maker cannot prove the
+  // signer is a second person, so it is refused too: the DB's CHECK reads the same.)
+  if (!b.preparedBy || b.preparedBy === actorUserId) return 'PAYOUT_BATCH_SAME_PERSON';
   if (preflightBlocksApproval(pre)) return 'PAYOUT_BATCH_PREFLIGHT_FAILED';
   return null;
 }
 
-/** A rejection needs its reason and does NOT need the pre-flight to pass — refusing a batch that failed
+/** A rejection needs its reason and a second person, and does NOT need the pre-flight to pass — refusing a batch that failed
  *  its checks is exactly what a checker is for. The clock still applies: after the cut-off the batch
  *  expires on its own and there is nothing left to reject. */
-export function rejectionRefusal(b: BatchForDecision, note: string, now: Date): DecisionRefusal | null {
+export function rejectionRefusal(b: BatchForDecision, note: string, now: Date, actorUserId: string): DecisionRefusal | null {
   if (b.status !== 'pending_approval') return 'PAYOUT_BATCH_NOT_PENDING';
   if (windowState(b, now) !== 'open_for_approval') return 'PAYOUT_BATCH_LOCKED';
+  // HARDEN-2 (R-4): a decision is the second person's — reject included. The maker does not decide their own batch either way;
+  // left undecided, it expires at its cut-off (0268's CHECK binds every decision).
+  if (!b.preparedBy || b.preparedBy === actorUserId) return 'PAYOUT_BATCH_SAME_PERSON';
   if (btrim(note).length < NOTE_FLOOR) return 'PAYOUT_BATCH_NOTE_TOO_SHORT';
   return null;
 }
