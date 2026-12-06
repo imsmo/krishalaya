@@ -43,9 +43,13 @@ export class PayoutBatchService {
    *  approved-and-due or executing batch, under its own lock and in its own transaction: when every payout in it has
    *  settled (`batchCloseVerdict`), it moves `approved → executing → executed` through the state machine, records what
    *  actually left (Σ of the successful payouts), and emits `batch_executed` in the same transaction (Law 4). Run after
-   *  each cadence tick on the worker's privileged pool. One batch failing to close never blocks the others. */
-  async closeFinished(pool: Pool, limit = 50): Promise<CloseFinishedResult> {
-    const ids = await this.withTx(pool, (tx) => this.repo.closeCandidates(tx, Math.min(Math.max(limit, 1), 500)));
+   *  each cadence tick on the worker's privileged pool. One batch failing to close never blocks the others.
+   *  PC-56 FOLLOW-25 C-3 (F18-3): `only` names the batches to examine instead of the candidate list — the stall-release clock passes
+   *  the batches it has just released from, so they close in the SAME tick. Every named batch goes through the very same lock →
+   *  `batchCloseVerdict` → close below (a batch that is not approved-and-due / executing, or still holds an unsettled item, is left). */
+  async closeFinished(pool: Pool, limit = 50, only?: readonly string[]): Promise<CloseFinishedResult> {
+    const ids = only ? [...new Set(only)].slice(0, Math.min(Math.max(limit, 1), 500))
+      : await this.withTx(pool, (tx) => this.repo.closeCandidates(tx, Math.min(Math.max(limit, 1), 500)));
     const out: CloseFinishedResult = { examined: ids.length, closed: 0, left: {} };
     for (const id of ids) {
       try {

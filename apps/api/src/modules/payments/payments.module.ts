@@ -216,9 +216,10 @@ import { AutopayController } from './controllers/v1/autopay.controller';
       // PC-56 FOLLOW-18 D-1 (MONEY TERRITORY, Law 9; 0275): the stall-release clock at the cadence table's row — registered always, dark
       // behind `payout_batch_stall_release` (OFF: it reads the flag first and runs no query).
       provide: PayoutBatchStallReleaseClock,
-      useFactory: (repo: PayoutBatchRepository, svc: PayoutBatchStallReleaseService, flags: FlagsService) =>
-        new PayoutBatchStallReleaseClock(cadenceOf('payout-batch-stall-release'), repo, svc, flags),
-      inject: [PayoutBatchRepository, PayoutBatchStallReleaseService, FlagsService],
+      // PC-56 FOLLOW-25 C-3: + the EXISTING close (PayoutBatchService.closeFinished) for the batches a tick released from.
+      useFactory: (repo: PayoutBatchRepository, svc: PayoutBatchStallReleaseService, flags: FlagsService, batches: PayoutBatchService) =>
+        new PayoutBatchStallReleaseClock(cadenceOf('payout-batch-stall-release'), repo, svc, flags, batches),
+      inject: [PayoutBatchRepository, PayoutBatchStallReleaseService, FlagsService, PayoutBatchService],
     },
     {
       // PC-56 FOLLOW-19 R-2 (MONEY TERRITORY, Law 9; no migration): the payout reconciliation clock at the cadence table's row — registered

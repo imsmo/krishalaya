@@ -53,6 +53,7 @@ run('PC-56 FOLLOW-18 · a never-sent payout leaves a stalled approved batch, unp
   const types = { s1: `f18_s1_${T.slice(0, 6)}`, s2: `f18_s2_${T.slice(0, 6)}`, f: `f18_f_${T.slice(0, 6)}` };
   const P = { paid: '', stuck1: '', ref: '', att: '', stuck2: '', early: '' };
   const AMOUNT = 23456n;
+  let s1Grouped = -1;
 
   let relayConnects = 0;
   const countingRelay = () => ({ connect: async () => { relayConnects += 1; return relay.connect(); } }) as unknown as Pool;
@@ -109,9 +110,9 @@ run('PC-56 FOLLOW-18 · a never-sent payout leaves a stalled approved batch, unp
     cache = new InMemoryCacheService();
     flags = new FlagsService(pools, cache);
     svc = new PayoutBatchStallReleaseService(uow, repo, new AuditWriter(pools), new PgOutboxWriter());
-    clock = new PayoutBatchStallReleaseClock(cadenceOf('payout-batch-stall-release'), repo, svc, flags);
     approvals = new PayoutApprovalService(uow, repo, new OrgWalletReadModel(pools));
     close = new PayoutBatchService(new PromMetrics(), repo, new PaymentsPublisher(new PgOutboxWriter()));
+    clock = new PayoutBatchStallReleaseClock(cadenceOf('payout-batch-stall-release'), repo, svc, flags, close);   // FOLLOW-25 C-3: + the close
 
     await makeTenant(admin, T, 'F18');
     for (const x of [maker, checker, seller]) await makeUser(admin, x);
@@ -157,7 +158,7 @@ run('PC-56 FOLLOW-18 · a never-sent payout leaves a stalled approved batch, unp
 
   it('OFF → no connection, no query, nothing released; the stalled batch cannot close and blocks the next prepare of its type', async () => {
     const r = await clock.tick(countingRelay());
-    expect(r).toEqual({ switchedOff: true, batches: 0, released: 0, unchanged: 0, failed: 0, failures: [] });
+    expect(r).toEqual({ switchedOff: true, batches: 0, released: 0, unchanged: 0, failed: 0, closed: 0, failures: [] });
     expect(relayConnects).toBe(0);
     expect(await payoutOf(P.stuck1)).toMatchObject({ s: 'queued', b: B.s1 });
     await close.closeFinished(relay);
@@ -191,23 +192,28 @@ run('PC-56 FOLLOW-18 · a never-sent payout leaves a stalled approved batch, unp
 
   it('ON → only the never-sent payouts past the grace leave, STILL queued and unpaid; the rest stay where they are', async () => {
     await setFlag(true);
+    s1Grouped = (await batchOf(B.s1)).count;   // FOLLOW-25: the grouped count before the tick (the close keeps it)
     const r = await clock.tick(countingRelay());
     expect(r.switchedOff).toBe(false);
     expect(r.failures).toEqual([]);
     expect(r.failed).toBe(0);
     expect(r.batches).toBeGreaterThanOrEqual(2);   // this spec's two (another suite's stalled leftovers may be released too)
-    expect(relayConnects).toBe(1);
+    // one kv_relay claim; then (PC-56 FOLLOW-25 C-3) the existing close's own transaction for each batch released from — no candidate query
+    expect(relayConnects).toBe(1 + r.batches);
     for (const id of [P.stuck1, P.stuck2]) expect(await payoutOf(id)).toEqual({ s: 'queued', b: null, a: AMOUNT.toString(), g: null, n: 0 });
     expect(await payoutOf(P.ref)).toMatchObject({ s: 'queued', b: B.s2, g: 'pout_f18_ref' });
     expect(await payoutOf(P.att)).toMatchObject({ s: 'queued', b: B.s2, n: 1 });
     expect(await payoutOf(P.early)).toMatchObject({ s: 'queued', b: B.f });
     expect(await payoutOf(P.paid)).toMatchObject({ s: 'success', b: B.s1 });
-    // no batch status was written by the release
-    expect([(await batchOf(B.s1)).status, (await batchOf(B.s2)).status, (await batchOf(B.f)).status]).toEqual(['approved', 'executing', 'approved']);
+    // PC-56 FOLLOW-25 C-3: the release writes no batch status; the EXISTING close, run by the same tick after the releases committed,
+    // finishes S1 (nothing unsettled is left) and leaves S2 (a payout maybe at the provider) and F (not released from)
+    expect([(await batchOf(B.s1)).status, (await batchOf(B.s2)).status, (await batchOf(B.f)).status]).toEqual(['executed', 'executing', 'approved']);
+    expect(r.closed).toBeGreaterThanOrEqual(1);
   });
 
-  it('the EXISTING close then finishes S1 with exactly what settled (Σ success, the grouped count); S2 (a payout maybe at the provider) does not close', async () => {
+  it('S1 closed with exactly what settled (Σ success, the grouped count); the execution tick\'s own close then changes nothing; S2 does not close', async () => {
     const before = await batchOf(B.s1);
+    expect(before).toEqual({ status: 'executed', total: AMOUNT.toString(), count: s1Grouped });
     await close.closeFinished(relay);
     expect(await batchOf(B.s1)).toEqual({ status: 'executed', total: AMOUNT.toString(), count: before.count });
     expect((await batchOf(B.s2)).status).toBe('executing');

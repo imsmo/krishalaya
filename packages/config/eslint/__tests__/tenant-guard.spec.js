@@ -237,7 +237,8 @@ describe('tenant-guard allow-list', () => {
     // FOLLOW-19: +23 — the follow19-payout-recon integration spec (maxReason)
     // FOLLOW-20: +15 (5457); FOLLOW-21: +21 — the follow21-settlement-legs integration spec (maxReason)
     // FOLLOW-22: +16 — the follow22-owner-notice integration spec; FOLLOW-23: +19 — the follow23-owner-desk integration spec (maxReason)
-    assert.equal(tests.max, 5513);
+    // FOLLOW-25: +20 — the follow25-three-truths integration spec (maxReason)
+    assert.equal(tests.max, 5533);
     assert.deepEqual(ALLOW.filter((e) => e.max !== undefined).map((e) => e.files[0]), ['**/__tests__/**']);
   });
   it('FOLLOW-6: no entry claims kv_relay holds "its own grants" — its privileges are per table, checked by the N-5 gate', () => {

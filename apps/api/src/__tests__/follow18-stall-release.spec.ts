@@ -158,8 +158,10 @@ describe('PC-56 FOLLOW-18 · (4) the clock reads its flag FIRST', () => {
     const repo = { findStalledForRelease: jest.fn() };
     const svc = { release: jest.fn() };
     const flags = flagsOf(false);
-    const r = await new PayoutBatchStallReleaseJob(pool as never, repo as never, svc as never, flags as never).run();
-    expect(r).toEqual({ switchedOff: true, batches: 0, released: 0, unchanged: 0, failed: 0, failures: [] });
+    const batches = { closeFinished: jest.fn() };   // PC-56 FOLLOW-25 C-3: the existing close, handed in
+    const r = await new PayoutBatchStallReleaseJob(pool as never, repo as never, svc as never, flags as never, batches as never).run();
+    expect(r).toEqual({ switchedOff: true, batches: 0, released: 0, unchanged: 0, failed: 0, closed: 0, failures: [] });
+    expect(batches.closeFinished).not.toHaveBeenCalled();
     expect(flags.isEnabled).toHaveBeenCalledWith('payout_batch_stall_release');
     expect(pool.connect).not.toHaveBeenCalled();
     expect(repo.findStalledForRelease).not.toHaveBeenCalled();
@@ -174,8 +176,11 @@ describe('PC-56 FOLLOW-18 · (4) the clock reads its flag FIRST', () => {
       if (id === 'b2') throw new Error('payout p: … — PAYOUT_IMMUTABLE_FIELD (0260, 0268)');
       return id === 'b1' ? { batchId: 'b1', released: ['p1', 'p2'] } : null;
     }) };
-    const r = await new PayoutBatchStallReleaseJob(pool as never, repo as never, svc as never, flagsOf(true) as never).run();
-    expect(r).toEqual({ switchedOff: false, batches: 1, released: 2, unchanged: 1, failed: 1, failures: [{ batchId: 'b2', message: 'payout p: … — PAYOUT_IMMUTABLE_FIELD (0260, 0268)' }] });
+    // PC-56 FOLLOW-25 C-3: then the existing close, for exactly the batch released from (b1), on the same pool
+    const batches = { closeFinished: jest.fn(async () => ({ examined: 1, closed: 1, left: {} })) };
+    const r = await new PayoutBatchStallReleaseJob(pool as never, repo as never, svc as never, flagsOf(true) as never, batches as never).run();
+    expect(r).toEqual({ switchedOff: false, batches: 1, released: 2, unchanged: 1, failed: 1, closed: 1, failures: [{ batchId: 'b2', message: 'payout p: … — PAYOUT_IMMUTABLE_FIELD (0260, 0268)' }] });
+    expect(batches.closeFinished.mock.calls).toEqual([[pool, 1, ['b1']]]);
     expect(q).toEqual(['BEGIN', 'COMMIT']);
     expect(svc.release.mock.calls).toEqual([['t1', 'b1'], ['t2', 'b2'], ['t1', 'b3']]);
     expect(client.release).toHaveBeenCalledTimes(1);
